@@ -1,0 +1,107 @@
+# TASKS — One Flashlight
+
+Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatibility`).
+
+---
+
+## Milestone `v0.5` — Core Graybox Playable (Target: 27–30 Des 2026)
+
+### Slice 0 — Inspeksi Awal & Perencanaan `[DONE]`
+- [x] Inspeksi struktur repo, `project.godot`, `level.tscn`, `player.tscn`, `arena.tscn`, dan script template via `godot-ai` MCP.
+- [x] Verifikasi renderer `gl_compatibility` dan identifikasi gap konfigurasi template.
+- [x] Buat [ARCHITECTURE.md](ARCHITECTURE.md) dan `docs/TASKS.md`.
+
+### Slice 1 — Project Config, Solo Mode & Cleanup Template `[TODO]`
+- [ ] Update `project.godot`:
+  - `application/config/name = "One Flashlight"` (+ perbarui `config/description`).
+  - `application/config/features = PackedStringArray("4.8", "GL Compatibility")`.
+  - `rendering/anti_aliasing/quality/msaa_3d = 0`.
+  - Definisikan `3d_physics` layer names 1–5 (`player`, `world`, `interactable`, `enemy`, `safe_zone`).
+  - Tambah InputMap: `interact` (`E`), `toggle_flashlight` (`LMB`), `throw_flashlight` (`RMB`), `slap_flashlight` (`R`), `panic_ping` (`Q`).
+  - Lepas autoload `ItemDatabase`.
+- [ ] Update `scripts/autoload/network.gd`:
+  - Ubah `SERVER_PORT = 7777`, `MAX_PLAYERS = 4`.
+  - Tambah `start_solo(nickname, skin)` (host lokal 1-klik).
+  - Ekspos hook `peer_disconnected` untuk failsafe drop senter/loot.
+- [ ] Update `scenes/ui/main_menu_ui.tscn` & `scripts/ui/main_menu_ui.gd`:
+  - Ubah judul menjadi `One Flashlight`.
+  - Tambah tombol `Play Solo` (pertahankan `Host LAN`, `Join LAN`, `Quit`).
+- [ ] Update `scenes/level/level.tscn` & `scripts/level/level.gd`:
+  - Lepas `InventoryUI` dan hotkey debug `F1`/`F2` / toggle `inventory`.
+  - Sambungkan signal `solo_pressed` dari `MainMenuUI` ke `Network.start_solo()`.
+- [ ] Update `scripts/player/spring_arm_offset.gd`, `scenes/level/player.tscn`, & `scripts/player/player.gd`:
+  - Set default `is_first_person = true`; perluas clamp `_pitch` ke `[-1.35, 1.35]` rad.
+  - Lepas inventory/equip, `_add_starting_items()`, double jump, `Attack1` freeze, dan delay pickup `Emote2`.
+  - Tambah `InteractionRayCast` (`2.5m`) di bawah `Camera3D` dan `HandPivot` untuk senter.
+  - Sinkronkan orientasi yaw/pitch aim lewat `MultiplayerSynchronizer`.
+- **Verifikasi Slice 1:** Solo Mode & 2 instance LAN (`127.0.0.1`) berjalan bersih tanpa error, kamera FP bergerak mulus, cursor capture/release benar.
+
+### Slice 2 — Graybox 5-Area Facility Map & Safe Elevator `[TODO]`
+- [ ] Buat `scenes/level/facility_map.tscn` (CSG graybox ~36m×36m, plafon 3.5m):
+  - Safe Elevator (terang, `OmniLight3D` dengan `shadow_enabled = false`).
+  - Central Hallway (dengan jalur melingkar / looping corridor).
+  - Storage Room, Server Room, Office / Cafeteria.
+- [ ] Setup & bake `NavigationRegion3D` (eksklusikan area dalam Safe Elevator).
+- [ ] Pasang `SafeZoneArea`, `PlayerSpawnPoints` (4 titik), `LootSpawnPoints` (Light & Heavy), dan `PatrolWaypoints`.
+- [ ] Ganti `Arena` dengan `FacilityMap` di `scenes/level/level.tscn`, hapus `DirectionalLight3D`, set `WorldEnvironment` gelap (`ambient_light_energy <= 0.08`, fog ringan, `ssao_enabled = false`).
+- **Verifikasi Slice 2:** Spawn di Elevator terang, akses mulus ke 4 area gelap, navmesh ter-bake rapi, 0 error & FPS stabil di Intel UHD 620.
+
+### Slice 3 — Single Shared Physics Flashlight (`E` / `LMB` / `RMB`) `[TODO]`
+- [ ] Buat `scenes/items/flashlight.tscn` + `scripts/items/flashlight.gd` (`RigidBody3D`, `SpotLight3D` shadow-enabled, `MultiplayerSynchronizer`).
+- [ ] Implementasi state server-authoritative `HELD` <-> `WORLD`:
+  - Ambil dengan `E` (via `InteractionRayCast`).
+  - Nyala/mati dengan `LMB`.
+  - Lempar dengan `RMB` (`throw_force ~8.0–10.0`) dan **tetap menyala** di lantai mengikuti rotasi fisik.
+  - Drain baterai dasar saat menyala.
+- [ ] Failsafe: jika pemegang senter disconnect atau `DOWNED`, server otomatis menjatuhkan senter di posisi terakhir + offset `Vector3.UP * 0.6`.
+- **Verifikasi Slice 3:** Solo & 2 instance LAN: hanya 1 senter eksis, bisa lempar-ambil bergantian, arah sinar tersinkronisasi, disconnect aman.
+
+### Slice 4 — Dual-Tier Loot, Deposit Box, Quota & Round Loop `[TODO]`
+- [ ] Buat `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd`:
+  - Light Loot (`+100`, speed `1.0x`, radius suara `4.0m`).
+  - Heavy Loot (`+500`, speed `0.7x`, no sprint, radius suara `14.0m`).
+- [ ] Buat `scripts/level/round_manager.gd`:
+  - Spawn loot acak di `LootSpawnPoints`.
+  - Skala kuota berdasarkan jumlah pemain (`1p: 600`, `2p: 1000`, `3p: 1300`, `4p: 1600`).
+  - Timer ronde & state machine (`LOBBY`, `PLAYING`, `VICTORY`, `GAME_OVER`).
+- [ ] Implementasi `LootDepositBox` (`E` setor) dan `ExtractButton` (aktif saat `score >= quota` dan semua pemain hidup berada di Safe Elevator -> Victory).
+- [ ] Buat `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` (skor kuota, prompt interaksi `[E]`, bar baterai, status loot).
+- [ ] Buat `scenes/ui/end_round_ui.tscn` + `scripts/ui/end_round_ui.gd` (Victory/Game Over + tombol `Retry` / `Main Menu`).
+- **Verifikasi Slice 4:** 1 ronde penuh sampai Victory & Retry bekerja mulus di Solo & 2 instance LAN.
+
+### Slice 5 — *The Shy Stalker* Enemy AI & Light Counterplay `[TODO]`
+- [ ] Buat `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` (`CharacterBody3D`, `NavigationAgent3D`, `MultiplayerSynchronizer`, `HitboxArea3D`).
+- [ ] Implementasi FSM server-authoritative:
+  - `PATROL` (`2.8 m/s`) antar waypoint non-Elevator.
+  - `INVESTIGATE_NOISE` (`4.2 m/s`) dari `NoiseEvent` (Heavy Footsteps, lemparan senter).
+  - `CHASE` (`5.0 m/s`) pemain terdekat di luar Safe Elevator.
+  - `STUNNED_SHY` (`0.6s`) -> `RETREAT` (`3.0s`, `6.5 m/s`) jika terkena sorotan `SpotLight3D` (`<= 14m`, dalam cone, LOS bersih `>= 0.25s`).
+- [ ] Serangan kontak: Solo langsung Game Over; LAN masuk `DOWNED` + revive tahan `E` 3 detik (semua downed -> Game Over).
+- **Verifikasi Slice 5:** Musuh patroli, mendengar suara Heavy Loot/lemparan senter, mengejar di gelap, membeku & mundur saat disorot, tidak masuk Elevator, serangan bekerja di Solo & LAN.
+
+### Slice 6 — `v0.5` Integration QA & Exit Gate `[TODO]`
+- [ ] Full smoke test Solo Mode + 2 instance LAN (Victory, Game Over, Retry, disconnect pemegang senter).
+- [ ] Console 0 parse error / null ref / multiplayer sync warning.
+- [ ] FPS >= 30 stabil di Intel UHD Graphics 620.
+- [ ] Perbarui `docs/ARCHITECTURE.md` & `docs/TASKS.md`, lalu commit milestone `v0.5`.
+
+---
+
+## Ringkasan Milestone Selanjutnya (High-Level)
+
+### `v1.0` — Submission-Ready / 100% Rubrik (31 Des 2026 – 3 Jan 2027)
+- [ ] Ganti graybox dengan aset 3D `.glb` low-poly (Quaternius / Kenney / cloud Hunyuan3D).
+- [ ] Pasang `psx-horror-3d-shaders-essentials` (Compatibility-safe) + fog & pencahayaan atmosfer gelap.
+- [ ] Lengkapi Main Menu (`Play` Solo/Host/Join, `Tutorial`, `Options`, `Exit`), Pause Menu, dan End-of-Round UI.
+- [ ] Pasang BGM & SFX (`godot_sound_manager` + `sfx-kit`) + kontrol volume Master/BGM/SFX.
+
+### `v1.1` — Juice & Comedy Boost (4–5 Jan 2027)
+- [ ] Implementasi **Slap-to-Fix Battery (`R`)** + **Charging Dock** + jolt kamera & SFX *PLAK!*.
+- [ ] Implementasi **Panic Ping (`Q`)** + marker arah HUD rekan + `NoiseEvent` radius `22m`.
+- [ ] Implementasi **End-of-Round Funny Titles** berdasarkan statistik ronde.
+- [ ] Tambahkan **LAN Auto-Discovery** (UDP scan), screen shake saat dikejar, dan lampu lorong berkedip.
+
+### `v1.2` — Stretch Goals, Export & QA (6–8 Jan 2027)
+- [ ] *(Opsional jika `v1.1` 100% stabil)* Musuh ke-2 (*The Gremlin*) dan/atau 3D Proximity VoIP.
+- [ ] Export Windows `.exe` dari Godot 4.8 di CachyOS + smoke test di PC Windows asli.
+- [ ] Packaging akhir untuk upload (deadline 8 Jan 2027) & siapkan materi presentasi (11–12 Jan 2027).

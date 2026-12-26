@@ -1,0 +1,132 @@
+# ARCHITECTURE — One Flashlight (Godot 4.8)
+
+Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-multiplayer-template`) terhadap arsitektur target *One Flashlight*.
+
+---
+
+## 1. Ringkasan Arsitektur & Prinsip Inti
+- **Engine & Bahasa:** Godot `4.8.stable`, GDScript dengan static typing penuh.
+- **Renderer Wajib:** `gl_compatibility` (target 30–60 FPS di Intel UHD Graphics 620 & PC dosen).
+- **Solo + LAN Parity:**
+  - **Solo Mode:** Menjalankan host lokal `ENetMultiplayerPeer` 1-klik (`multiplayer.is_server() == true`) tanpa layar input IP.
+  - **LAN Multiplayer:** 2–4 pemain via `ENetMultiplayerPeer` (port `7777`).
+- **Server-Authoritative State:** Host/Server (`peer_id = 1`) menjadi satu-satunya sumber kebenaran untuk kepemilikan & status senter, spawn/pickup/deposit loot, skor kuota, FSM & navigasi *The Shy Stalker*, serta status ronde. Klien mengirim intent melalui `@rpc("any_peer", "call_local", "reliable")` dan menerima state terotorisasi.
+- **Scene Modular:** Setiap entitas dipisah ke file `.tscn` sendiri (`facility_map.tscn`, `flashlight.tscn`, `loot_item.tscn`, `shy_stalker.tscn`, `game_hud.tscn`, `end_round_ui.tscn`) untuk menghindari konflik dan korupsi `.tscn`.
+
+---
+
+## 2. Audit `project.godot` & Template Saat Ini vs Target
+
+| Item | Status Saat Ini | Target (`v0.5 Slice 1` / `Slice 2`) |
+|------|-----------------|-------------------------------------|
+| `rendering/renderer/rendering_method` | `"gl_compatibility"` (**OK**) | Tetap `"gl_compatibility"` |
+| `application/config/features` | `PackedStringArray("4.8", "Forward Plus")` | Ubah ke `PackedStringArray("4.8", "GL Compatibility")` |
+| `application/config/name` | `"3D Multiplayer Template"` | Ubah ke `"One Flashlight"` (+ perbarui `config/description`) |
+| `rendering/anti_aliasing/quality/msaa_3d` | `2` (4x MSAA) | Ubah ke `0` (matikan demi budget Intel UHD 620) |
+| `3d_physics` Layer Names | Baru `layer_1="player"`, `layer_2="world"` (item template sudah pakai layer 3 / bit `4` tanpa nama) | Definisikan eksplisit: 1:`player`, 2:`world`, 3:`interactable`, 4:`enemy`, 5:`safe_zone` |
+| `InputMap` | Ada `move_left/right/forward/backward` (WASD), `jump`, `shift`, `pause`, `toggle_chat` (`T`), `pickup` (`E`), `attack` (`LMB`), `toggle_camera` (`V`), `inventory` (`I`) | Tambah `throw_flashlight` (`RMB`), `slap_flashlight` (`R`), `panic_ping` (`Q`); petakan `interact` (`E`) dan `toggle_flashlight` (`LMB`) secara bersih; nonaktifkan `inventory` grid |
+| `scenes/level/level.tscn` (Environment) | `WorldEnvironment` pakai `ProceduralSkyMaterial` terang + `ssao_enabled = true`; ada `DirectionalLight3D` (`shadow_enabled = true`) | Ganti ke lingkungan gelap (`ambient_light_energy <= 0.08`, fog ringan, `ssao_enabled = false`) dan hapus `DirectionalLight3D` (Slice 2) |
+| `scripts/autoload/network.gd` | `SERVER_PORT = 8080`, `MAX_PLAYERS = 10`, belum ada `start_solo()` | Ubah ke `SERVER_PORT = 7777`, `MAX_PLAYERS = 4`, tambah `start_solo()`, dan ekspos signal disconnect untuk failsafe drop senter/loot |
+| `scripts/player/spring_arm_offset.gd` | Default `is_first_person = false` (Third-Person); clamp `_pitch` sempit (`-PI/4.0` s.d. `PI/24.0`, hanya ~7.5° ke atas) | Default `is_first_person = true`; perluas clamp `_pitch` ke `[-1.35, 1.35]` rad (~±77°) |
+| `scenes/level/player.tscn` & `player.gd` | `MultiplayerSynchronizer` belum menyinkronkan orientasi kamera/aim (`SpringArmOffset`/`SpringArm3D`); masih ada double jump, `_add_starting_items()` (13 item kosmetik), `Attack1` freeze, dan pickup `InfrontArea3D` berjeda 1 detik (`Emote2`) | Sinkronkan yaw/pitch aim untuk arah sinar senter; lepas double jump, inventory/equip, `Attack1` freeze, dan delay `Emote2`; ganti ke `InteractionRayCast` 2.5m di `Camera3D` + `HandPivot` |
+
+---
+
+## 3. Pemetaan Komponen Template vs *One Flashlight*
+
+| File / Folder Template | Keputusan | Keterangan |
+|------------------------|-----------|------------|
+| `scripts/autoload/network.gd` | **Modifikasi** | Pertahankan `ENetMultiplayerPeer` + sanitasi nickname/address. Tambah `start_solo()`, ubah port `7777`, max `4`, dan hook disconnect ke server failsafe. |
+| `scripts/autoload/item_database.gd` | **Nonaktifkan / Lepas** | Out of scope: tidak ada database item RPG / kosmetik. |
+| `scripts/inventory/*` (`inventory_slot.gd`, `item.gd`, `player_inventory.gd`) | **Nonaktifkan / Lepas** | Out of scope: diganti 1 slot `carried_loot` + 1 *Shared Flashlight*. |
+| `scenes/ui/inventory_ui.tscn`, `inventory_slot_ui.tscn` + `scripts/ui/inventory_*.gd` | **Nonaktifkan / Lepas** | Lepas dari `level.tscn` agar tidak ada grid inventory atau tombol `I`. |
+| `scenes/level/level.tscn` + `scripts/level/level.gd` | **Modifikasi Besar** | Pakai ulang `PlayersContainer`, `ItemContainer`, `ItemMultiplayerSpawner`, manajemen mouse mode & UI. Ganti `Arena` -> `FacilityMap`; hapus `DirectionalLight3D`, `InventoryUI`, debug `F1`/`F2`; tambah `RoundManager`, `EnemyContainer`, `GameHUD`, `EndRoundUI`. |
+| `scenes/level/arena.tscn` | **Ganti** | Ganti dengan `scenes/level/facility_map.tscn` (5 area graybox 36m×36m + `NavigationRegion3D` + Safe Elevator). |
+| `scenes/level/player.tscn` + `scripts/player/player.gd` | **Modifikasi Besar** | Pakai ulang `CharacterBody3D`, `GodotRobot3D`, skin warna, animasi, `Nickname`, `FirstPersonHUD`, `MultiplayerSynchronizer`. Hapus inventory/equip/double-jump/attack-freeze. Tambah `InteractionRayCast` (2.5m di `Camera3D`), `HandPivot` (senter), `carried_loot`, heavy speed `0.7x` / no sprint, state `is_downed`, dan sync aim. |
+| `scripts/player/spring_arm_offset.gd` | **Modifikasi** | Default `is_first_person = true`, clamp pitch `[-1.35, 1.35]`, sensitivitas mouse configurable. |
+| `scripts/player/3d_godot_robot.gd` | **Pakai Ulang** | Dipakai ulang untuk state animasi `Idle`, `Run`, `Sprint`, `Jump`, `Fall`. |
+| `scripts/items/item_rigid_body_3d.gd` + `scenes/items/*` | **Ganti** | Pola `RigidBody3D` + `MultiplayerSynchronizer` + `ItemMultiplayerSpawner` dipakai sebagai referensi untuk `flashlight.tscn` dan `loot_item.tscn`. |
+| `scenes/ui/main_menu_ui.tscn` + `scripts/ui/main_menu_ui.gd` | **Modifikasi** | Judul `One Flashlight`, tambah tombol `Play Solo` (1-klik). Pertahankan `Host LAN`, `Join LAN`, `Quit`. Tambah `Tutorial` & `Options` pada `v1.0`. |
+| `scenes/ui/pause_menu_ui.tscn` + `scripts/ui/pause_menu_ui.gd` | **Pakai Ulang + Tambah** | Dipakai ulang (`Resume`, `Main Menu`, `Exit`). Tambah `Tutorial` & `Options` di `v1.0`. |
+| `scenes/ui/multiplayer_chat_ui.tscn` + `scripts/ui/multiplayer_chat_ui.gd` | **Pakai Ulang** | Chat LAN (`T`). |
+| `scenes/ui/player_list_ui.tscn` + `scripts/ui/player_list_ui.gd` | **Pakai Ulang** | Daftar pemain (`Tab`). |
+
+### File Baru yang Akan Ditambahkan (`v0.5`)
+- `scenes/level/facility_map.tscn` — Map graybox 5 area (36m×36m, plafon 3.5m) + `NavigationRegion3D`.
+- `scripts/level/round_manager.gd` — Orchestrator ronde, kuota skor, spawn loot, timer, Victory/Game Over.
+- `scenes/items/flashlight.tscn` + `scripts/items/flashlight.gd` — 1 senter fisik (`HELD` <-> `WORLD`, `SpotLight3D`, baterai).
+- `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd` — Light (`+100`) & Heavy (`+500`) loot.
+- `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` — AI *The Shy Stalker* (`NavigationAgent3D`, FSM).
+- `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` — HUD skor kuota, prompt `[E]`, baterai, status loot.
+- `scenes/ui/end_round_ui.tscn` + `scripts/ui/end_round_ui.gd` — Layar Victory / Game Over + Retry / Main Menu.
+
+---
+
+## 4. Target Scene Tree (`res://scenes/level/level.tscn`)
+
+```text
+Level (Node3D) [level.gd]
+├── RoundManager (Node) [round_manager.gd]
+├── ItemMultiplayerSpawner (MultiplayerSpawner) -> spawn_path: ../Environment/ItemContainer
+├── EnemyMultiplayerSpawner (MultiplayerSpawner) -> spawn_path: ../Environment/EnemyContainer
+├── Environment (Node3D)
+│   ├── FacilityMap (instance: facility_map.tscn)
+│   │   ├── NavigationRegion3D
+│   │   │   └── Geometry (StaticBody3D — 5 area: Hallway, Storage, Server, Office, Safe Elevator shell)
+│   │   ├── SafeElevator (Node3D)
+│   │   │   ├── ElevatorLight (OmniLight3D, shadow_enabled = false)
+│   │   │   ├── SafeZoneArea (Area3D, layer 5: safe_zone)
+│   │   │   ├── LootDepositBox (Area3D / StaticBody3D, layer 3: interactable)
+│   │   │   ├── ExtractButton (Area3D / StaticBody3D, layer 3: interactable)
+│   │   │   ├── ChargingDock (Area3D / StaticBody3D — aktif penuh di v1.1)
+│   │   │   └── PlayerSpawnPoints (Node3D — 4 Marker3D)
+│   │   ├── LootSpawnPoints (Node3D — Marker3D Light & Heavy)
+│   │   └── PatrolWaypoints (Node3D — Marker3D di 4 area non-Elevator)
+│   ├── WorldEnvironment (Environment gelap, ambient <= 0.08, fog ringan, SSAO off)
+│   ├── ItemContainer (Node3D — Flashlight & LootItem)
+│   └── EnemyContainer (Node3D — ShyStalker)
+├── PlayersContainer (Node3D, group: Players)
+├── GameHUD (Control) [game_hud.gd]
+├── MainMenuUI (Control) [main_menu_ui.gd]
+├── PauseMenuUI (Control) [pause_menu_ui.gd]
+├── EndRoundUI (Control) [end_round_ui.gd]
+├── MultiplayerChatUI (Control) [multiplayer_chat_ui.gd]
+└── PlayerListUI (Control) [player_list_ui.gd]
+```
+
+---
+
+## 5. Arsitektur Multiplayer, Otoritas & Kontrak RPC
+
+| Entitas | Otoritas | Sinkronisasi Utama | Request Klien -> Server (`@rpc("any_peer", "call_local", "reliable")`) |
+|---------|----------|--------------------|-------------------------------------------------------------------------|
+| `Player` | Peer pemilik (`peer_id`) untuk input/gerak; Server untuk status `is_downed` & `carried_loot` | `MultiplayerSynchronizer`: `position`, `GodotRobot3D:rotation`, aim yaw/pitch, `Nickname:text` | `request_interact()`, `request_revive()`, `request_panic_ping()` (`v1.1`) |
+| `Flashlight` | Server (`peer_id = 1`) | `MultiplayerSynchronizer`: `position`, `rotation`, `holder_peer_id`, `is_on`, `battery` | `request_pickup_flashlight()`, `request_toggle_flashlight()`, `request_throw_flashlight(origin, dir)`, `request_slap_flashlight()` (`v1.1`) |
+| `LootItem` | Server (`peer_id = 1`) | `ItemMultiplayerSpawner` + `MultiplayerSynchronizer`: `position`, `rotation`, `tier`, `carrier_peer_id` | `request_pickup_loot(loot_path)`, `request_drop_loot()`, `request_deposit_loot()` |
+| `ShyStalker` | Server (`peer_id = 1`) | `EnemyMultiplayerSpawner` + `MultiplayerSynchronizer`: `position`, `rotation`, `ai_state` | Tidak ada (murni AI server-authoritative) |
+| `RoundManager` | Server (`peer_id = 1`) | Broadcast state ronde via `@rpc("authority", "call_local", "reliable")` | `request_extract()`, `request_retry_round()` |
+
+### Failsafe Disconnect & Downed
+- Jika `Network` memicu `peer_disconnected(peer_id)` atau pemain masuk status `DOWNED`, server otomatis:
+  1. Menjatuhkan `Flashlight` (jika `holder_peer_id == peer_id`) ke posisi terakhir pemain + `Vector3.UP * 0.6` dengan state `WORLD`.
+  2. Menjatuhkan `LootItem` yang sedang dibawa ke lantai dengan offset yang sama.
+
+---
+
+## 6. Physics Layers & Budget Rendering (`gl_compatibility`)
+
+### Physics Layers (3D)
+| Layer | Nama | Digunakan Oleh |
+|-------|------|----------------|
+| 1 | `player` | `Player` (`CharacterBody3D`), `SafeZoneArea` mask |
+| 2 | `world` | Dinding, lantai, plafon, rak/meja `FacilityMap` (`StaticBody3D`) |
+| 3 | `interactable` | `Flashlight`, `LootItem`, `LootDepositBox`, `ExtractButton`, `ChargingDock` |
+| 4 | `enemy` | `ShyStalker` (`CharacterBody3D` & hitbox) |
+| 5 | `safe_zone` | `SafeZoneArea` di dalam Safe Elevator |
+
+### Budget Performa (Intel UHD Graphics 620)
+- **Shadow-casting Lights:** Maksimal **1** lampu real-time shadow (`Flashlight/SpotLight3D`).
+- **Lampu Lingkungan:** `OmniLight3D` di Safe Elevator & lorong wajib `shadow_enabled = false` dengan `omni_range` ketat.
+- **Post-Processing / AA:** `msaa_3d = 0`, `ssao_enabled = false`, matikan SSR, SDFGI, dan Volumetric Fog.
+- **Environment:** `ambient_light_energy <= 0.08`, gunakan fog eksponensial/depth sederhana.
+- **Aset 3D (`v1.0`):** Prop/loot `< 5.000` tris, karakter/musuh `< 10.000` tris, tekstur maks `512x512`–`1024x1024`.
