@@ -74,15 +74,16 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 - [x] Perbarui `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` (skor kuota, timer, status carry, `QuotaBanner`, prompt `[E]` kontekstual, serta `EndRoundOverlay` Victory/Game Over dengan tombol `Play Again` / `Main Menu`).
 - **Verifikasi Slice 4:** Headless `verify_slice4.gd` OK (`loot_val=1400(min=960) light=ok heavy_speed=0.7 noise=14.0 deposit=600 extract=VICTORY retry_val=1400`); `godot-ai` MCP `project_run` live dengan 0 error baru di log `editor` & `game`.
 
-### Slice 5 — *The Shy Stalker* Enemy AI & Light Counterplay `[TODO]`
-- [ ] Buat `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` (`CharacterBody3D`, `NavigationAgent3D`, `MultiplayerSynchronizer`, `HitboxArea3D`).
-- [ ] Implementasi FSM server-authoritative:
-  - `PATROL` (`2.8 m/s`) antar waypoint non-Elevator.
-  - `INVESTIGATE_NOISE` (`4.2 m/s`) dari `NoiseEvent` (Heavy Footsteps, lemparan senter).
-  - `CHASE` (`5.0 m/s`) pemain terdekat di luar Safe Elevator.
-  - `STUNNED_SHY` (`0.6s`) -> `RETREAT` (`3.0s`, `6.5 m/s`) jika terkena sorotan `SpotLight3D` (`<= 14m`, dalam cone, LOS bersih `>= 0.25s`).
-- [ ] Serangan kontak: Solo langsung Game Over; LAN masuk `DOWNED` + revive tahan `E` 3 detik (semua downed -> Game Over).
-- **Verifikasi Slice 5:** Musuh patroli, mendengar suara Heavy Loot/lemparan senter, mengejar di gelap, membeku & mundur saat disorot, tidak masuk Elevator, serangan bekerja di Solo & LAN.
+### Slice 5 — *The Shy Stalker* Enemy AI & Light Counterplay `[DONE]`
+- [x] Buat `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` (`CharacterBody3D` layer `4: enemy`, `NavigationAgent3D`, `HitboxArea3D`, `MultiplayerSynchronizer` authority `1`, siluet tinggi kurus `~2.2m` + mata emisif meredup/tertutup saat `STUNNED_SHY`).
+- [x] Tambah `EnemyContainer` & `EnemyMultiplayerSpawner` di `scenes/level/level.tscn`; spawn/reset `ShyStalker` di waypoint terjauh dari Elevator pada `RoundManager.start_new_round()`.
+- [x] Implementasi FSM server-authoritative:
+  - `PATROL` (`2.8 m/s`) antar waypoint non-Elevator + stuck guard & guard batas `SafeZone`.
+  - `INVESTIGATE_NOISE` (`4.2 m/s`, tunggu `2.5s`) dari `RoundManager.noise_emitted` dengan prioritas suara.
+  - `CHASE` (`5.0 m/s`) pemain terdekat di luar `SafeZone` (LOS layer `2`, `10m` gelap / `16m` senter dekat) + batal instan saat masuk `SafeZone`.
+  - `STUNNED_SHY` (`0.6s`, pose tutup wajah, mata mati) -> `RETREAT` (`3.0s`, `6.5 m/s` ke waypoint terjauh) jika terkena `SharedFlashlight.is_point_in_beam()` terus-menerus `>= 0.25s`.
+- [x] Serangan kontak: Solo langsung `GAME_OVER` + `DamageFlash` merah di `GameHUD`; LAN masuk `DOWNED` (`ReviveArea` layer `3`, auto-drop senter & loot, `times_downed++`) + revive tahan `E` `3.0s` (semua downed -> `GAME_OVER`).
+- **Verifikasi Slice 5:** Headless `verify_slice5.gd` OK dengan 0 error (`patrol_moved=2.10m noise=ok chase_safe_abort=ok beam_stun_retreat=ok solo_gameover=ok lan_downed_revive=ok retry=ok`); `godot-ai` MCP `project_run` live dengan 0 error baru di log `editor` & `game`.
 
 ### Slice 6 — `v0.5` Integration QA & Exit Gate `[TODO]`
 - [ ] Full smoke test Solo Mode + 2 instance LAN (Victory, Game Over, Retry, disconnect pemegang senter).

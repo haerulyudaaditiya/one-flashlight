@@ -41,10 +41,15 @@ var is_downed: bool = false
 var carried_loot_name: String = ""
 var carried_loot_value: int = 0
 var carrying_heavy_loot: bool = false
+var revive_progress: float = 0.0
+var revive_target_peer_id: int = 0
 
 var _current_speed: float = NORMAL_SPEED
 var _spawn_point: Vector3 = Vector3(0.0, 0.1, 15.0)
 var _charging_requested: bool = false
+var _reviving_target_peer_id: int = 0
+var _revive_area: Area3D = null
+var _base_nickname: String = ""
 var _heavy_step_timer: float = 0.0
 var _animation_sequence: int = 0
 var _last_applied_animation_sequence: int = 0
@@ -74,9 +79,29 @@ func _ready() -> void:
 	_body.play_animation_state(&"Idle")
 	nickname.visible = true
 	_set_nickname_height(BASE_NICKNAME_HEIGHT)
+	_setup_revive_area()
 	if is_multiplayer_authority() and _spring_arm_offset:
 		_spring_arm_offset.perspective_changed.connect(_on_camera_perspective_changed)
 		_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
+
+
+func _setup_revive_area() -> void:
+	_revive_area = get_node_or_null("ReviveArea") as Area3D
+	if _revive_area != null:
+		return
+	_revive_area = Area3D.new()
+	_revive_area.name = "ReviveArea"
+	_revive_area.collision_layer = 4
+	_revive_area.collision_mask = 0
+	_revive_area.monitoring = false
+	_revive_area.monitorable = is_downed
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.85
+	shape.shape = sphere
+	shape.position = Vector3(0.0, 0.7, 0.0)
+	_revive_area.add_child(shape)
+	add_child(_revive_area)
 
 
 func _on_camera_perspective_changed(first_person: bool) -> void:
@@ -113,6 +138,11 @@ func _physics_process(delta: float) -> void:
 			var fl := get_shared_flashlight()
 			if fl != null and fl.holder_peer_id == multiplayer.get_unique_id():
 				fl.request_set_charging.rpc_id(1, false)
+		if _reviving_target_peer_id != 0:
+			_reviving_target_peer_id = 0
+			var rm := get_round_manager()
+			if rm != null:
+				rm.request_set_reviving.rpc_id(1, 0)
 		_freeze()
 		_apply_gravity(delta)
 		move_and_slide()
@@ -316,6 +346,51 @@ func teleport_to_spawn(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	is_downed = false
+	_reviving_target_peer_id = 0
+	revive_target_peer_id = 0
+	revive_progress = 0.0
+	_apply_downed_visuals(false)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sync_downed_state(downed: bool) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
+		return
+	is_downed = downed
+	if downed:
+		_reviving_target_peer_id = 0
+		revive_target_peer_id = 0
+		revive_progress = 0.0
+	_apply_downed_visuals(downed)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sync_revive_progress(target_id: int, progress: float) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
+		return
+	revive_target_peer_id = target_id
+	revive_progress = progress
+
+
+func _apply_downed_visuals(downed: bool) -> void:
+	if _revive_area != null:
+		_revive_area.monitorable = downed
+	if _body != null:
+		_body.rotation_degrees = Vector3(-75.0, 0.0, 0.0) if downed else Vector3.ZERO
+		_body.position = Vector3(0.0, 0.25, 0.0) if downed else Vector3.ZERO
+	if nickname != null:
+		if _base_nickname.is_empty() and not nickname.text.begins_with("[DOWNED] "):
+			_base_nickname = nickname.text
+		if downed:
+			var base_name := _base_nickname if not _base_nickname.is_empty() else nickname.text.trim_prefix("[DOWNED] ")
+			nickname.text = "[DOWNED] " + base_name
+			nickname.modulate = Color(1.0, 0.25, 0.25, 1.0)
+		else:
+			if not _base_nickname.is_empty():
+				nickname.text = _base_nickname
+			nickname.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 
 func _handle_flashlight_and_interact() -> void:
@@ -355,13 +430,33 @@ func _handle_flashlight_and_interact() -> void:
 		_charging_requested = wants_charge
 		flashlight.request_set_charging.rpc_id(1, wants_charge)
 
+	var desired_revive_target := 0
+	if Input.is_action_pressed("interact") and target is Area3D and (target as Area3D).name == &"ReviveArea":
+		var downed_player := (target as Area3D).get_parent() as Character
+		if downed_player != null and downed_player.is_downed and downed_player != self:
+			desired_revive_target = str(downed_player.name).to_int()
+	if desired_revive_target != _reviving_target_peer_id:
+		_reviving_target_peer_id = desired_revive_target
+		if round_mgr != null:
+			round_mgr.request_set_reviving.rpc_id(1, desired_revive_target)
+
 
 func get_interact_prompt() -> String:
+	if is_downed:
+		return "KAMU TUMBANG — Tunggu rekan menolong [E]"
 	var target := get_interaction_target()
 	if target == null:
 		return ""
 	var flashlight := get_shared_flashlight()
 	var round_mgr := get_round_manager()
+	if target is Area3D and (target as Area3D).name == &"ReviveArea":
+		var downed_player := (target as Area3D).get_parent() as Character
+		if downed_player != null and downed_player.is_downed and downed_player != self:
+			var t_id := str(downed_player.name).to_int()
+			var clean_name := downed_player.nickname.text.trim_prefix("[DOWNED] ")
+			if revive_target_peer_id == t_id and revive_progress > 0.0:
+				return "[E] Menolong %s... %d%%" % [clean_name, roundi(revive_progress * 100.0)]
+			return "[E] Tahan: Tolong %s (3 dtk)" % clean_name
 	if target is SharedFlashlight and flashlight != null and flashlight.holder_peer_id == 0:
 		return "[E] Ambil Senter"
 	if target is LootItem:

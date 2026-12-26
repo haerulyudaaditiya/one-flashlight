@@ -33,6 +33,11 @@ unique_name_in_owner = true
 _spawnable_scenes = PackedStringArray("res://scenes/items/shared_flashlight.tscn", "res://scenes/items/loot_item.tscn")
 spawn_path = NodePath("../Environment/ItemContainer")
 
+[node name="EnemyMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=150451318]
+unique_name_in_owner = true
+_spawnable_scenes = PackedStringArray("res://scenes/enemies/shy_stalker.tscn")
+spawn_path = NodePath("../Environment/EnemyContainer")
+
 [node name="Environment" type="Node3D" parent="." unique_id=523076069]
 unique_name_in_owner = true
 
@@ -42,6 +47,8 @@ unique_name_in_owner = true
 environment = SubResource("Environment_qb4jd")
 
 [node name="ItemContainer" type="Node3D" parent="Environment" unique_id=1445003613]
+
+[node name="EnemyContainer" type="Node3D" parent="Environment" unique_id=1445003614]
 
 [node name="PlayersContainer" type="Node3D" parent="." unique_id=1732952398 groups=["Players"]]
 

@@ -5,16 +5,22 @@ enum RoundState { LOBBY, PLAYING, VICTORY, GAME_OVER }
 
 signal noise_emitted(origin: Vector3, radius: float, priority: int)
 signal round_state_changed(state: int, score: int, quota: int, round_time: float)
+signal damage_flash_requested
 
 const LOOT_SCENE: PackedScene = preload("res://scenes/items/loot_item.tscn")
+const ENEMY_SCENE: PackedScene = preload("res://scenes/enemies/shy_stalker.tscn")
 const FLASHLIGHT_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
+const ELEVATOR_ORIGIN: Vector3 = Vector3(0.0, 0.0, 15.0)
 const INTERACT_MAX_DISTANCE: float = 3.5
+const REVIVE_DURATION: float = 3.0
+const REVIVE_MAX_DISTANCE: float = 3.2
 
 var round_state: int = RoundState.LOBBY
 var current_score: int = 0
 var quota_score: int = 600
 var round_time: float = 0.0
 var player_stats: Dictionary = {}
+var _active_revives: Dictionary = {}
 
 
 func _enter_tree() -> void:
@@ -36,6 +42,7 @@ func _physics_process(delta: float) -> void:
 			player_stats[fl.holder_peer_id]["flashlight_hold_time"] = (
 				float(player_stats[fl.holder_peer_id]["flashlight_hold_time"]) + delta
 			)
+	_process_revives(delta)
 
 
 func calculate_quota(player_count: int) -> int:
@@ -87,6 +94,7 @@ func start_new_round() -> void:
 	round_time = 0.0
 	quota_score = calculate_quota(maxi(1, Network.players.size()))
 	player_stats.clear()
+	_active_revives.clear()
 	for peer_id in Network.players:
 		var info: Dictionary = Network.players[peer_id]
 		_ensure_stat_entry(int(peer_id), str(info.get("nick", "Player_" + str(peer_id))))
@@ -102,6 +110,7 @@ func start_new_round() -> void:
 
 	_reset_players_to_spawn()
 	_spawn_round_loot()
+	_spawn_or_reset_enemy()
 
 	round_state = RoundState.PLAYING
 	_broadcast_round_state()
@@ -129,6 +138,8 @@ func _reset_players_to_spawn() -> void:
 			var m := markers[idx % markers.size()]
 			spawn_pos = m.global_position if m.is_inside_tree() else m.position
 		idx += 1
+		player.sync_downed_state.rpc(false)
+		player.sync_revive_progress.rpc(0, 0.0)
 		player.sync_carry_state.rpc("", 0, false)
 		player.teleport_to_spawn.rpc(spawn_pos)
 
@@ -258,11 +269,182 @@ func request_retry_round() -> void:
 	start_new_round()
 
 
+func _spawn_or_reset_enemy() -> void:
+	var enemy_container := get_node_or_null("/root/Level/Environment/EnemyContainer")
+	if enemy_container == null:
+		return
+	var stalker := enemy_container.get_node_or_null("ShyStalker") as ShyStalker
+	var spawn_pos := _get_farthest_waypoint_from_elevator()
+	if stalker == null:
+		stalker = ENEMY_SCENE.instantiate() as ShyStalker
+		stalker.name = "ShyStalker"
+		stalker.position = spawn_pos
+		enemy_container.add_child(stalker, true)
+	stalker.reset_for_new_round(spawn_pos)
+
+
+func _get_farthest_waypoint_from_elevator() -> Vector3:
+	var wp_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/EnemyPatrolWaypoints")
+	var best_pos := Vector3(0.0, 0.1, -16.0)
+	if wp_root == null:
+		return best_pos
+	var best_dist := -1.0
+	for child in wp_root.get_children():
+		if child is Marker3D:
+			var m := child as Marker3D
+			var pos := m.global_position if m.is_inside_tree() else m.position
+			var d := pos.distance_to(ELEVATOR_ORIGIN)
+			if d > best_dist:
+				best_dist = d
+				best_pos = pos
+	return best_pos
+
+
 func trigger_game_over() -> void:
 	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
 		return
+	_active_revives.clear()
 	round_state = RoundState.GAME_OVER
 	_broadcast_round_state()
+
+
+func handle_player_hit_by_enemy(peer_id: int) -> void:
+	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
+		return
+	var player := _get_player_by_id(peer_id)
+	if player == null or player.is_downed:
+		return
+	if is_position_in_safe_zone(player.global_position):
+		return
+
+	_ensure_stat_entry(peer_id, player.nickname.text)
+	player_stats[peer_id]["times_downed"] = int(player_stats[peer_id]["times_downed"]) + 1
+	if _is_peer_connected(peer_id):
+		_notify_damage_flash.rpc_id(peer_id)
+
+	if Network.is_solo_mode:
+		trigger_game_over()
+		return
+
+	_active_revives.erase(peer_id)
+	if _is_peer_connected(peer_id):
+		player.sync_revive_progress.rpc_id(peer_id, 0, 0.0)
+
+	var fl := get_node_or_null("/root/Level/Environment/ItemContainer/SharedFlashlight") as SharedFlashlight
+	if fl != null:
+		fl.force_drop_from_peer(peer_id, player.global_position)
+	force_drop_loot_from_peer(peer_id, player.global_position)
+	player.sync_carry_state.rpc("", 0, false)
+	player.sync_downed_state.rpc(true)
+	check_all_players_downed()
+
+
+@rpc("authority", "call_local", "reliable")
+func _notify_damage_flash() -> void:
+	damage_flash_requested.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_set_reviving(target_peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var reviver_id := _resolve_sender_id()
+	if target_peer_id <= 0 or target_peer_id == reviver_id or round_state != RoundState.PLAYING:
+		if _active_revives.has(reviver_id):
+			_active_revives.erase(reviver_id)
+			var old_reviver := _get_player_by_id(reviver_id)
+			if old_reviver != null and _is_peer_connected(reviver_id):
+				old_reviver.sync_revive_progress.rpc_id(reviver_id, 0, 0.0)
+		return
+
+	var reviver := _get_player_by_id(reviver_id)
+	var target := _get_player_by_id(target_peer_id)
+	if reviver == null or target == null or reviver.is_downed or not target.is_downed:
+		_active_revives.erase(reviver_id)
+		return
+	if reviver.global_position.distance_to(target.global_position) > REVIVE_MAX_DISTANCE:
+		_active_revives.erase(reviver_id)
+		return
+
+	var existing: Dictionary = _active_revives.get(reviver_id, {})
+	if int(existing.get("target_id", 0)) != target_peer_id:
+		_active_revives[reviver_id] = {"target_id": target_peer_id, "progress": 0.0}
+		if _is_peer_connected(reviver_id):
+			reviver.sync_revive_progress.rpc_id(reviver_id, target_peer_id, 0.0)
+
+
+func _process_revives(delta: float) -> void:
+	if _active_revives.is_empty():
+		return
+	var finished_targets: Array[int] = []
+	var to_erase: Array[int] = []
+
+	for reviver_id_var in _active_revives.keys():
+		var reviver_id := int(reviver_id_var)
+		var entry: Dictionary = _active_revives[reviver_id]
+		var target_id := int(entry.get("target_id", 0))
+		var reviver := _get_player_by_id(reviver_id)
+		var target := _get_player_by_id(target_id)
+		if (
+			reviver == null
+			or target == null
+			or reviver.is_downed
+			or not target.is_downed
+			or reviver.global_position.distance_to(target.global_position) > REVIVE_MAX_DISTANCE
+		):
+			to_erase.append(reviver_id)
+			if reviver != null and _is_peer_connected(reviver_id):
+				reviver.sync_revive_progress.rpc_id(reviver_id, 0, 0.0)
+			continue
+
+		var prog := float(entry.get("progress", 0.0)) + delta
+		entry["progress"] = prog
+		_active_revives[reviver_id] = entry
+		if _is_peer_connected(reviver_id):
+			reviver.sync_revive_progress.rpc_id(reviver_id, target_id, clampf(prog / REVIVE_DURATION, 0.0, 1.0))
+		if prog >= REVIVE_DURATION and not finished_targets.has(target_id):
+			finished_targets.append(target_id)
+
+	for reviver_id in to_erase:
+		_active_revives.erase(reviver_id)
+
+	for target_id in finished_targets:
+		var target := _get_player_by_id(target_id)
+		if target != null:
+			target.sync_downed_state.rpc(false)
+		for reviver_id_var in _active_revives.keys():
+			var r_id := int(reviver_id_var)
+			var entry: Dictionary = _active_revives[r_id]
+			if int(entry.get("target_id", 0)) == target_id:
+				_active_revives.erase(r_id)
+				var reviver := _get_player_by_id(r_id)
+				if reviver != null and _is_peer_connected(r_id):
+					reviver.sync_revive_progress.rpc_id(r_id, 0, 0.0)
+
+
+func check_all_players_downed() -> void:
+	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	if round_state != RoundState.PLAYING:
+		return
+	var players_container := get_node_or_null("/root/Level/PlayersContainer")
+	if players_container == null:
+		return
+	var total_count := 0
+	var alive_count := 0
+	for child in players_container.get_children():
+		var p := child as Character
+		if p == null:
+			continue
+		total_count += 1
+		if not p.is_downed:
+			alive_count += 1
+	if total_count > 0 and alive_count == 0:
+		trigger_game_over()
+
+
+func is_position_in_safe_zone(pos: Vector3) -> bool:
+	return absf(pos.x) <= 3.9 and pos.z >= 12.05 and pos.z <= 17.95
 
 
 func get_carried_loot(peer_id: int) -> LootItem:
@@ -298,8 +480,7 @@ func are_all_alive_players_in_safe_zone() -> bool:
 		if p == null or p.is_downed:
 			continue
 		alive_count += 1
-		var pos := p.global_position
-		if not (absf(pos.x) <= 3.9 and pos.z >= 12.05 and pos.z <= 17.95):
+		if not is_position_in_safe_zone(p.global_position):
 			return false
 	return alive_count > 0
 
@@ -374,6 +555,12 @@ func _resolve_sender_id() -> int:
 	if sender == 0 and multiplayer.is_server():
 		return multiplayer.get_unique_id()
 	return sender
+
+
+func _is_peer_connected(peer_id: int) -> bool:
+	if not multiplayer.has_multiplayer_peer():
+		return false
+	return peer_id == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer_id)
 
 
 func _get_player_by_id(peer_id: int) -> Character:

@@ -50,6 +50,7 @@ func _ready() -> void:
 
 	if round_manager:
 		round_manager.round_state_changed.connect(_on_round_state_changed)
+		round_manager.damage_flash_requested.connect(_on_damage_flash_requested)
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
@@ -126,6 +127,11 @@ func _reset_session_ui() -> void:
 	var loot_root := get_node_or_null("Environment/ItemContainer")
 	if loot_root:
 		for child in loot_root.get_children():
+			child.queue_free()
+
+	var enemy_root := get_node_or_null("Environment/EnemyContainer")
+	if enemy_root:
+		for child in enemy_root.get_children():
 			child.queue_free()
 
 	chat_visible = false
@@ -262,6 +268,8 @@ func _remove_player(id: int) -> void:
 	var player_node := players_container.get_node(str(id))
 	if player_node:
 		player_node.queue_free()
+	if round_manager != null and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		round_manager.call_deferred("check_all_players_downed")
 	call_deferred("_refresh_player_list")
 
 
@@ -441,6 +449,11 @@ func _on_end_play_again_pressed() -> void:
 
 func _on_end_main_menu_pressed() -> void:
 	_on_pause_main_menu_pressed()
+
+
+func _on_damage_flash_requested() -> void:
+	if game_hud != null:
+		game_hud.trigger_damage_flash()
 
 
 func is_gameplay_input_blocked() -> bool:

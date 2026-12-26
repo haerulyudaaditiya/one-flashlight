@@ -12,11 +12,15 @@ signal end_main_menu_pressed
 @onready var timer_label: Label = $Root/ScorePanel/Margin/VBox/TimerLabel
 @onready var carry_label: Label = $Root/ScorePanel/Margin/VBox/CarryLabel
 @onready var quota_banner: Label = $Root/QuotaBanner
+@onready var damage_flash: ColorRect = $Root/DamageFlash
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
 @onready var end_title_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitleLabel
 @onready var end_summary_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel
 @onready var play_again_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/PlayAgainButton
 @onready var end_main_menu_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/MainMenuButton
+
+
+var _flash_tween: Tween = null
 
 
 func _ready() -> void:
@@ -121,6 +125,16 @@ func show_end_round(
 func hide_end_round() -> void:
 	if end_round_overlay:
 		end_round_overlay.visible = false
+
+
+func trigger_damage_flash() -> void:
+	if damage_flash == null:
+		return
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	damage_flash.color = Color(0.85, 0.05, 0.05, 0.55)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(damage_flash, "color:a", 0.0, 0.45)
 
 
 func _format_time(seconds: float) -> String:
