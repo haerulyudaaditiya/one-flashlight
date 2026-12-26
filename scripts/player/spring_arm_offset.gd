@@ -20,16 +20,45 @@ var is_first_person: bool = true
 var _yaw := 0.0
 var _pitch := 0.0
 
+var _breath_time: float = 0.0
+var _bob_time: float = 0.0
+var _bob_amount: float = 0.0
+var _roll_angle: float = 0.0
+var _current_fov: float = 90.0
+var _proximity_shake: float = 0.0
+var _trauma: float = 0.0
+var _shake_time: float = 0.0
+var _last_feel_speed: float = 0.0
+var _last_feel_strafe: float = 0.0
+var _last_feel_sprinting: bool = false
+var _last_feel_heavy: bool = false
+var _last_feel_on_floor: bool = true
+
+var _jumpscare_active: bool = false
+var _jumpscare_timer: float = 0.0
+var _jumpscare_target: Node3D = null
+var _jumpscare_light: OmniLight3D = null
+
 @onready var _camera: Camera3D = _spring_arm.get_node_or_null("Camera3D") as Camera3D
 
 
 func _ready() -> void:
 	_yaw = rotation.y
 	_pitch = _spring_arm.rotation.x if _spring_arm else 0.0
+	_current_fov = first_person_fov
 	if SettingsManager != null:
 		mouse_sensitivity = SettingsManager.mouse_sensitivity
 		if not SettingsManager.mouse_sensitivity_changed.is_connected(_on_mouse_sensitivity_changed):
 			SettingsManager.mouse_sensitivity_changed.connect(_on_mouse_sensitivity_changed)
+	if _camera != null and _camera.get_node_or_null("JumpscareFlashLight") == null:
+		_jumpscare_light = OmniLight3D.new()
+		_jumpscare_light.name = "JumpscareFlashLight"
+		_jumpscare_light.visible = false
+		_jumpscare_light.shadow_enabled = false
+		_jumpscare_light.omni_range = 3.8
+		_jumpscare_light.light_color = Color(1.0, 0.92, 0.88, 1.0)
+		_jumpscare_light.light_energy = 4.0
+		_camera.add_child(_jumpscare_light)
 	if is_multiplayer_authority():
 		_apply_axis_lock()
 		_apply_perspective()
@@ -39,16 +68,167 @@ func _on_mouse_sensitivity_changed(value: float) -> void:
 	mouse_sensitivity = value
 
 
-func _process(_delta: float) -> void:
+func update_camera_feel(
+	delta: float,
+	horiz_speed: float,
+	strafe_input: float,
+	is_sprinting: bool,
+	is_heavy: bool,
+	on_floor: bool
+) -> void:
+	_last_feel_speed = horiz_speed
+	_last_feel_strafe = strafe_input
+	_last_feel_sprinting = is_sprinting
+	_last_feel_heavy = is_heavy
+	_last_feel_on_floor = on_floor
+	if delta > 0.0:
+		_trauma = maxf(0.0, _trauma - delta * 1.65)
+
+
+func set_proximity_shake(intensity: float) -> void:
+	_proximity_shake = clampf(intensity, 0.0, 1.0)
+
+
+func add_trauma(amount: float) -> void:
+	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+
+func start_jumpscare(target_node: Node3D, duration: float = 0.85) -> void:
+	_jumpscare_active = target_node != null
+	_jumpscare_target = target_node
+	_jumpscare_timer = maxf(0.1, duration)
+	_trauma = 1.0
+	if _jumpscare_light != null:
+		_jumpscare_light.visible = _jumpscare_active
+
+
+func stop_jumpscare() -> void:
+	_jumpscare_active = false
+	_jumpscare_target = null
+	_jumpscare_timer = 0.0
+	_trauma = 0.0
+	if _jumpscare_light != null:
+		_jumpscare_light.visible = false
+	if _camera != null:
+		_camera.position = Vector3.ZERO
+		_camera.rotation = Vector3.ZERO
+		_camera.fov = first_person_fov if is_first_person else third_person_fov
+	_current_fov = first_person_fov if is_first_person else third_person_fov
+
+
+func is_jumpscare_active() -> bool:
+	return _jumpscare_active
+
+
+func _process(delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
+
+	_shake_time += delta
+	if _jumpscare_active:
+		_process_jumpscare(delta)
+		return
+
 	_apply_axis_lock()
 	if is_first_person and _spring_arm and _first_person_anchor:
 		_spring_arm.global_position = _first_person_anchor.global_position
 
+	if _camera == null:
+		return
+
+	if not is_first_person:
+		_camera.position = Vector3.ZERO
+		_camera.rotation = Vector3.ZERO
+		return
+
+	_breath_time += delta
+	var breath_y := sin(_breath_time * 1.45) * 0.008
+	var breath_x := sin(_breath_time * 0.72) * 0.004
+
+	var moving := _last_feel_on_floor and _last_feel_speed > 0.35
+	var target_bob_amt := 0.0
+	var bob_freq := 9.2
+	var bob_amp := 0.032
+	if _last_feel_heavy:
+		bob_freq = 6.2
+		bob_amp = 0.062
+	elif _last_feel_sprinting:
+		bob_freq = 12.5
+		bob_amp = 0.048
+	if moving:
+		target_bob_amt = clampf(_last_feel_speed / 5.5, 0.35, 1.15)
+		_bob_time += delta * bob_freq
+	_bob_amount = lerpf(_bob_amount, target_bob_amt, minf(1.0, delta * 9.0))
+
+	var bob_y := sin(_bob_time) * bob_amp * _bob_amount
+	var bob_x := cos(_bob_time * 0.5) * bob_amp * 0.55 * _bob_amount
+	var heavy_pitch_dip := (sin(_bob_time) * 0.016 - 0.012) * _bob_amount if _last_feel_heavy else 0.0
+
+	var target_roll := -_last_feel_strafe * (0.036 if _last_feel_sprinting else 0.026)
+	_roll_angle = lerpf(_roll_angle, target_roll, minf(1.0, delta * 10.0))
+
+	var target_fov := first_person_fov
+	if _last_feel_heavy:
+		target_fov = first_person_fov - 3.0
+	elif _last_feel_sprinting and moving:
+		target_fov = first_person_fov + 6.5
+	_current_fov = lerpf(_current_fov, target_fov, minf(1.0, delta * 8.0))
+	_camera.fov = _current_fov
+
+	var shake_power := clampf(_proximity_shake * 0.65 + _trauma * _trauma, 0.0, 1.0)
+	var shake_x := (sin(_shake_time * 31.7) * 0.6 + sin(_shake_time * 53.3) * 0.4) * 0.014 * shake_power
+	var shake_y := (sin(_shake_time * 41.1) * 0.6 + cos(_shake_time * 61.9) * 0.4) * 0.014 * shake_power
+	var shake_roll := sin(_shake_time * 29.3) * 0.018 * shake_power
+	var shake_pitch := cos(_shake_time * 37.9) * 0.012 * shake_power
+
+	_camera.position = Vector3(breath_x + bob_x + shake_x, breath_y + bob_y + shake_y, 0.0)
+	_camera.rotation = Vector3(heavy_pitch_dip + shake_pitch, 0.0, _roll_angle + shake_roll)
+
+
+func _process_jumpscare(delta: float) -> void:
+	_jumpscare_timer -= delta
+	if _jumpscare_timer <= 0.0 or _jumpscare_target == null or not is_instance_valid(_jumpscare_target):
+		stop_jumpscare()
+		return
+	if _camera == null:
+		return
+
+	var head_pos: Vector3
+	if _jumpscare_target.has_method("get_head_global_position"):
+		head_pos = _jumpscare_target.call("get_head_global_position")
+	else:
+		head_pos = _jumpscare_target.global_position + Vector3(0.0, 1.95, 0.0)
+
+	var player_pos := global_position
+	var to_player := Vector3(player_pos.x - head_pos.x, 0.0, player_pos.z - head_pos.z)
+	if to_player.length_squared() < 0.001:
+		to_player = Vector3(0.0, 0.0, 1.0)
+	else:
+		to_player = to_player.normalized()
+
+	var shake_offset := Vector3(
+		sin(_shake_time * 83.0) * 0.055,
+		cos(_shake_time * 71.0) * 0.048,
+		sin(_shake_time * 67.0) * 0.030
+	)
+	var cam_pos := head_pos + to_player * 0.62 + Vector3(0.0, -0.05, 0.0) + shake_offset
+	_camera.global_position = cam_pos
+	if cam_pos.distance_squared_to(head_pos) > 0.0004:
+		_camera.look_at(head_pos, Vector3.UP)
+	_camera.rotate_object_local(Vector3.FORWARD, sin(_shake_time * 61.0) * deg_to_rad(6.5))
+	_camera.rotate_object_local(Vector3.RIGHT, cos(_shake_time * 57.0) * deg_to_rad(4.5))
+	_camera.fov = lerpf(_camera.fov, 60.0, minf(1.0, delta * 18.0))
+
+	if _jumpscare_light != null:
+		_jumpscare_light.visible = true
+		var pulse := 0.5 + 0.5 * sin(_shake_time * 75.0)
+		_jumpscare_light.light_energy = lerpf(1.8, 7.5, pulse)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
+		return
+	if _jumpscare_active:
 		return
 
 	var current_scene := get_tree().get_current_scene()

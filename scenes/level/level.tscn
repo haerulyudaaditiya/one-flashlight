@@ -14,17 +14,26 @@
 
 [sub_resource type="Environment" id="Environment_qb4jd"]
 background_mode = 1
-background_color = Color(0.01, 0.012, 0.018, 1)
+background_color = Color(0.014, 0.018, 0.028, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.18, 0.22, 0.28, 1)
-ambient_light_energy = 0.06
-tonemap_mode = 2
+ambient_light_color = Color(0.24, 0.30, 0.40, 1)
+ambient_light_energy = 0.16
+tonemap_mode = 3
+tonemap_exposure = 1.32
+tonemap_white = 6.0
 ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.55
+glow_strength = 0.85
+glow_bloom = 0.12
+glow_blend_mode = 2
+glow_hdr_threshold = 0.95
 fog_enabled = true
 fog_mode = 0
-fog_light_color = Color(0.02, 0.025, 0.035, 1)
-fog_light_energy = 0.5
-fog_density = 0.045
+fog_light_color = Color(0.032, 0.042, 0.062, 1)
+fog_light_energy = 0.65
+fog_density = 0.038
+fog_sky_affect = 0.0
 
 [node name="Level" type="Node3D" unique_id=1359265925]
 script = ExtResource("1_e1sh7")

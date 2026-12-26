@@ -368,6 +368,15 @@ func _process(delta: float) -> void:
 				_remote_step_timer = 0.25
 		return
 	_first_person_hud.visible = false
+	if _spring_arm_offset != null:
+		var current_scene := get_tree().get_current_scene()
+		var blocked := is_downed
+		if current_scene != null and current_scene.has_method("is_gameplay_input_blocked") and current_scene.is_gameplay_input_blocked():
+			blocked = true
+		var strafe := 0.0 if blocked else Input.get_axis("move_left", "move_right")
+		var horiz_speed := 0.0 if blocked else Vector2(velocity.x, velocity.z).length()
+		var sprinting := (not blocked) and can_sprint and Input.is_action_pressed("shift") and horiz_speed > 0.5
+		_spring_arm_offset.update_camera_feel(delta, horiz_speed, strafe, sprinting, carrying_heavy_loot, is_on_floor())
 	if _carry_pivot and not carried_loot_name.is_empty() and _is_local_first_person():
 		var spd := Vector2(velocity.x, velocity.z).length()
 		var factor := clampf(spd / 5.0, 0.15, 1.3)
@@ -429,6 +438,25 @@ func get_shared_flashlight() -> SharedFlashlight:
 
 func get_round_manager() -> RoundManager:
 	return get_node_or_null("/root/Level/RoundManager") as RoundManager
+
+
+func set_proximity_terror(intensity: float) -> void:
+	if _spring_arm_offset != null:
+		_spring_arm_offset.set_proximity_shake(intensity)
+
+
+func start_jumpscare(stalker: Node3D, duration: float = 0.85) -> void:
+	if _spring_arm_offset != null:
+		_spring_arm_offset.start_jumpscare(stalker, duration)
+
+
+func stop_jumpscare() -> void:
+	if _spring_arm_offset != null:
+		_spring_arm_offset.stop_jumpscare()
+
+
+func is_jumpscare_active() -> bool:
+	return _spring_arm_offset != null and _spring_arm_offset.is_jumpscare_active()
 
 
 @rpc("any_peer", "call_local", "reliable")

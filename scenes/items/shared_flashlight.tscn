@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/items/shared_flashlight.gd" id="1_flashlight"]
+[ext_resource type="Texture2D" path="res://assets/textures/flashlight_cookie.png" id="2_cookie"]
+[ext_resource type="Shader" path="res://assets/shaders/flashlight_beam_volumetric.gdshader" id="3_beam_shader"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.055
@@ -94,6 +96,41 @@ emission_energy_multiplier = 1.1
 [sub_resource type="BoxMesh" id="BoxMesh_bat_led"]
 material = SubResource("StandardMaterial3D_bat_led")
 size = Vector3(0.018, 0.008, 0.042)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_beam_cone"]
+shader = ExtResource("3_beam_shader")
+shader_parameter/beam_color = Color(1, 0.95, 0.84, 1)
+shader_parameter/beam_alpha = 0.13
+shader_parameter/beam_intensity = 1.0
+shader_parameter/edge_power = 2.4
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_beam_cone"]
+top_radius = 0.046
+bottom_radius = 2.05
+height = 7.2
+radial_segments = 24
+rings = 4
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dust"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 0.95, 0.84, 0.35)
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_dust"]
+material = SubResource("StandardMaterial3D_dust")
+size = Vector2(0.032, 0.032)
+
+[sub_resource type="Gradient" id="Gradient_dust"]
+offsets = PackedFloat32Array(0, 0.2, 0.8, 1)
+colors = PackedColorArray(1, 0.95, 0.84, 0, 1, 0.95, 0.84, 0.65, 1, 0.95, 0.84, 0.5, 1, 0.95, 0.84, 0)
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_flashlight"]
 properties/0/path = NodePath(".:holder_peer_id")
@@ -190,11 +227,49 @@ mesh = SubResource("BoxMesh_bat_led")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.21)
 visible = false
 light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 4.5
+light_energy = 5.2
+light_projector = ExtResource("2_cookie")
 shadow_enabled = true
-spot_range = 18.0
+shadow_bias = 0.04
+shadow_blur = 1.5
+spot_range = 20.0
 spot_attenuation = 1.1
-spot_angle = 32.0
+spot_angle = 35.0
+spot_angle_attenuation = 0.7
+
+[node name="HotspotLight" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.21)
+visible = false
+light_color = Color(1, 0.98, 0.9, 1)
+light_energy = 2.2
+shadow_enabled = false
+spot_range = 17.5
+spot_attenuation = 1.45
+spot_angle = 13.5
+spot_angle_attenuation = 1.2
+
+[node name="BeamConeMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -3.81)
+visible = false
+cast_shadow = 0
+material_override = SubResource("ShaderMaterial_beam_cone")
+mesh = SubResource("CylinderMesh_beam_cone")
+
+[node name="BeamDustParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.5)
+emitting = false
+amount = 36
+lifetime = 2.6
+local_coords = false
+mesh = SubResource("QuadMesh_dust")
+emission_shape = 3
+emission_box_extents = Vector3(0.65, 0.52, 2.1)
+gravity = Vector3(0, 0.03, 0)
+initial_velocity_min = 0.03
+initial_velocity_max = 0.12
+scale_amount_min = 0.45
+scale_amount_max = 1.05
+color_ramp = SubResource("Gradient_dust")
 
 [node name="FillLight" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.23)

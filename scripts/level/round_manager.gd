@@ -6,6 +6,7 @@ enum RoundState { LOBBY, PLAYING, VICTORY, GAME_OVER }
 signal noise_emitted(origin: Vector3, radius: float, priority: int)
 signal round_state_changed(state: int, score: int, quota: int, round_time: float)
 signal damage_flash_requested
+signal jumpscare_requested(victim_peer_id: int)
 
 const LOOT_SCENE: PackedScene = preload("res://scenes/items/loot_item.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://scenes/enemies/shy_stalker.tscn")
@@ -328,6 +329,7 @@ func handle_player_hit_by_enemy(peer_id: int) -> void:
 	_play_jumpscare_sfx.rpc(peer_id, player.global_position)
 
 	if Network.is_solo_mode:
+		_notify_jumpscare.rpc(peer_id)
 		trigger_game_over()
 		return
 
@@ -347,6 +349,11 @@ func handle_player_hit_by_enemy(peer_id: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _notify_damage_flash() -> void:
 	damage_flash_requested.emit()
+
+
+@rpc("authority", "call_local", "reliable")
+func _notify_jumpscare(victim_peer_id: int) -> void:
+	jumpscare_requested.emit(victim_peer_id)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -551,7 +558,8 @@ func _sync_round_state(
 			AudioManager.play_sfx_2d(&"sfx_victory", 0.0, 0.0)
 		elif new_state == RoundState.GAME_OVER and prev_state != RoundState.GAME_OVER:
 			AudioManager.stop_bgm(0.4)
-			AudioManager.play_sfx_2d(&"sfx_gameover", 0.0, 0.0)
+			if not Network.is_solo_mode or DisplayServer.get_name() == "headless":
+				AudioManager.play_sfx_2d(&"sfx_gameover", 0.0, 0.0)
 
 	round_state_changed.emit(round_state, current_score, quota_score, round_time)
 

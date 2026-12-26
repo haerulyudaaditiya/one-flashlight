@@ -14,6 +14,10 @@ var player_list_visible := false
 var _player_nickname_heights: Dictionary = {}
 var _nickname_heights_requested := false
 var _nickname_height_requesters: Dictionary = {}
+var _proximity_terror: float = 0.0
+var _jumpscare_active: bool = false
+var _jumpscare_timer: float = 0.0
+var _pending_gameover_data: Dictionary = {}
 
 @onready var players_container: Node3D = $PlayersContainer
 @onready var item_container: Node3D = $Environment/ItemContainer
@@ -24,6 +28,7 @@ var _nickname_height_requesters: Dictionary = {}
 @onready var player_list_ui: PlayerListUI = $PlayerListUI
 @onready var pause_menu: PauseMenuUI = $PauseMenuUI
 @onready var menu_camera: MenuCamera = $MenuCamera3D
+@onready var psx_post_fx: PsxPostFX = $PsxPostFX
 
 
 func _ready() -> void:
@@ -55,6 +60,7 @@ func _ready() -> void:
 	if round_manager:
 		round_manager.round_state_changed.connect(_on_round_state_changed)
 		round_manager.damage_flash_requested.connect(_on_damage_flash_requested)
+		round_manager.jumpscare_requested.connect(_on_jumpscare_requested)
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
@@ -66,22 +72,57 @@ func _ready() -> void:
 	_update_mouse_mode()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _jumpscare_active:
+		_jumpscare_timer -= delta
+		if _jumpscare_timer <= 0.0:
+			_finish_jumpscare()
+
 	var in_game := (
 		not main_menu.is_menu_visible()
 		and not pause_menu.is_menu_visible()
 		and multiplayer.has_multiplayer_peer()
 	)
-	if Input.is_key_pressed(KEY_TAB) and in_game:
+	if Input.is_key_pressed(KEY_TAB) and in_game and not _jumpscare_active:
 		if not player_list_visible:
 			_show_player_list()
 	elif player_list_visible:
 		_hide_player_list()
 
+	var local_player := _get_local_player() if in_game else null
+	var target_terror := 0.0
+	if (
+		in_game
+		and not _jumpscare_active
+		and local_player != null
+		and not local_player.is_downed
+		and round_manager != null
+		and not round_manager.is_round_ended()
+		and not round_manager.is_position_in_safe_zone(local_player.global_position)
+	):
+		var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as ShyStalker
+		if (
+			stalker != null
+			and stalker.current_state != ShyStalker.AIState.STUNNED_SHY
+			and stalker.current_state != ShyStalker.AIState.RETREAT
+		):
+			var dist := local_player.global_position.distance_to(stalker.global_position)
+			if dist < 14.0:
+				target_terror = clampf((14.0 - dist) / 11.5, 0.0, 1.0)
+				if stalker.current_state == ShyStalker.AIState.CHASE:
+					target_terror = clampf(target_terror * 1.35, 0.0, 1.0)
+	var terror_rate := 4.5 if target_terror > _proximity_terror else 2.5
+	_proximity_terror = lerpf(_proximity_terror, target_terror, minf(1.0, delta * terror_rate))
+	if psx_post_fx != null:
+		psx_post_fx.set_terror_intensity(_proximity_terror)
+	if local_player != null:
+		local_player.set_proximity_terror(_proximity_terror)
+	if game_hud != null:
+		game_hud.set_proximity_terror(_proximity_terror)
+
 	if game_hud:
 		game_hud.visible = in_game
 		if in_game:
-			var local_player := _get_local_player()
 			var flashlight := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
 			var prompt := local_player.get_interact_prompt() if local_player else ""
 			var has_fl := flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id()
@@ -146,6 +187,12 @@ func _reset_session_ui() -> void:
 		round_manager.reset_to_lobby()
 
 	chat_visible = false
+	_proximity_terror = 0.0
+	_jumpscare_active = false
+	_jumpscare_timer = 0.0
+	_pending_gameover_data.clear()
+	if psx_post_fx != null:
+		psx_post_fx.set_terror_intensity(0.0)
 	_hide_player_list()
 	_player_nickname_heights.clear()
 	_nickname_heights_requested = false
@@ -154,6 +201,8 @@ func _reset_session_ui() -> void:
 	multiplayer_chat.clear_chat()
 	_hide_pause_menu(false)
 	if game_hud:
+		game_hud.set_jumpscare_mode(false)
+		game_hud.set_proximity_terror(0.0)
 		game_hud.hide_end_round()
 	main_menu.show_menu()
 	_activate_menu_camera()
@@ -462,11 +511,64 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 	if game_hud == null:
 		return
 	if state == RoundManager.RoundState.VICTORY:
+		_jumpscare_active = false
+		_pending_gameover_data.clear()
+		game_hud.set_jumpscare_mode(false)
 		game_hud.show_end_round(true, score, quota, round_time, multiplayer.is_server())
 	elif state == RoundManager.RoundState.GAME_OVER:
+		if _jumpscare_active and DisplayServer.get_name() != "headless":
+			_pending_gameover_data = {
+				"score": score,
+				"quota": quota,
+				"round_time": round_time,
+				"can_retry": multiplayer.is_server(),
+			}
+			return
+		game_hud.set_jumpscare_mode(false)
 		game_hud.show_end_round(false, score, quota, round_time, multiplayer.is_server())
 	else:
+		_jumpscare_active = false
+		_jumpscare_timer = 0.0
+		_pending_gameover_data.clear()
+		game_hud.set_jumpscare_mode(false)
 		game_hud.hide_end_round()
+	_update_mouse_mode()
+
+
+func _on_jumpscare_requested(victim_peer_id: int) -> void:
+	if not multiplayer.has_multiplayer_peer() or victim_peer_id != multiplayer.get_unique_id():
+		return
+	var local_player := _get_local_player()
+	var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as Node3D
+	if local_player == null or stalker == null:
+		return
+	_jumpscare_active = true
+	_jumpscare_timer = 0.85
+	local_player.start_jumpscare(stalker, 0.85)
+	if game_hud != null:
+		game_hud.set_jumpscare_mode(true)
+	_update_mouse_mode()
+
+
+func _finish_jumpscare() -> void:
+	_jumpscare_active = false
+	_jumpscare_timer = 0.0
+	var local_player := _get_local_player()
+	if local_player != null:
+		local_player.stop_jumpscare()
+	if game_hud != null:
+		game_hud.set_jumpscare_mode(false)
+		if not _pending_gameover_data.is_empty():
+			game_hud.show_end_round(
+				false,
+				int(_pending_gameover_data.get("score", 0)),
+				int(_pending_gameover_data.get("quota", 600)),
+				float(_pending_gameover_data.get("round_time", 0.0)),
+				bool(_pending_gameover_data.get("can_retry", true))
+			)
+	_pending_gameover_data.clear()
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_gameover", 0.0, 0.0)
 	_update_mouse_mode()
 
 
@@ -486,7 +588,7 @@ func _on_damage_flash_requested() -> void:
 
 func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
-	return pause_menu.is_menu_visible() or ended
+	return pause_menu.is_menu_visible() or ended or _jumpscare_active
 
 
 func is_camera_input_blocked() -> bool:
@@ -538,6 +640,9 @@ func _close_chat() -> void:
 
 func _update_mouse_mode() -> void:
 	if DisplayServer.get_name() == "headless":
+		return
+	if _jumpscare_active:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var ui_requires_cursor := (

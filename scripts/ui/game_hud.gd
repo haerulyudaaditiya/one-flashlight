@@ -12,7 +12,12 @@ signal end_main_menu_pressed
 @onready var timer_label: Label = $Root/ScorePanel/Margin/VBox/TimerLabel
 @onready var carry_label: Label = $Root/ScorePanel/Margin/VBox/CarryLabel
 @onready var quota_banner: Label = $Root/QuotaBanner
+@onready var terror_vignette: ColorRect = get_node_or_null("Root/TerrorVignette") as ColorRect
 @onready var damage_flash: ColorRect = $Root/DamageFlash
+@onready var score_panel: Control = get_node_or_null("Root/ScorePanel") as Control
+@onready var battery_panel: Control = get_node_or_null("Root/BatteryPanel") as Control
+@onready var crosshair: Control = get_node_or_null("Root/Crosshair") as Control
+@onready var controls_hint: Control = get_node_or_null("Root/ControlsHint") as Control
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
 @onready var end_title_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitleLabel
 @onready var end_summary_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel
@@ -23,6 +28,8 @@ signal end_main_menu_pressed
 var _flash_tween: Tween = null
 var _battery_fill_style: StyleBoxFlat = null
 var _battery_pulse_time: float = 0.0
+var _terror_pulse_time: float = 0.0
+var _jumpscare_mode: bool = false
 
 
 func _ready() -> void:
@@ -57,7 +64,7 @@ func update_hud(
 ) -> void:
 	if prompt_label:
 		prompt_label.text = prompt_text
-		prompt_label.visible = not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
+		prompt_label.visible = (not _jumpscare_mode) and not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
 
 	if score_label:
 		score_label.text = "Score: %d / %d" % [score, quota]
@@ -76,7 +83,7 @@ func update_hud(
 			carry_label.modulate = Color(1.0, 0.78, 0.28, 1.0) if carried_heavy else Color(0.55, 0.92, 1.0, 1.0)
 
 	if quota_banner:
-		quota_banner.visible = score >= quota and (end_round_overlay == null or not end_round_overlay.visible)
+		quota_banner.visible = (not _jumpscare_mode) and score >= quota and (end_round_overlay == null or not end_round_overlay.visible)
 
 	var clamped_bat := clampf(battery, 0.0, 100.0)
 	if battery_bar:
@@ -156,6 +163,34 @@ func trigger_damage_flash() -> void:
 	damage_flash.color = Color(0.85, 0.05, 0.05, 0.55)
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(damage_flash, "color:a", 0.0, 0.45)
+
+
+func set_proximity_terror(intensity: float) -> void:
+	if terror_vignette == null:
+		return
+	var clamped := clampf(intensity, 0.0, 1.0)
+	if clamped <= 0.01:
+		terror_vignette.color.a = 0.0
+		return
+	_terror_pulse_time += get_process_delta_time()
+	var pulse := 0.55 + 0.45 * sin(_terror_pulse_time * (5.2 + clamped * 4.5))
+	terror_vignette.color = Color(0.45, 0.02, 0.03, clamped * 0.22 * pulse)
+
+
+func set_jumpscare_mode(active: bool) -> void:
+	_jumpscare_mode = active
+	if score_panel:
+		score_panel.visible = not active
+	if battery_panel:
+		battery_panel.visible = not active
+	if crosshair:
+		crosshair.visible = not active
+	if controls_hint:
+		controls_hint.visible = not active
+	if prompt_label and active:
+		prompt_label.visible = false
+	if quota_banner and active:
+		quota_banner.visible = false
 
 
 func _format_time(seconds: float) -> String:

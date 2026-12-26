@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/options_modal.gd" id="1_script"]
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
+[ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
 
 [node name="OptionsModal" type="Control"]
 process_mode = 3
@@ -49,8 +50,9 @@ theme_override_constants/separation = 14
 
 [node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 text = "OPTIONS — PENGATURAN"
 
 [node name="HSepTop" type="HSeparator" parent="Center/Panel/Margin/VBox"]
@@ -178,7 +180,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_default_cursor_shape = 2
 button_pressed = true
-text = "Aktif (Ordered Dither & VHS)"
+text = "Aktif (Film Grain & Vignette)"
 
 [node name="FullscreenRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2

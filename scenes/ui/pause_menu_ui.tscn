@@ -4,6 +4,7 @@
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="3_theme"]
 [ext_resource type="PackedScene" path="res://scenes/ui/tutorial_modal.tscn" id="4_tutorial"]
 [ext_resource type="PackedScene" path="res://scenes/ui/options_modal.tscn" id="5_options"]
+[ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="6_oswald"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.045, 0.055, 0.072, 0.90)
@@ -66,8 +67,9 @@ alignment = 1
 
 [node name="Title" type="Label" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 40
 text = "PAUSED"
 horizontal_alignment = 1
 
@@ -78,6 +80,7 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
 theme_override_font_sizes/font_size = 20
 text = "RESUME"
@@ -86,6 +89,7 @@ text = "RESUME"
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 20
 text = "TUTORIAL"
 
@@ -93,6 +97,7 @@ text = "TUTORIAL"
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 20
 text = "OPTIONS"
 
@@ -100,6 +105,7 @@ text = "OPTIONS"
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.58, 0.82, 0.98, 1)
 theme_override_font_sizes/font_size = 20
 text = "BACK TO MAIN MENU"
@@ -108,6 +114,7 @@ text = "BACK TO MAIN MENU"
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_hover_color = Color(1, 0.45, 0.42, 1)
 theme_override_font_sizes/font_size = 20
 text = "EXIT"

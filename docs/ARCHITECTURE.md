@@ -145,5 +145,9 @@ Level (Node3D) [level.gd] — origin (0, 0, 0)
 - **Shadow-casting Lights:** Maksimal **1** lampu real-time shadow (`Flashlight/SpotLight3D`).
 - **Lampu Lingkungan:** `OmniLight3D` di Safe Elevator & lorong wajib `shadow_enabled = false` dengan `omni_range` ketat.
 - **Post-Processing / AA:** `msaa_3d = 0`, `ssao_enabled = false`, matikan SSR, SDFGI, dan Volumetric Fog.
-- **Environment:** `ambient_light_energy <= 0.08`, gunakan fog eksponensial/depth sederhana.
-- **Aset 3D (`v1.0`):** Prop/loot `< 5.000` tris, karakter/musuh `< 10.000` tris, tekstur maks `512x512`–`1024x1024`.
+- **Environment:** `tonemap_mode = ACES`, `tonemap_exposure = 1.32`, `glow_enabled = true` (bloom halus untuk LED/lampu darurat/lensa senter), `ambient_light_energy = 0.16`, fog eksponensial sederhana (`fog_density = 0.038`).
+- **Tekstur PBR (`OVERHAUL STRIKE 1`):** 5 set 1K-JPG CC0 AmbientCG di `assets/textures/pbr/{concrete_walls,industrial_floor,rusty_metal,office_floor,ceiling_panel}` (`color`, `normal_gl`, `roughness`, + `ao`/`metallic`) pada `StandardMaterial3D` dengan `uv1_triplanar = true`, `uv1_world_triplanar = true`, `ao_on_uv2 = false` (CSG-safe), dan anisotropic mipmaps.
+- **Tipografi & Post-FX:** `assets/fonts/Oswald-Bold.ttf` (`oswald_display.tres`) untuk judul/header/tombol utama + `ShareTechMono-Regular.ttf` (`share_tech_mono.tres`) sebagai `default_font` di `industrial_ui_theme.tres`. `one_flashlight_psx_post.gdshader` default tajam (film grain + subtle chromatic aberration + `terror_intensity` vignette; heavy dither/VHS opsional).
+- **Volumetric Flashlight:** `SpotLight3D` (satu-satunya shadow caster + `light_projector` cookie `512x512`) + `HotspotLight` (`shadow_enabled = false`) + `BeamConeMesh` (`assets/shaders/flashlight_beam_volumetric.gdshader`) + `BeamDustParticles` (`CPUParticles3D`).
+- **Horror Game Feel & Jumpscare:** `SpringArmCharacter` mengelola breathing sway, headbob (berat saat bawa Heavy Loot), strafe roll, FOV shift sprint/heavy, proximity micro-shake + trauma, serta `start_jumpscare()` (`0.85s` strobe + lock ke wajah `ShyStalker` dari `RoundManager.jumpscare_requested` pada Solo `GAME_OVER`).
+- **Aset 3D (`v1.0`):** Prop/loot `< 5.000` tris, karakter/musuh `< 10.000` tris; budget UHD 620 terukur `60.0 FPS` (`p50`), `178` draw calls (`p50`), VRAM `110.6 MB`.

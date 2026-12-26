@@ -13,7 +13,8 @@ const BATTERY_CHARGE_RATE: float = 25.0
 const FLICKER_THRESHOLD: float = 25.0
 const DOCK_CHARGE_RADIUS: float = 2.2
 const DOCK_HOLDER_RADIUS: float = 3.2
-const BASE_SPOT_ENERGY: float = 4.5
+const BASE_SPOT_ENERGY: float = 5.2
+const BASE_HOTSPOT_ENERGY: float = 2.2
 const BASE_FILL_ENERGY: float = 0.25
 const FALLBACK_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 
@@ -51,6 +52,9 @@ var _charge_hum_player: AudioStreamPlayer3D = null
 @onready var thumb_switch: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/ThumbSwitchMesh") as MeshInstance3D
 @onready var battery_led: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh") as MeshInstance3D
 @onready var spot_light: SpotLight3D = $SpotLight3D
+@onready var hotspot_light: SpotLight3D = get_node_or_null("HotspotLight") as SpotLight3D
+@onready var beam_cone_mesh: MeshInstance3D = get_node_or_null("BeamConeMesh") as MeshInstance3D
+@onready var beam_dust_particles: CPUParticles3D = get_node_or_null("BeamDustParticles") as CPUParticles3D
 @onready var fill_light: OmniLight3D = $FillLight
 
 
@@ -267,6 +271,12 @@ func _update_light_visuals(delta: float) -> void:
 	var active := is_on and battery > 0.0
 	if spot_light:
 		spot_light.visible = active
+	if hotspot_light:
+		hotspot_light.visible = active
+	if beam_cone_mesh:
+		beam_cone_mesh.visible = active
+	if beam_dust_particles:
+		beam_dust_particles.emitting = active
 	if fill_light:
 		fill_light.visible = active
 
@@ -304,6 +314,10 @@ func _update_light_visuals(delta: float) -> void:
 
 	if spot_light:
 		spot_light.light_energy = BASE_SPOT_ENERGY * flicker_mult
+	if hotspot_light:
+		hotspot_light.light_energy = BASE_HOTSPOT_ENERGY * flicker_mult
+	if beam_cone_mesh and beam_cone_mesh.material_override is ShaderMaterial:
+		(beam_cone_mesh.material_override as ShaderMaterial).set_shader_parameter("beam_intensity", flicker_mult)
 	if fill_light:
 		fill_light.light_energy = BASE_FILL_ENERGY * flicker_mult
 	if _lens_material:

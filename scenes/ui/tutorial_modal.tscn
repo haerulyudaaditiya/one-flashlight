@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/tutorial_modal.gd" id="1_script"]
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
+[ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
 content_margin_left = 14.0
@@ -65,8 +66,9 @@ theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 text = "TUTORIAL — PANDUAN SHIFT"
 
 [node name="HSeparator" type="HSeparator" parent="Center/Panel/Margin/VBox"]
@@ -83,8 +85,9 @@ theme_override_constants/separation = 10
 
 [node name="Header" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.55, 0.82, 0.96, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 19
 text = "KONTROL"
 
 [node name="Grid" type="GridContainer" parent="Center/Panel/Margin/VBox/Columns/ControlsCol"]
@@ -192,8 +195,9 @@ theme_override_constants/separation = 10
 
 [node name="Header" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.55, 0.82, 0.96, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 19
 text = "3 ATURAN INTI"
 
 [node name="Rule1" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
@@ -206,8 +210,9 @@ theme_override_constants/separation = 4
 
 [node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1/VBox"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 16
 text = "1. SATU SENTER BERSAMA"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1/VBox"]
@@ -227,8 +232,9 @@ theme_override_constants/separation = 4
 
 [node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2/VBox"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 16
 text = "2. SOROT THE SHY STALKER 3 DETIK"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2/VBox"]
@@ -248,8 +254,9 @@ theme_override_constants/separation = 4
 
 [node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 16
 text = "3. KUMPULKAN LOOT & EXTRACT"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]

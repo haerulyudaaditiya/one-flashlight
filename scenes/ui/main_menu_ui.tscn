@@ -4,6 +4,7 @@
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="3_theme"]
 [ext_resource type="PackedScene" path="res://scenes/ui/tutorial_modal.tscn" id="4_tutorial"]
 [ext_resource type="PackedScene" path="res://scenes/ui/options_modal.tscn" id="5_options"]
+[ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="6_oswald"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_panel"]
 bg_color = Color(0.038, 0.046, 0.062, 0.80)
@@ -51,7 +52,7 @@ theme_override_constants/margin_right = 48
 theme_override_constants/margin_bottom = 36
 
 [node name="RootMenuPanel" type="PanelContainer" parent="Margin"]
-custom_minimum_size = Vector2(390, 0)
+custom_minimum_size = Vector2(410, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 4
@@ -76,8 +77,9 @@ text = "SHIFT // SECTOR 04"
 
 [node name="TitleLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.96, 0.96, 0.94, 1)
-theme_override_font_sizes/font_size = 42
+theme_override_font_sizes/font_size = 48
 text = "ONE FLASHLIGHT"
 
 [node name="SubtitleLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
@@ -93,6 +95,7 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
 theme_override_font_sizes/font_size = 22
 text = "PLAY"
@@ -102,6 +105,7 @@ alignment = 0
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 22
 text = "TUTORIAL"
 alignment = 0
@@ -110,6 +114,7 @@ alignment = 0
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 22
 text = "OPTIONS"
 alignment = 0
@@ -118,6 +123,7 @@ alignment = 0
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_hover_color = Color(1, 0.45, 0.42, 1)
 theme_override_font_sizes/font_size = 22
 text = "EXIT"
@@ -144,6 +150,7 @@ theme_override_constants/separation = 11
 
 [node name="HeaderLabel" type="Label" parent="Margin/PlayPanel/Inner/VBox"]
 layout_mode = 2
+theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
 theme_override_font_sizes/font_size = 24
 text = "PILIH MODE BERMAIN"
