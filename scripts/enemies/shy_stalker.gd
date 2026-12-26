@@ -65,17 +65,24 @@ var _attack_cooldown: float = 0.0
 var _stuck_timer: float = 0.0
 var _stuck_check_pos: Vector3 = Vector3.ZERO
 var _anim_time: float = 0.0
+var _stun_shudder_time: float = 0.0
 var _idle_audio_timer: float = 3.0
 var _eye_material: StandardMaterial3D = null
 
 @onready var nav_agent: NavigationAgent3D = $NavigationAgent3D
 @onready var hitbox_area: Area3D = $HitboxArea3D
 @onready var visual_pivot: Node3D = $VisualPivot
-@onready var left_arm_pivot: Node3D = $VisualPivot/LeftArmPivot
-@onready var right_arm_pivot: Node3D = $VisualPivot/RightArmPivot
-@onready var head_pivot: Node3D = $VisualPivot/HeadPivot
-@onready var eye_left: MeshInstance3D = $VisualPivot/HeadPivot/EyeLeft
-@onready var eye_right: MeshInstance3D = $VisualPivot/HeadPivot/EyeRight
+@onready var model_root: Node3D = get_node_or_null("VisualPivot/ModelRoot") as Node3D
+@onready var spine_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot") as Node3D
+@onready var left_leg_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/LeftLegPivot") as Node3D
+@onready var right_leg_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/RightLegPivot") as Node3D
+@onready var left_arm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/LeftArmPivot") as Node3D
+@onready var right_arm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/RightArmPivot") as Node3D
+@onready var left_forearm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/LeftArmPivot/ForearmPivot") as Node3D
+@onready var right_forearm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/RightArmPivot/ForearmPivot") as Node3D
+@onready var head_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot") as Node3D
+@onready var eye_left: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot/EyeLeft") as MeshInstance3D
+@onready var eye_right: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot/EyeRight") as MeshInstance3D
 
 
 func _enter_tree() -> void:
@@ -606,43 +613,87 @@ func _sync_transform() -> void:
 func _apply_visuals(delta: float) -> void:
 	var target_l_arm := Vector3.ZERO
 	var target_r_arm := Vector3.ZERO
-	var target_head_rot := Vector3.ZERO
+	var target_l_forearm := Vector3(12.0, 0.0, 0.0)
+	var target_r_forearm := Vector3(12.0, 0.0, 0.0)
+	var target_l_leg := Vector3.ZERO
+	var target_r_leg := Vector3.ZERO
+	var target_spine_rot := Vector3(12.0, 0.0, 0.0)
+	var target_head_rot := Vector3(-12.0, 0.0, 0.0)
+	var target_root_pos := Vector3.ZERO
 	var eyes_visible := true
 	var eye_energy := 1.3
 
 	match current_state:
 		AIState.STUNNED_SHY:
-			target_l_arm = Vector3(148.0, 0.0, 26.0)
-			target_r_arm = Vector3(148.0, 0.0, -26.0)
-			target_head_rot = Vector3(-25.0, 0.0, 0.0)
+			_stun_shudder_time += delta
+			var shudder_x := sin(_stun_shudder_time * 42.0) * 0.024
+			target_root_pos = Vector3(shudder_x, -0.05, 0.16)
+			target_spine_rot = Vector3(-10.0, 0.0, 0.0)
+			target_l_arm = Vector3(145.0, 0.0, 24.0)
+			target_r_arm = Vector3(145.0, 0.0, -24.0)
+			target_l_forearm = Vector3(55.0, 0.0, 28.0)
+			target_r_forearm = Vector3(55.0, 0.0, -28.0)
+			target_head_rot = Vector3(-28.0, 0.0, 0.0)
 			eyes_visible = false
 			eye_energy = 0.0
 		AIState.RETREAT:
-			_anim_time += delta * 10.0
-			target_l_arm = Vector3(75.0 + sin(_anim_time) * 8.0, 0.0, -18.0)
-			target_r_arm = Vector3(75.0 - sin(_anim_time) * 8.0, 0.0, 18.0)
-			target_head_rot = Vector3(-18.0, 0.0, 0.0)
+			_anim_time += delta * 11.0
+			var stride := sin(_anim_time)
+			target_root_pos = Vector3(0.0, absf(stride) * 0.07, 0.04)
+			target_spine_rot = Vector3(18.0, 0.0, stride * 4.5)
+			target_l_leg = Vector3(stride * 34.0, 0.0, 0.0)
+			target_r_leg = Vector3(-stride * 34.0, 0.0, 0.0)
+			target_l_arm = Vector3(82.0 + stride * 12.0, 0.0, -16.0)
+			target_r_arm = Vector3(82.0 - stride * 12.0, 0.0, 16.0)
+			target_l_forearm = Vector3(38.0, 0.0, 10.0)
+			target_r_forearm = Vector3(38.0, 0.0, -10.0)
+			target_head_rot = Vector3(-20.0, 0.0, 0.0)
 			eye_energy = 0.35
 		AIState.CHASE:
-			_anim_time += delta * 8.5
-			var sway := sin(_anim_time) * 14.0
-			target_l_arm = Vector3(42.0 + sway, 0.0, -6.0)
-			target_r_arm = Vector3(42.0 - sway, 0.0, 6.0)
-			target_head_rot = Vector3(8.0, 0.0, 0.0)
+			_anim_time += delta * 9.0
+			var stride := sin(_anim_time)
+			target_root_pos = Vector3(0.0, absf(stride) * 0.06, 0.0)
+			target_spine_rot = Vector3(19.0, 0.0, stride * 4.0)
+			target_l_leg = Vector3(stride * 28.0, 0.0, 0.0)
+			target_r_leg = Vector3(-stride * 28.0, 0.0, 0.0)
+			target_l_arm = Vector3(48.0 + stride * 18.0, 0.0, -6.0)
+			target_r_arm = Vector3(48.0 - stride * 18.0, 0.0, 6.0)
+			target_l_forearm = Vector3(28.0 + absf(stride) * 10.0, 0.0, 0.0)
+			target_r_forearm = Vector3(28.0 + absf(stride) * 10.0, 0.0, 0.0)
+			target_head_rot = Vector3(-6.0, 0.0, 0.0)
 			eye_energy = 2.0
 		_:
-			_anim_time += delta * 3.8
-			var sway := sin(_anim_time) * 10.0
-			target_l_arm = Vector3(sway, 0.0, -5.0)
-			target_r_arm = Vector3(-sway, 0.0, 5.0)
-			target_head_rot = Vector3(0.0, 0.0, 0.0)
+			var speed_mult := 5.8 if current_state == AIState.INVESTIGATE_NOISE else 3.8
+			_anim_time += delta * speed_mult
+			var stride := sin(_anim_time)
+			target_root_pos = Vector3(0.0, absf(stride) * 0.035, 0.0)
+			target_spine_rot = Vector3(12.0, 0.0, stride * 2.5)
+			target_l_leg = Vector3(stride * 18.0, 0.0, 0.0)
+			target_r_leg = Vector3(-stride * 18.0, 0.0, 0.0)
+			target_l_arm = Vector3(stride * 14.0, 0.0, -5.0)
+			target_r_arm = Vector3(-stride * 14.0, 0.0, 5.0)
+			target_l_forearm = Vector3(16.0, 0.0, 0.0)
+			target_r_forearm = Vector3(16.0, 0.0, 0.0)
+			target_head_rot = Vector3(-12.0, 0.0, 0.0)
 			eye_energy = 1.3
 
 	var blend := 1.0 if delta <= 0.0 else minf(1.0, delta * 10.0)
+	if model_root:
+		model_root.position = model_root.position.lerp(target_root_pos, blend)
+	if spine_pivot:
+		spine_pivot.rotation_degrees = spine_pivot.rotation_degrees.lerp(target_spine_rot, blend)
+	if left_leg_pivot:
+		left_leg_pivot.rotation_degrees = left_leg_pivot.rotation_degrees.lerp(target_l_leg, blend)
+	if right_leg_pivot:
+		right_leg_pivot.rotation_degrees = right_leg_pivot.rotation_degrees.lerp(target_r_leg, blend)
 	if left_arm_pivot:
 		left_arm_pivot.rotation_degrees = left_arm_pivot.rotation_degrees.lerp(target_l_arm, blend)
 	if right_arm_pivot:
 		right_arm_pivot.rotation_degrees = right_arm_pivot.rotation_degrees.lerp(target_r_arm, blend)
+	if left_forearm_pivot:
+		left_forearm_pivot.rotation_degrees = left_forearm_pivot.rotation_degrees.lerp(target_l_forearm, blend)
+	if right_forearm_pivot:
+		right_forearm_pivot.rotation_degrees = right_forearm_pivot.rotation_degrees.lerp(target_r_forearm, blend)
 	if head_pivot:
 		head_pivot.rotation_degrees = head_pivot.rotation_degrees.lerp(target_head_rot, blend)
 	if eye_left:

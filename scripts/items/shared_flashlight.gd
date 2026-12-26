@@ -42,11 +42,14 @@ var _sway_time: float = 0.0
 var _flicker_time: float = 0.0
 var _last_impact_noise_msec: int = -1000
 var _lens_material: StandardMaterial3D = null
+var _battery_led_material: StandardMaterial3D = null
 var _charge_hum_player: AudioStreamPlayer3D = null
 
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var visual_pivot: Node3D = $VisualPivot
-@onready var lens_mesh: MeshInstance3D = $VisualPivot/LensMesh
+@onready var lens_mesh: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/LensMesh") as MeshInstance3D
+@onready var thumb_switch: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/ThumbSwitchMesh") as MeshInstance3D
+@onready var battery_led: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh") as MeshInstance3D
 @onready var spot_light: SpotLight3D = $SpotLight3D
 @onready var fill_light: OmniLight3D = $FillLight
 
@@ -65,6 +68,14 @@ func _ready() -> void:
 			_lens_material.albedo_color = Color(1.0, 0.96, 0.84, 1.0)
 			_lens_material.roughness = 0.2
 		lens_mesh.material_override = _lens_material
+
+	if battery_led:
+		_battery_led_material = StandardMaterial3D.new()
+		_battery_led_material.albedo_color = Color(0.22, 0.9, 0.42, 1.0)
+		_battery_led_material.emission_enabled = true
+		_battery_led_material.emission = Color(0.22, 0.9, 0.42, 1.0)
+		_battery_led_material.emission_energy_multiplier = 1.1
+		battery_led.material_override = _battery_led_material
 
 	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
 		synced_position = global_position
@@ -258,6 +269,23 @@ func _update_light_visuals(delta: float) -> void:
 		spot_light.visible = active
 	if fill_light:
 		fill_light.visible = active
+
+	if thumb_switch:
+		thumb_switch.position.z = -0.058 if active else -0.042
+	if _battery_led_material:
+		if battery <= 0.0:
+			_battery_led_material.albedo_color = Color(0.18, 0.18, 0.2, 1.0)
+			_battery_led_material.emission_enabled = false
+		else:
+			var led_col := Color(0.22, 0.9, 0.42, 1.0)
+			if battery <= FLICKER_THRESHOLD:
+				led_col = Color(0.95, 0.22, 0.2, 1.0)
+			elif battery <= 50.0:
+				led_col = Color(0.95, 0.72, 0.18, 1.0)
+			_battery_led_material.albedo_color = led_col
+			_battery_led_material.emission_enabled = true
+			_battery_led_material.emission = led_col
+			_battery_led_material.emission_energy_multiplier = 1.25 if is_charging else 0.95
 
 	if not active:
 		if _lens_material:

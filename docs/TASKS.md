@@ -105,7 +105,7 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 
 ## Ringkasan Milestone Selanjutnya (High-Level)
 
-### `v1.0` — Submission-Ready / 100% Rubrik (31 Des 2026 – 3 Jan 2027)
+### `v1.0` — Submission-Ready / 100% Rubrik `[DONE]` (31 Des 2026 – 3 Jan 2027)
 - [x] **Tahap 1 — PSX Horror Atmosphere, Industrial Textures & Backlog QA Visual `v0.5` `[DONE]`:**
   - Single-pass post-process `assets/shaders/one_flashlight_psx_post.gdshader` + `scenes/ui/psx_post_fx.tscn` (`layer = -1`, di bawah HUD/Menu, `mouse_filter = IGNORE`, toggleable untuk `Options`): 4×4 Bayer ordered dither + subtle VHS scanline/grain + vignette (`gpu_ms = 1.00 ms` di UHD 620).
   - `scripts/level/facility_visuals.gd`: tekstur prosedural `128×128` mipmapped (`TEXTURE_FILTER_NEAREST_WITH_MIPMAPS`) untuk 5 area + strip hazard Elevator + rak server LED + kedip lampu darurat WCAG-safe (`<= 1.8 Hz`).
@@ -125,6 +125,12 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
   - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`, `process_mode = ALWAYS`): 2-deck BGM crossfade `0.8s` di bus `BGM`, pool 6× 2D UI SFX & 12× 3D Spatial SFX di bus `SFX`, auto-hook `connect_ui_buttons()`.
   - Integrasi penuh Solo + LAN: `MainMenuUI`/`PauseMenuUI`/`TutorialModal`/`OptionsModal`/`GameHUD` hover & click; BGM `menu ↔ facility ↔ chase`; `SharedFlashlight` click, throw impact RPC 3D, & `ChargingHumPlayer3D`; `Player` langkah normal/berat lokal+remote & loot pickup; `RoundManager` deposit *ka-ching!*, `sfx_elevator_ding`, jumpscare RPC, victory/gameover; `ShyStalker` alert, shy screech, & napas 3D berkala.
   - **Verifikasi `v1.0` Tahap 3:** `check_audio_buses.gd` (`Master, BGM, SFX; unknown bus references: 0`); `verify_v10_t3_audio.gd` (`V10_T3_AUDIO_VERIFY_OK`); regresi `UI_RC=0 S5_RC=0 AUD_RC=0 HOST_RC=0 CLIENT_RC=0` (`NO_ERRORS_FOUND`); live `godot-ai` MCP `project_run` (`helper_live=true`, `0` error game).
+- [x] **Tahap 4 — Stylized PSX Low-Poly 3D Props, Hero Models & Environmental Storytelling `[DONE]`:**
+  - `scripts/items/loot_model_factory.gd`: 8 variasi model low-poly multi-part unik (`Sekring`, `Hard Drive`, `Gulungan Tembaga`, `Radio Rusak`, `Aki Mobil`, `Server Blade Emas`, `Tabung Kimia`, `Brankas Mini`) dengan shared material cache untuk `LootItem` (`ModelRoot`) dan `Player` `CarryPivot`/`WorldCarryPivot`.
+  - *The Shy Stalker* (`scenes/enemies/shy_stalker.tscn` / `.gd`): siluet bungkuk kurus di bawah `ModelRoot`, topeng pucat retak dengan rongga mata gelap & pupil emisif, jari/lengan bersendi, procedural walk bob/arm swing, dan pose `STUNNED_SHY` dramatis (tangan menutup wajah + recoil & shudder).
+  - *Industrial Flashlight* (`scenes/items/shared_flashlight.tscn` / `.gd`): `ModelRoot` dengan gagang anti-slip kuning-oranye + ring logam, reflektor melebar, saklar jempol bergerak (`ON`/`OFF`), dan LED indikator baterai belakang (hijau/amber/merah/mati).
+  - Environmental Storytelling 5 area (`scripts/level/facility_visuals.gd`, tanpa mengubah NavMesh): rangka pintu & jeruji besi Safe Elevator, koil listrik `ChargingDock`, chute kargo `LootDepositBox`, peti kayu/drum/kardus di atas rak Storage, LED berkedip hijau/merah & cable tray di Server Room, monitor CRT + keyboard + kursi kantor di Office, dan pipa plafon Central Hallway.
+  - **Verifikasi `v1.0` Tahap 4 (Penutup `v1.0`):** `verify_v10_t4_models.gd` OK (`stalker=ok flashlight=ok loot_variants=8 facility_props=ok`); regresi penuh `UI_RC=0 AUD_RC=0 S5_RC=0 EDGE_RC=0 HOST_RC=0 CLIENT_RC=0` (`NO_ERRORS_FOUND`, 4 pintu NavMesh mulus); live UHD 620 profiler `60.0 FPS` (`p50`, `avg 59.92`, `min 59`, `max 61`), `95` draw calls (`max 96`), `VRAM = 51.6 MB`, `script = 0.04 ms`, `physics = 0.05 ms`, `0` orphan nodes, `0` runtime error.
 - [x] Pasang BGM & SFX (`AudioManager` + 20 aset `.wav`) + kontrol volume Master/BGM/SFX.
 
 ### `v1.1` — Juice & Comedy Boost (4–5 Jan 2027)

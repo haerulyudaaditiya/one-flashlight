@@ -51,10 +51,9 @@ var _reviving_target_peer_id: int = 0
 var _revive_area: Area3D = null
 var _carry_pivot: Node3D = null
 var _world_carry_pivot: Node3D = null
-var _carry_light_mesh: MeshInstance3D = null
-var _carry_heavy_mesh: MeshInstance3D = null
-var _world_carry_light_mesh: MeshInstance3D = null
-var _world_carry_heavy_mesh: MeshInstance3D = null
+var _carry_model_root: Node3D = null
+var _world_carry_model_root: Node3D = null
+var _built_carry_key: String = ""
 var _carry_bob_time: float = 0.0
 var _base_nickname: String = ""
 var _heavy_step_timer: float = 0.0
@@ -123,61 +122,46 @@ func _setup_carry_pivots() -> void:
 		_carry_pivot.name = "CarryPivot"
 		_carry_pivot.position = Vector3(-0.30, -0.26, -0.52)
 		cam.add_child(_carry_pivot)
-		_carry_light_mesh = _make_loot_viewmodel_mesh(false, 0.72)
-		_carry_heavy_mesh = _make_loot_viewmodel_mesh(true, 0.62)
-		_carry_pivot.add_child(_carry_light_mesh)
-		_carry_pivot.add_child(_carry_heavy_mesh)
+		_carry_model_root = Node3D.new()
+		_carry_model_root.name = "CarryModelRoot"
+		_carry_pivot.add_child(_carry_model_root)
 
 	if _body != null:
 		_world_carry_pivot = Node3D.new()
 		_world_carry_pivot.name = "WorldCarryPivot"
 		_world_carry_pivot.position = Vector3(0.0, 1.05, -0.45)
 		_body.add_child(_world_carry_pivot)
-		_world_carry_light_mesh = _make_loot_viewmodel_mesh(false, 0.9)
-		_world_carry_heavy_mesh = _make_loot_viewmodel_mesh(true, 0.9)
-		_world_carry_pivot.add_child(_world_carry_light_mesh)
-		_world_carry_pivot.add_child(_world_carry_heavy_mesh)
+		_world_carry_model_root = Node3D.new()
+		_world_carry_model_root.name = "WorldCarryModelRoot"
+		_world_carry_pivot.add_child(_world_carry_model_root)
 
 	_update_carry_visuals()
-
-
-func _make_loot_viewmodel_mesh(is_heavy: bool, scale_factor: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.36, 0.28, 0.30) * scale_factor if is_heavy else Vector3(0.24, 0.16, 0.22) * scale_factor
-	var mat := StandardMaterial3D.new()
-	if is_heavy:
-		mat.albedo_color = Color(0.95, 0.62, 0.16, 1.0)
-		mat.metallic = 0.48
-		mat.roughness = 0.38
-		mat.emission_enabled = true
-		mat.emission = Color(0.92, 0.55, 0.12, 1.0)
-		mat.emission_energy_multiplier = 0.22
-	else:
-		mat.albedo_color = Color(0.28, 0.85, 0.96, 1.0)
-		mat.metallic = 0.2
-		mat.roughness = 0.42
-		mat.emission_enabled = true
-		mat.emission = Color(0.2, 0.72, 0.9, 1.0)
-		mat.emission_energy_multiplier = 0.22
-	box.material = mat
-	mi.mesh = box
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visible = false
-	return mi
 
 
 func _update_carry_visuals() -> void:
 	var has_loot := not carried_loot_name.is_empty()
 	var show_fp := _is_local_first_person()
-	if _carry_light_mesh:
-		_carry_light_mesh.visible = has_loot and not carrying_heavy_loot and show_fp
-	if _carry_heavy_mesh:
-		_carry_heavy_mesh.visible = has_loot and carrying_heavy_loot and show_fp
-	if _world_carry_light_mesh:
-		_world_carry_light_mesh.visible = has_loot and not carrying_heavy_loot and not show_fp
-	if _world_carry_heavy_mesh:
-		_world_carry_heavy_mesh.visible = has_loot and carrying_heavy_loot and not show_fp
+	if has_loot:
+		var key := "%d:%s" % [1 if carrying_heavy_loot else 0, carried_loot_name]
+		if key != _built_carry_key:
+			_built_carry_key = key
+			if _carry_model_root != null:
+				for child in _carry_model_root.get_children():
+					_carry_model_root.remove_child(child)
+					child.queue_free()
+				_carry_model_root.add_child(LootModelFactory.build_loot_model(carried_loot_name, carrying_heavy_loot, 0.58, false))
+			if _world_carry_model_root != null:
+				for child in _world_carry_model_root.get_children():
+					_world_carry_model_root.remove_child(child)
+					child.queue_free()
+				_world_carry_model_root.add_child(LootModelFactory.build_loot_model(carried_loot_name, carrying_heavy_loot, 0.82, false))
+	else:
+		_built_carry_key = ""
+
+	if _carry_model_root != null:
+		_carry_model_root.visible = has_loot and show_fp
+	if _world_carry_model_root != null:
+		_world_carry_model_root.visible = has_loot and not show_fp
 
 
 func _on_camera_perspective_changed(first_person: bool) -> void:

@@ -38,10 +38,10 @@ const HEAVY_NAMES: Array[String] = ["Aki Mobil", "Server Blade Emas", "Tabung Ki
 
 var _pending_drop_transform: Variant = null
 var _pending_drop_impulse: Vector3 = Vector3.ZERO
+var _built_model_key: String = ""
 
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
-@onready var light_mesh: MeshInstance3D = $LightMesh
-@onready var heavy_mesh: MeshInstance3D = $HeavyMesh
+@onready var model_root: Node3D = $ModelRoot
 @onready var world_label: Label3D = $WorldLabel
 
 
@@ -115,10 +115,15 @@ func _process(delta: float) -> void:
 
 func _apply_tier_visuals() -> void:
 	var heavy := tier == LootTier.HEAVY
-	if light_mesh:
-		light_mesh.visible = not heavy
-	if heavy_mesh:
-		heavy_mesh.visible = heavy
+	if model_root != null:
+		var key := "%d:%s" % [tier, loot_name]
+		if key != _built_model_key:
+			for child in model_root.get_children():
+				model_root.remove_child(child)
+				child.queue_free()
+			var built := LootModelFactory.build_loot_model(loot_name, heavy, 1.0, true)
+			model_root.add_child(built)
+			_built_model_key = key
 	if world_label:
 		world_label.text = "%s (+%d)" % [loot_name, score_value]
 		world_label.modulate = Color(1.0, 0.8, 0.3, 1.0) if heavy else Color(0.55, 0.92, 1.0, 1.0)

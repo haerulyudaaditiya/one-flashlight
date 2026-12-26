@@ -57,7 +57,8 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 - `scenes/items/shared_flashlight.tscn` + `scripts/items/shared_flashlight.gd` — 1 senter fisik (`HELD` <-> `WORLD`, `SpotLight3D` shadow-enabled + `FillLight`, baterai, `ChargingDock`, helper `is_point_in_beam()`).
 - `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd` — Light (`+100`) & Heavy (`+500`) loot.
 - `assets/shaders/one_flashlight_psx_post.gdshader` + `scenes/ui/psx_post_fx.tscn` (`layer = -1`) — Single-pass PSX Bayer ordered dither + subtle VHS/vignette (di bawah HUD/Menu, `mouse_filter = IGNORE`, terhubung ke `SettingsManager.psx_shader_changed`).
-- `scripts/level/facility_visuals.gd` — Tekstur prosedural `128×128` industrial bergaya retro-PSX (`TEXTURE_FILTER_NEAREST_WITH_MIPMAPS`) + animasi kedip lampu darurat lorong.
+- `scripts/items/loot_model_factory.gd` — Factory static cached-material untuk 8 model low-poly multi-part unik (`LootItem/ModelRoot` + `Player` `CarryPivot`/`WorldCarryPivot`).
+- `scripts/level/facility_visuals.gd` — Tekstur prosedural `128×128` industrial bergaya retro-PSX (`TEXTURE_FILTER_NEAREST_WITH_MIPMAPS`), animasi kedip lampu darurat & LED server, plus prop environmental storytelling 5 area (`EnvironmentalProps/ModelRoot`, `cast_shadow = OFF`, NavMesh-safe).
 - `default_bus_layout.tres` + `scripts/autoload/settings_manager.gd` — 3 bus audio (`Master`, `BGM`, `SFX`) & autoload persistensi `user://settings.cfg` (volume, `mouse_sensitivity`, `psx_shader_enabled`, `fullscreen`).
 - `scripts/autoload/audio_manager.gd` + `assets/audio/{bgm,sfx}/*.wav` — Autoload audio (2-deck BGM crossfade, pool 6× 2D UI SFX, pool 12× 3D Spatial SFX) dengan 3 BGM loop + 17 SFX yang siap diganti 1-to-1.
 - `scripts/level/menu_camera.gd` (`MenuCamera3D`) — Kamera 3D live berayun pelan di lorong gelap saat `MainMenuUI` aktif (otomatis nonaktif saat bermain).

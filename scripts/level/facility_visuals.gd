@@ -8,11 +8,15 @@ var _light_emg2: OmniLight3D = null
 var _base_front_energy: float = 0.55
 var _base_emg1_energy: float = 0.5
 var _base_emg2_energy: float = 0.45
+var _led_green_mat: StandardMaterial3D = null
+var _led_red_mat: StandardMaterial3D = null
+var _prop_mats: Dictionary = {}
 
 
 func _ready() -> void:
 	_apply_procedural_materials()
 	_cache_emergency_lights()
+	_build_environmental_storytelling()
 
 
 func _cache_emergency_lights() -> void:
@@ -39,6 +43,10 @@ func _process(delta: float) -> void:
 	if _light_emg2:
 		var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
 		_light_emg2.light_energy = _base_emg2_energy * e2
+	if _led_green_mat:
+		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
+	if _led_red_mat:
+		_led_red_mat.emission_energy_multiplier = 0.65 + 0.85 * (0.5 + 0.5 * sin(_flicker_time * 4.2 + 1.1))
 
 
 func _apply_procedural_materials() -> void:
@@ -218,3 +226,171 @@ func _tex_server_rack() -> ImageTexture:
 			img.set_pixel(x, y, col)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+func _pmat(
+	key: String,
+	col: Color,
+	metallic: float = 0.0,
+	roughness: float = 0.72,
+	em_col: Color = Color.BLACK,
+	em_energy: float = 0.0
+) -> StandardMaterial3D:
+	if _prop_mats.has(key):
+		return _prop_mats[key] as StandardMaterial3D
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.metallic = metallic
+	m.roughness = roughness
+	if em_energy > 0.001:
+		m.emission_enabled = true
+		m.emission = em_col
+		m.emission_energy_multiplier = em_energy
+	_prop_mats[key] = m
+	return m
+
+
+func _add_decor_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _add_decor_cyl(parent: Node3D, node_name: String, r: float, h: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 10) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = r
+	mesh.bottom_radius = r
+	mesh.height = h
+	mesh.radial_segments = segs
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _build_environmental_storytelling() -> void:
+	if get_node_or_null("EnvironmentalProps") != null:
+		return
+	var env_root := Node3D.new()
+	env_root.name = "EnvironmentalProps"
+	var model_root := Node3D.new()
+	model_root.name = "ModelRoot"
+	env_root.add_child(model_root)
+	add_child(env_root)
+
+	var mat_steel := _pmat("steel_dark", Color(0.18, 0.20, 0.24), 0.68, 0.48)
+	var mat_wood := _pmat("wood_crate", Color(0.46, 0.34, 0.20), 0.0, 0.85)
+	var mat_cardboard := _pmat("cardboard", Color(0.56, 0.45, 0.30), 0.0, 0.90)
+	var mat_drum := _pmat("drum_blue", Color(0.18, 0.32, 0.44), 0.55, 0.50)
+	var mat_hazard := _pmat("hazard_band", Color(0.90, 0.66, 0.14), 0.15, 0.52)
+	var mat_coil := _pmat("coil_cyan", Color(0.28, 0.86, 1.0), 0.25, 0.25, Color(0.22, 0.78, 1.0), 1.15)
+	var mat_chute_glow := _pmat("chute_green", Color(0.24, 0.92, 0.42), 0.1, 0.3, Color(0.20, 0.85, 0.36), 0.95)
+	var mat_crt := _pmat("crt_beige", Color(0.68, 0.65, 0.56), 0.08, 0.70)
+	var mat_screen := _pmat("crt_screen", Color(0.14, 0.44, 0.34), 0.1, 0.3, Color(0.18, 0.62, 0.44), 0.48)
+	var mat_pipe := _pmat("pipe_gray", Color(0.28, 0.30, 0.33), 0.62, 0.46)
+	_led_green_mat = _pmat("srv_led_g", Color(0.22, 0.95, 0.44), 0.0, 0.2, Color(0.22, 0.95, 0.44), 1.2)
+	_led_red_mat = _pmat("srv_led_r", Color(0.95, 0.24, 0.20), 0.0, 0.2, Color(0.95, 0.24, 0.20), 1.0)
+
+	# Safe Elevator iron frame & flanking grate bars (full 2.4m doorway stays clear)
+	var elev_grp := Node3D.new()
+	elev_grp.name = "ElevatorFrame"
+	model_root.add_child(elev_grp)
+	_add_decor_box(elev_grp, "JambL", Vector3(0.16, 2.75, 0.24), Vector3(-1.28, 1.375, 12.14), mat_steel)
+	_add_decor_box(elev_grp, "JambR", Vector3(0.16, 2.75, 0.24), Vector3(1.28, 1.375, 12.14), mat_steel)
+	_add_decor_box(elev_grp, "HeaderTrack", Vector3(2.85, 0.20, 0.28), Vector3(0, 2.72, 12.14), mat_steel)
+	for side in [-1.0, 1.0]:
+		for i in range(4):
+			var bx: float = side * (1.52 + float(i) * 0.28)
+			_add_decor_cyl(elev_grp, "GrateBar_%s_%d" % ["L" if side < 0 else "R", i], 0.025, 2.6, Vector3(bx, 1.3, 12.22), mat_steel, Vector3.ZERO, 6)
+
+	# Upgrade ChargingDock with industrial cradle & glowing induction coils
+	var dock := get_node_or_null("Markers/Interactables/ChargingDock")
+	if dock != null and dock.get_node_or_null("ModelRoot") == null:
+		var dm := Node3D.new()
+		dm.name = "ModelRoot"
+		dock.add_child(dm)
+		_add_decor_box(dm, "PillarL", Vector3(0.12, 1.38, 0.14), Vector3(-0.42, 0.08, 0), mat_steel)
+		_add_decor_box(dm, "PillarR", Vector3(0.12, 1.38, 0.14), Vector3(0.42, 0.08, 0), mat_steel)
+		_add_decor_box(dm, "TopBridge", Vector3(0.96, 0.12, 0.18), Vector3(0, 0.72, 0), mat_steel)
+		_add_decor_cyl(dm, "CoilL", 0.09, 0.52, Vector3(-0.22, 0.34, 0.48), mat_coil, Vector3.ZERO, 10)
+		_add_decor_cyl(dm, "CoilR", 0.09, 0.52, Vector3(0.22, 0.34, 0.48), mat_coil, Vector3.ZERO, 10)
+		_add_decor_box(dm, "HazardBase", Vector3(0.86, 0.10, 1.06), Vector3(0, -0.56, 0), mat_hazard)
+
+	# Upgrade LootDepositBox as armored cargo chute
+	var deposit := get_node_or_null("Markers/Interactables/LootDepositBox")
+	if deposit != null and deposit.get_node_or_null("ModelRoot") == null:
+		var bm := Node3D.new()
+		bm.name = "ModelRoot"
+		deposit.add_child(bm)
+		_add_decor_box(bm, "ChuteHood", Vector3(1.10, 0.18, 1.48), Vector3(0, 0.56, 0), mat_steel)
+		_add_decor_box(bm, "RibFront", Vector3(1.06, 1.04, 0.10), Vector3(0, 0.0, 0.68), mat_steel)
+		_add_decor_box(bm, "RibBack", Vector3(1.06, 1.04, 0.10), Vector3(0, 0.0, -0.68), mat_steel)
+		_add_decor_box(bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.72), mat_chute_glow)
+
+	# Storage Room: crates, drums & cardboard boxes stacked ON TOP of StorageRack_1..4
+	var storage_props := get_node_or_null("PropPlaceholders/StorageProps")
+	if storage_props != null:
+		var idx := 0
+		for rack in storage_props.get_children():
+			idx += 1
+			var rm := Node3D.new()
+			rm.name = "DecorRoot"
+			rack.add_child(rm)
+			_add_decor_box(rm, "CrateA", Vector3(0.72, 0.52, 0.82), Vector3(0, 1.46, -1.2), mat_wood, Vector3(0, 6.0 * (1 if idx % 2 == 0 else -1), 0))
+			_add_decor_box(rm, "CardboardA", Vector3(0.56, 0.42, 0.60), Vector3(0.05, 1.41, 0.0), mat_cardboard, Vector3(0, -10.0, 0))
+			_add_decor_box(rm, "CardboardB", Vector3(0.42, 0.32, 0.44), Vector3(-0.04, 1.78, 0.06), mat_cardboard, Vector3(0, 14.0, 0))
+			_add_decor_cyl(rm, "MetalDrum", 0.34, 0.76, Vector3(0, 1.58, 1.25), mat_drum, Vector3.ZERO, 10)
+			_add_decor_cyl(rm, "DrumBand", 0.352, 0.14, Vector3(0, 1.58, 1.25), mat_hazard, Vector3.ZERO, 10)
+
+	# Server Room: blinking green/red LED strips on ServerRack_1..4
+	var server_props := get_node_or_null("PropPlaceholders/ServerProps")
+	if server_props != null:
+		for rack in server_props.get_children():
+			var sm := Node3D.new()
+			sm.name = "DecorRoot"
+			rack.add_child(sm)
+			_add_decor_box(sm, "LedStripG_L", Vector3(0.04, 1.85, 0.04), Vector3(-0.52, 0.1, -1.3), _led_green_mat)
+			_add_decor_box(sm, "LedStripR_L", Vector3(0.04, 1.15, 0.04), Vector3(-0.52, 0.25, 0.9), _led_red_mat)
+			_add_decor_box(sm, "LedStripG_R", Vector3(0.04, 1.85, 0.04), Vector3(0.52, 0.1, 1.2), _led_green_mat)
+			_add_decor_box(sm, "LedStripR_R", Vector3(0.04, 1.05, 0.04), Vector3(0.52, -0.1, -0.8), _led_red_mat)
+
+	# Office / Cafeteria: retro CRT monitor, keyboard & tucked chair per desk
+	var office_props := get_node_or_null("PropPlaceholders/OfficeProps")
+	if office_props != null:
+		var oidx := 0
+		for desk in office_props.get_children():
+			oidx += 1
+			var om := Node3D.new()
+			om.name = "DecorRoot"
+			desk.add_child(om)
+			_add_decor_box(om, "CrtBody", Vector3(0.52, 0.44, 0.46), Vector3(-0.35, 0.67, -0.18), mat_crt, Vector3(0, -12.0 if oidx % 2 == 0 else 10.0, 0))
+			_add_decor_box(om, "CrtScreen", Vector3(0.40, 0.30, 0.04), Vector3(-0.35, 0.69, 0.05), mat_screen, Vector3(0, -12.0 if oidx % 2 == 0 else 10.0, 0))
+			_add_decor_box(om, "Keyboard", Vector3(0.48, 0.04, 0.18), Vector3(-0.32, 0.47, 0.38), mat_steel)
+			# Low-poly chair tucked cleanly beneath/behind desk side
+			_add_decor_box(om, "ChairSeat", Vector3(0.48, 0.07, 0.46), Vector3(0.55, -0.02, 0.56), mat_steel)
+			_add_decor_box(om, "ChairBack", Vector3(0.48, 0.52, 0.07), Vector3(0.55, 0.28, 0.78), mat_steel)
+			_add_decor_cyl(om, "ChairPost", 0.04, 0.42, Vector3(0.55, -0.24, 0.56), mat_pipe, Vector3.ZERO, 6)
+
+	# Overhead ceiling conduit pipes in Server Room & Central Hallway (zero NavMesh impact)
+	var pipe_grp := Node3D.new()
+	pipe_grp.name = "CeilingConduits"
+	model_root.add_child(pipe_grp)
+	_add_decor_cyl(pipe_grp, "HallPipeL", 0.065, 16.0, Vector3(-3.2, 3.55, 3.8), mat_pipe, Vector3(90, 0, 0), 8)
+	_add_decor_cyl(pipe_grp, "HallPipeR", 0.065, 16.0, Vector3(3.2, 3.55, 3.8), mat_pipe, Vector3(90, 0, 0), 8)
+	_add_decor_cyl(pipe_grp, "ServerTray", 0.09, 10.0, Vector3(-12.0, 3.55, -11.0), mat_steel, Vector3(90, 0, 0), 8)
+	_add_decor_box(pipe_grp, "ServerTrayBar", Vector3(0.55, 0.08, 10.0), Vector3(-12.0, 3.52, -11.0), mat_steel)
+	_add_decor_box(pipe_grp, "JunctionBox1", Vector3(0.42, 0.26, 0.42), Vector3(-3.2, 3.55, 6.2), mat_steel)
+	_add_decor_box(pipe_grp, "JunctionBox2", Vector3(0.42, 0.26, 0.42), Vector3(3.2, 3.55, 1.4), mat_steel)
