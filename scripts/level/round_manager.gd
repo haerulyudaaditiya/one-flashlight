@@ -526,21 +526,24 @@ func _update_extract_button_visual() -> void:
 	if btn == null:
 		return
 	var mesh := btn.get_node_or_null("Mesh") as MeshInstance3D
+	var indicator := btn.get_node_or_null("StatusIndicator") as MeshInstance3D
 	var lbl := btn.get_node_or_null("Label") as Label3D
 	var is_ready := current_score >= quota_score
+	var mat := StandardMaterial3D.new()
+	if is_ready:
+		mat.albedo_color = Color(0.18, 0.9, 0.32, 1.0)
+		mat.emission_enabled = true
+		mat.emission = Color(0.18, 0.9, 0.32, 1.0)
+		mat.emission_energy_multiplier = 1.0
+	else:
+		mat.albedo_color = Color(0.78, 0.2, 0.16, 1.0)
+		mat.emission_enabled = true
+		mat.emission = Color(0.75, 0.18, 0.14, 1.0)
+		mat.emission_energy_multiplier = 0.7
 	if mesh != null:
-		var mat := StandardMaterial3D.new()
-		if is_ready:
-			mat.albedo_color = Color(0.18, 0.9, 0.32, 1.0)
-			mat.emission_enabled = true
-			mat.emission = Color(0.18, 0.9, 0.32, 1.0)
-			mat.emission_energy_multiplier = 0.9
-		else:
-			mat.albedo_color = Color(0.72, 0.22, 0.18, 1.0)
-			mat.emission_enabled = true
-			mat.emission = Color(0.65, 0.18, 0.14, 1.0)
-			mat.emission_energy_multiplier = 0.5
 		mesh.material_override = mat
+	if indicator != null:
+		indicator.material_override = mat
 	if lbl != null:
 		lbl.text = "EXTRACT [SIAP]" if is_ready else "EXTRACT"
 		lbl.modulate = Color(0.55, 1.0, 0.65, 1.0) if is_ready else Color(1.0, 0.72, 0.68, 1.0)

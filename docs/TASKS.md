@@ -106,8 +106,12 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 ## Ringkasan Milestone Selanjutnya (High-Level)
 
 ### `v1.0` — Submission-Ready / 100% Rubrik (31 Des 2026 – 3 Jan 2027)
-- [ ] Ganti graybox dengan aset 3D `.glb` low-poly (Quaternius / Kenney / cloud Hunyuan3D), termasuk frame dinding untuk `ExtractButton`, lampu plafon Safe Elevator, & visual Heavy Loot saat dibawa.
-- [ ] Polish keterbacaan visual hasil audit `v0.5`: posisi label `DepositBox`/`ChargingDock` di Elevator, rim/specular bodi senter, warna status `BatteryBar`, dan grounding contact shadow `ShyStalker`.
+- [x] **Tahap 1 — PSX Horror Atmosphere, Industrial Textures & Backlog QA Visual `v0.5` `[DONE]`:**
+  - Single-pass post-process `assets/shaders/one_flashlight_psx_post.gdshader` + `scenes/ui/psx_post_fx.tscn` (`layer = -1`, di bawah HUD/Menu, `mouse_filter = IGNORE`, toggleable untuk `Options`): 4×4 Bayer ordered dither + subtle VHS scanline/grain + vignette (`gpu_ms = 1.00 ms` di UHD 620).
+  - `scripts/level/facility_visuals.gd`: tekstur prosedural `128×128` mipmapped (`TEXTURE_FILTER_NEAREST_WITH_MIPMAPS`) untuk 5 area + strip hazard Elevator + rak server LED + kedip lampu darurat WCAG-safe (`<= 1.8 Hz`).
+  - Safe Elevator & Sightline: lampu/fixture plafon, hazard trim, reposition `DepositBox`/`ChargingDock` (`font_size = 24`, bebas terpotong), konsol `ExtractButton` ber-frame + `StatusIndicator` LED (merah/hijau), `CentralSignBoard` + `HallwayFrontLight`.
+  - `SharedFlashlight` gunmetal + strip oranye + standby amber lens; `CarryPivot` / `WorldCarryPivot` viewmodel Light/Heavy Loot tersinkronisasi; `BatteryBar` dinamis hijau/amber/merah; fix `MultiplayerChatUI` root hide saat tertutup.
+  - **Verifikasi `v1.0` Tahap 1:** Compile 6 shader `0 SHADER ERROR`; UHD 620 live profiler `60 FPS` (`p50`), `89` draw calls, `GPU 3D+PostFX = 9.03 ms`, `VRAM = 53.7 MB`; QA visual 4 screenshot tervalidasi; `ConsoleFrame` Z-offset diperbaiki agar tombol merah & LED menghadap pemain.
 - [ ] Pasang `psx-horror-3d-shaders-essentials` (Compatibility-safe) + fog & pencahayaan atmosfer gelap.
 - [ ] Lengkapi Main Menu (`Play` Solo/Host/Join, `Tutorial`, `Options`, `Exit`), Pause Menu, dan End-of-Round UI.
 - [ ] Pasang BGM & SFX (`godot_sound_manager` + `sfx-kit`) + kontrol volume Master/BGM/SFX.

@@ -21,9 +21,19 @@ signal end_main_menu_pressed
 
 
 var _flash_tween: Tween = null
+var _battery_fill_style: StyleBoxFlat = null
+var _battery_pulse_time: float = 0.0
 
 
 func _ready() -> void:
+	if battery_bar:
+		_battery_fill_style = StyleBoxFlat.new()
+		_battery_fill_style.bg_color = Color(0.22, 0.82, 0.45, 1.0)
+		_battery_fill_style.corner_radius_top_left = 3
+		_battery_fill_style.corner_radius_top_right = 3
+		_battery_fill_style.corner_radius_bottom_right = 3
+		_battery_fill_style.corner_radius_bottom_left = 3
+		battery_bar.add_theme_stylebox_override("fill", _battery_fill_style)
 	if play_again_button:
 		play_again_button.pressed.connect(func() -> void: play_again_pressed.emit())
 	if end_main_menu_button:
@@ -69,6 +79,15 @@ func update_hud(
 	var clamped_bat := clampf(battery, 0.0, 100.0)
 	if battery_bar:
 		battery_bar.value = clamped_bat
+	if _battery_fill_style:
+		if clamped_bat > 50.0:
+			_battery_fill_style.bg_color = Color(0.22, 0.82, 0.45, 1.0)
+		elif clamped_bat > 25.0:
+			_battery_fill_style.bg_color = Color(0.95, 0.72, 0.18, 1.0)
+		else:
+			_battery_pulse_time += get_process_delta_time()
+			var pulse := 0.75 + 0.25 * sin(_battery_pulse_time * 6.5)
+			_battery_fill_style.bg_color = Color(0.95, 0.22, 0.2, pulse)
 	if percent_label:
 		percent_label.text = "%d%%" % roundi(clamped_bat)
 

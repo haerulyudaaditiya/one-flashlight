@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/psx_post_fx.gd" id="1_psx"]
+[ext_resource type="Shader" path="res://assets/shaders/one_flashlight_psx_post.gdshader" id="2_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_psx"]
+shader = ExtResource("2_shader")
+shader_parameter/dither_enabled = true
+shader_parameter/color_steps = 20.0
+shader_parameter/dither_strength = 0.42
+shader_parameter/pixel_scale = 1.5
+shader_parameter/vhs_enabled = true
+shader_parameter/vhs_strength = 0.14
+shader_parameter/vignette_strength = 0.28
+
+[node name="PsxPostFX" type="CanvasLayer"]
+layer = -1
+script = ExtResource("1_psx")
+
+[node name="OverlayRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_psx")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)

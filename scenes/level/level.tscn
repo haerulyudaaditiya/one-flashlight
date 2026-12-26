@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/player_list_ui.tscn" id="9_player_list"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_hud.tscn" id="10_game_hud"]
 [ext_resource type="Script" path="res://scripts/level/round_manager.gd" id="11_round_mgr"]
+[ext_resource type="PackedScene" path="res://scenes/ui/psx_post_fx.tscn" id="12_psx_fx"]
 
 [sub_resource type="Environment" id="Environment_qb4jd"]
 background_mode = 1
@@ -67,6 +68,8 @@ visible = false
 
 [node name="GameHUD" parent="." unique_id=358154634 instance=ExtResource("10_game_hud")]
 visible = false
+
+[node name="PsxPostFX" parent="." unique_id=358154636 instance=ExtResource("12_psx_fx")]
 
 [node name="RoundManager" type="Node" parent="." unique_id=358154635]
 script = ExtResource("11_round_mgr")

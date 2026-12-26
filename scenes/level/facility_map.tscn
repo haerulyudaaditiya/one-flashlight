@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://bsxn7c5ydwibq"]
 
+[ext_resource type="Script" path="res://scripts/level/facility_visuals.gd" id="1_fac_vis"]
+
 [sub_resource type="StandardMaterial3D" id="Mat_Elevator"]
 albedo_color = Color(0.45, 0.42, 0.34, 1)
 roughness = 0.85
@@ -101,6 +103,43 @@ size = Vector3(0.4, 0.5, 0.25)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ExtractButton"]
 size = Vector3(0.4, 0.5, 0.25)
+
+[sub_resource type="StandardMaterial3D" id="Mat_ConsoleFrame"]
+albedo_color = Color(0.16, 0.18, 0.21, 1)
+metallic = 0.55
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_ConsoleFrame"]
+material = SubResource("Mat_ConsoleFrame")
+size = Vector3(0.62, 0.78, 0.14)
+
+[sub_resource type="StandardMaterial3D" id="Mat_StatusLED"]
+albedo_color = Color(0.85, 0.18, 0.14, 1)
+emission_enabled = true
+emission = Color(0.85, 0.18, 0.14, 1)
+emission_energy_multiplier = 1.2
+
+[sub_resource type="SphereMesh" id="SphereMesh_StatusLED"]
+material = SubResource("Mat_StatusLED")
+radius = 0.055
+height = 0.11
+
+[sub_resource type="StandardMaterial3D" id="Mat_CeilingFixture"]
+albedo_color = Color(1, 0.94, 0.8, 1)
+emission_enabled = true
+emission = Color(1, 0.92, 0.74, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_CeilingFixture"]
+material = SubResource("Mat_CeilingFixture")
+size = Vector3(2.2, 0.08, 0.65)
+
+[sub_resource type="BoxMesh" id="BoxMesh_HazardTrim"]
+size = Vector3(2.4, 0.025, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_CentralSignBoard"]
+material = SubResource("Mat_ConsoleFrame")
+size = Vector3(3.2, 0.58, 0.08)
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_ielnn"]
 vertices = PackedVector3Array(-13.200001, 0.35, -4.700001, -13.700001, 0.35, -5.950001, -13.950001, 0.35, -5.450001, -15.950001, 0.35, -10.450001, -13.700001, 0.35, -10.450001, -13.700001, 0.35, -11.700001, -15.950001, 0.35, -11.700001, -17.2, 0.35, -17.2, -15.700001, 0.35, -16.7, -15.950001, 0.35, -5.700001, -17.2, 0.35, -4.700001, -8.200001, 0.35, -16.7, -7.950001, 0.35, -13.450001, -6.700001, 0.35, -13.450001, -6.700001, 0.35, -17.2, -10.200001, 0.35, -16.45, -13.700001, 0.35, -16.45, -13.700001, 0.35, -13.700001, -10.200001, 0.35, -13.700001, 3.0499992, 0.35, -4.700001, 3.0499992, 0.35, -4.950001, 2.0499992, 0.35, -5.200001, 0.79999924, 0.35, -4.700001, -5.200001, 0.35, -10.200001, -5.200001, 0.35, -4.700001, -3.9500008, 0.35, -4.950001, -4.200001, 0.35, -10.200001, -4.200001, 0.35, -16.7, -2.9500008, 0.35, -16.95, -2.9500008, 0.35, -17.2, -5.200001, 0.35, -17.2, -0.70000076, 0.35, -4.700001, 2.0499992, 0.35, -8.200001, -1.9500008, 0.35, -8.200001, -1.9500008, 0.35, -5.200001, -0.45000076, 0.35, -3.9500008, 0.54999924, 0.35, -3.9500008, -5.200001, 0.35, -11.700001, -4.200001, 0.35, -11.700001, -6.450001, 0.35, -11.450001, -6.450001, 0.35, -10.450001, -1.9500008, 0.35, -10.200001, -1.9500008, 0.35, -11.700001, -1.9500008, 0.35, -16.7, 2.0499992, 0.35, -16.7, 3.0499992, 0.35, -16.95, 3.0499992, 0.35, -17.2, 2.0499992, 0.35, -10.200001, 2.0499992, 0.35, -11.700001, 4.299999, 0.35, -5.200001, 5.299999, 0.35, -4.700001, 10.799999, 0.35, -4.700001, 10.799999, 0.35, -6.700001, 7.799999, 0.35, -6.950001, 6.799999, 0.35, -4.700001, 4.299999, 0.35, -16.7, 5.299999, 0.35, -17.2, 5.549999, 0.35, -11.450001, 4.299999, 0.35, -11.700001, 7.799999, 0.35, -12.950001, 7.799999, 0.35, -13.950001, 6.799999, 0.35, -13.950001, 6.799999, 0.35, -11.700001, 6.799999, 0.35, -10.200001, 7.799999, 0.35, -8.950001, 9.049999, 0.35, -12.700001, 9.049999, 0.35, -9.200001, 4.299999, 0.35, -10.200001, 5.549999, 0.35, -10.450001, 8.049999, 0.35, -15.200001, 6.799999, 0.35, -17.2, 16.05, 0.35, -15.200001, 16.3, 0.35, -13.950001, 17.3, 0.35, -13.950001, 17.3, 0.35, -17.2, 11.049999, 0.35, -15.200001, 11.299999, 0.35, -13.950001, 12.799999, 0.35, -13.950001, 13.049999, 0.35, -15.200001, 8.799999, 1.35, -14.200001, 8.799999, 1.35, -13.700001, 10.299999, 1.35, -13.700001, 10.299999, 1.35, -14.200001, 13.799999, 1.35, -14.200001, 13.799999, 1.35, -13.700001, 15.299999, 1.35, -13.700001, 15.299999, 1.35, -14.200001, -8.200001, 0.35, -10.700001, -7.950001, 0.35, -8.700001, -6.700001, 0.35, -8.450001, -8.200001, 0.35, -11.450001, -9.950001, 0.35, -11.450001, -9.950001, 0.35, -10.700001, -10.200001, 0.35, -8.450001, -13.700001, 0.35, -8.450001, 11.049999, 0.35, -9.200001, 11.299999, 0.35, -7.950001, 12.799999, 0.35, -7.950001, 13.049999, 0.35, -9.200001, 13.049999, 0.35, -12.700001, 11.049999, 0.35, -12.700001, 15.049999, 0.35, -9.200001, 15.049999, 0.35, -12.700001, 11.299999, 0.35, -4.700001, 11.549999, 0.35, -3.9500008, 12.549999, 0.35, -3.9500008, 12.799999, 0.35, -4.700001, 13.049999, 0.35, -6.700001, 11.299999, 0.35, -6.950001, 16.05, 0.35, -12.700001, 16.3, 0.35, -8.950001, 17.3, 0.35, -4.700001, 16.05, 0.35, -6.700001, -12.450001, 0.35, -4.450001, -8.200001, 0.35, -5.450001, -6.700001, 0.35, -4.700001, -11.450001, 0.35, -3.4500008, -11.200001, 0.35, -4.700001, -12.700001, 0.35, -3.2000008, -10.200001, 0.35, -5.700001, -17.2, 0.35, -0.70000076, -5.700001, 0.35, -0.70000076, -5.700001, 0.35, -3.2000008, -17.2, 0.35, -3.2000008, 8.799999, 1.35, -8.200001, 8.799999, 1.35, -7.700001, 10.299999, 1.35, -7.700001, 10.299999, 1.35, -8.200001, 13.799999, 1.35, -8.200001, 13.799999, 1.35, -7.700001, 15.299999, 1.35, -7.700001, 15.299999, 1.35, -8.200001, 0.79999924, 0.35, -3.2000008, -0.70000076, 0.35, -3.2000008, -2.2000008, 0.35, 1.5499992, 2.2999992, 0.35, 1.5499992, -5.200001, 0.35, -0.45000076, 5.299999, 0.35, -0.45000076, 5.799999, 0.35, -0.70000076, 5.799999, 0.35, -3.2000008, -5.200001, 0.35, 3.0499992, -2.4500008, 0.35, 3.2999992, 2.5499992, 0.35, 4.799999, 5.299999, 0.35, 5.049999, 12.799999, 0.35, -3.2000008, 11.299999, 0.35, -3.2000008, 17.3, 0.35, -0.70000076, 17.3, 0.35, -3.2000008, -1.4500008, 4.1, 2.5499992, -1.4500008, 4.1, 5.549999, 1.5499992, 4.1, 5.549999, 1.5499992, 4.1, 2.5499992, -1.2000008, 0.35, 2.7999992, -1.2000008, 0.35, 5.299999, 1.2999992, 0.35, 5.299999, 1.2999992, 0.35, 2.7999992, 2.2999992, 0.35, 6.549999, 5.299999, 0.35, 11.299999, -2.2000008, 0.35, 6.549999, -5.200001, 0.35, 11.299999)
@@ -233,6 +272,7 @@ size = Vector3(2.2, 0.9, 1.4)
 size = Vector3(2.2, 0.9, 1.4)
 
 [node name="FacilityMap" type="Node3D" unique_id=2015393898]
+script = ExtResource("1_fac_vis")
 
 [node name="Geometry" type="CSGCombiner3D" parent="." unique_id=1863756552]
 use_collision = true
@@ -633,9 +673,42 @@ shape = SubResource("BoxShape3D_OfficeDesk")
 [node name="ElevatorMainLight" type="OmniLight3D" parent="Lighting" unique_id=1383040460]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 15)
 light_color = Color(1, 0.9, 0.72, 1)
-light_energy = 1.6
-omni_range = 8.5
-omni_attenuation = 1.4
+light_energy = 1.9
+omni_range = 9.5
+omni_attenuation = 1.3
+
+[node name="ElevatorCeilingFill" type="OmniLight3D" parent="Lighting" unique_id=1383040461]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 15)
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 0.45
+omni_range = 6.0
+omni_attenuation = 1.2
+
+[node name="ElevatorCeilingFixture" type="MeshInstance3D" parent="Lighting" unique_id=1383040462]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.74, 15)
+mesh = SubResource("BoxMesh_CeilingFixture")
+
+[node name="HallwayFrontLight" type="OmniLight3D" parent="Lighting" unique_id=1383040463]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 8.2)
+light_color = Color(0.95, 0.45, 0.25, 1)
+light_energy = 0.55
+omni_range = 7.5
+omni_attenuation = 1.5
+
+[node name="ElevatorHazardTrim" type="MeshInstance3D" parent="." unique_id=1383040464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 12.2)
+mesh = SubResource("BoxMesh_HazardTrim")
+
+[node name="CentralSignBoard" type="MeshInstance3D" parent="." unique_id=1383040465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 5.86)
+mesh = SubResource("BoxMesh_CentralSignBoard")
+
+[node name="Label" type="Label3D" parent="CentralSignBoard" unique_id=1383040466]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.06)
+modulate = Color(1, 0.88, 0.52, 1)
+text = "<- SERVER   |   STORAGE ^   |   OFFICE ->"
+font_size = 34
+outline_size = 8
 
 [node name="HallwayEmergencyLight1" type="OmniLight3D" parent="Lighting" unique_id=1778195740]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 3.4, 4)
@@ -750,7 +823,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.1, -5.8)
 [node name="Interactables" type="Node3D" parent="Markers" unique_id=1538606622]
 
 [node name="LootDepositBox" type="StaticBody3D" parent="Markers/Interactables" unique_id=914421860]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 0.5, 14.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 0.5, 13.1)
 collision_layer = 4
 collision_mask = 0
 
@@ -761,14 +834,14 @@ mesh = SubResource("BoxMesh_LootDepositBox")
 shape = SubResource("BoxShape3D_LootDepositBox")
 
 [node name="Label" type="Label3D" parent="Markers/Interactables/LootDepositBox" unique_id=1898440707]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
 billboard = 1
 text = "DEPOSIT BOX"
-font_size = 36
-outline_size = 8
+font_size = 24
+outline_size = 6
 
 [node name="ChargingDock" type="StaticBody3D" parent="Markers/Interactables" unique_id=1572716105]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0.6, 14.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 0.6, 13.1)
 collision_layer = 4
 collision_mask = 0
 
@@ -779,16 +852,24 @@ mesh = SubResource("BoxMesh_ChargingDock")
 shape = SubResource("BoxShape3D_ChargingDock")
 
 [node name="Label" type="Label3D" parent="Markers/Interactables/ChargingDock" unique_id=162643144]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
 billboard = 1
 text = "CHARGING DOCK"
-font_size = 36
-outline_size = 8
+font_size = 24
+outline_size = 6
 
 [node name="ExtractButton" type="StaticBody3D" parent="Markers/Interactables" unique_id=1587574812]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 1.2, 12.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 1.35, 12.35)
 collision_layer = 4
 collision_mask = 0
+
+[node name="ConsoleFrame" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1291660736]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -0.08)
+mesh = SubResource("BoxMesh_ConsoleFrame")
+
+[node name="StatusIndicator" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1291660737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.06)
+mesh = SubResource("SphereMesh_StatusLED")
 
 [node name="Mesh" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1291660735]
 mesh = SubResource("BoxMesh_ExtractButton")
@@ -797,11 +878,11 @@ mesh = SubResource("BoxMesh_ExtractButton")
 shape = SubResource("BoxShape3D_ExtractButton")
 
 [node name="Label" type="Label3D" parent="Markers/Interactables/ExtractButton" unique_id=1341080556]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
 billboard = 1
 text = "EXTRACT"
-font_size = 36
-outline_size = 8
+font_size = 24
+outline_size = 6
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="." unique_id=2005875190]
 navigation_mesh = SubResource("NavigationMesh_ielnn")

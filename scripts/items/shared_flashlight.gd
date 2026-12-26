@@ -227,7 +227,10 @@ func _update_light_visuals(delta: float) -> void:
 
 	if not active:
 		if _lens_material:
-			_lens_material.emission_enabled = false
+			# Subtle standby amber glow so dropped flashlight stays readable in dark hallways.
+			_lens_material.emission_enabled = battery > 0.0
+			_lens_material.emission = Color(0.95, 0.65, 0.2, 1.0)
+			_lens_material.emission_energy_multiplier = 0.35
 		return
 
 	var flicker_mult := 1.0

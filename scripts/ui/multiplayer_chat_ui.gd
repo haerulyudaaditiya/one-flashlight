@@ -27,7 +27,6 @@ func _ready() -> void:
 	feed_timer.wait_time = FEED_VISIBLE_SECONDS
 	get_viewport().size_changed.connect(_update_responsive_layout)
 	_update_responsive_layout()
-	show()
 	clear_chat()
 
 
@@ -50,8 +49,10 @@ func toggle_chat() -> void:
 		return
 
 	chat_visible = true
+	show()
 	_stop_feed_animation()
 	_show_feed()
+	message.mouse_filter = Control.MOUSE_FILTER_STOP
 	message.show()
 	await get_tree().process_frame
 	if not chat_visible:
@@ -63,10 +64,12 @@ func close_chat() -> void:
 	chat_visible = false
 	message.text = ""
 	message.release_focus()
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	message.hide()
 
 	if chat_history.is_empty():
 		chat.hide()
+		hide()
 	else:
 		_show_feed_temporarily()
 
@@ -91,6 +94,7 @@ func add_message(nick: String, msg: String) -> void:
 		chat_history.pop_front()
 
 	_render_chat_history()
+	show()
 	if chat_visible:
 		_stop_feed_animation()
 		_show_feed()
@@ -125,7 +129,11 @@ func _on_feed_timer_timeout() -> void:
 	_stop_fade_tween()
 	fade_tween = create_tween()
 	fade_tween.tween_property(chat, "modulate:a", 0.0, FEED_FADE_SECONDS)
-	fade_tween.tween_callback(chat.hide)
+	fade_tween.tween_callback(func() -> void:
+		chat.hide()
+		if not chat_visible:
+			hide()
+	)
 
 
 func _stop_feed_animation() -> void:
@@ -151,5 +159,7 @@ func clear_chat() -> void:
 	chat.hide()
 	message.text = ""
 	message.release_focus()
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	message.hide()
 	chat_visible = false
+	hide()

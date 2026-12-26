@@ -56,6 +56,8 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 - `scripts/level/round_manager.gd` — Orchestrator ronde, kuota skor, spawn loot (`>= 1.6x` kuota), Noise Event Bus (`noise_emitted`), statistik individu, Victory/Game Over.
 - `scenes/items/shared_flashlight.tscn` + `scripts/items/shared_flashlight.gd` — 1 senter fisik (`HELD` <-> `WORLD`, `SpotLight3D` shadow-enabled + `FillLight`, baterai, `ChargingDock`, helper `is_point_in_beam()`).
 - `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd` — Light (`+100`) & Heavy (`+500`) loot.
+- `assets/shaders/one_flashlight_psx_post.gdshader` + `scenes/ui/psx_post_fx.tscn` (`layer = -1`) — Single-pass PSX Bayer ordered dither + subtle VHS/vignette (di bawah HUD/Menu, `mouse_filter = IGNORE`, toggleable).
+- `scripts/level/facility_visuals.gd` — Tekstur prosedural `128×128` industrial bergaya retro-PSX (`TEXTURE_FILTER_NEAREST_WITH_MIPMAPS`) + animasi kedip lampu darurat lorong.
 - `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` — AI *The Shy Stalker* (`CharacterBody3D`, `NavigationAgent3D`, `HitboxArea3D`, `MultiplayerSynchronizer`, FSM 5 state).
 - `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` — HUD skor kuota, timer, status carry, `QuotaBanner`, `DamageFlash`, prompt `[E]` (termasuk revive), baterai, dan `EndRoundOverlay` (Victory/Game Over + `Play Again` / `Main Menu`).
 - `scenes/ui/end_round_ui.tscn` + `scripts/ui/end_round_ui.gd` — Layar Victory / Game Over + Retry / Main Menu.

@@ -49,6 +49,13 @@ var _spawn_point: Vector3 = Vector3(0.0, 0.1, 15.0)
 var _charging_requested: bool = false
 var _reviving_target_peer_id: int = 0
 var _revive_area: Area3D = null
+var _carry_pivot: Node3D = null
+var _world_carry_pivot: Node3D = null
+var _carry_light_mesh: MeshInstance3D = null
+var _carry_heavy_mesh: MeshInstance3D = null
+var _world_carry_light_mesh: MeshInstance3D = null
+var _world_carry_heavy_mesh: MeshInstance3D = null
+var _carry_bob_time: float = 0.0
 var _base_nickname: String = ""
 var _heavy_step_timer: float = 0.0
 var _animation_sequence: int = 0
@@ -80,6 +87,7 @@ func _ready() -> void:
 	nickname.visible = true
 	_set_nickname_height(BASE_NICKNAME_HEIGHT)
 	_setup_revive_area()
+	_setup_carry_pivots()
 	if is_multiplayer_authority() and _spring_arm_offset:
 		_spring_arm_offset.perspective_changed.connect(_on_camera_perspective_changed)
 		_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
@@ -104,6 +112,70 @@ func _setup_revive_area() -> void:
 	add_child(_revive_area)
 
 
+func _setup_carry_pivots() -> void:
+	var cam := get_camera()
+	if cam != null:
+		_carry_pivot = Node3D.new()
+		_carry_pivot.name = "CarryPivot"
+		_carry_pivot.position = Vector3(-0.30, -0.26, -0.52)
+		cam.add_child(_carry_pivot)
+		_carry_light_mesh = _make_loot_viewmodel_mesh(false, 0.72)
+		_carry_heavy_mesh = _make_loot_viewmodel_mesh(true, 0.62)
+		_carry_pivot.add_child(_carry_light_mesh)
+		_carry_pivot.add_child(_carry_heavy_mesh)
+
+	if _body != null:
+		_world_carry_pivot = Node3D.new()
+		_world_carry_pivot.name = "WorldCarryPivot"
+		_world_carry_pivot.position = Vector3(0.0, 1.05, -0.45)
+		_body.add_child(_world_carry_pivot)
+		_world_carry_light_mesh = _make_loot_viewmodel_mesh(false, 0.9)
+		_world_carry_heavy_mesh = _make_loot_viewmodel_mesh(true, 0.9)
+		_world_carry_pivot.add_child(_world_carry_light_mesh)
+		_world_carry_pivot.add_child(_world_carry_heavy_mesh)
+
+	_update_carry_visuals()
+
+
+func _make_loot_viewmodel_mesh(is_heavy: bool, scale_factor: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.36, 0.28, 0.30) * scale_factor if is_heavy else Vector3(0.24, 0.16, 0.22) * scale_factor
+	var mat := StandardMaterial3D.new()
+	if is_heavy:
+		mat.albedo_color = Color(0.95, 0.62, 0.16, 1.0)
+		mat.metallic = 0.48
+		mat.roughness = 0.38
+		mat.emission_enabled = true
+		mat.emission = Color(0.92, 0.55, 0.12, 1.0)
+		mat.emission_energy_multiplier = 0.22
+	else:
+		mat.albedo_color = Color(0.28, 0.85, 0.96, 1.0)
+		mat.metallic = 0.2
+		mat.roughness = 0.42
+		mat.emission_enabled = true
+		mat.emission = Color(0.2, 0.72, 0.9, 1.0)
+		mat.emission_energy_multiplier = 0.22
+	box.material = mat
+	mi.mesh = box
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	return mi
+
+
+func _update_carry_visuals() -> void:
+	var has_loot := not carried_loot_name.is_empty()
+	var show_fp := _is_local_first_person()
+	if _carry_light_mesh:
+		_carry_light_mesh.visible = has_loot and not carrying_heavy_loot and show_fp
+	if _carry_heavy_mesh:
+		_carry_heavy_mesh.visible = has_loot and carrying_heavy_loot and show_fp
+	if _world_carry_light_mesh:
+		_world_carry_light_mesh.visible = has_loot and not carrying_heavy_loot and not show_fp
+	if _world_carry_heavy_mesh:
+		_world_carry_heavy_mesh.visible = has_loot and carrying_heavy_loot and not show_fp
+
+
 func _on_camera_perspective_changed(first_person: bool) -> void:
 	if not is_multiplayer_authority():
 		return
@@ -118,6 +190,7 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 		var bone_index := _skeleton.find_bone(bone_name)
 		if bone_index >= 0:
 			_skeleton.set_bone_pose_scale(bone_index, Vector3.ZERO if first_person else Vector3.ONE)
+	_update_carry_visuals()
 
 
 func _physics_process(delta: float) -> void:
@@ -263,12 +336,19 @@ func _push_collided_items() -> void:
 				apply_force_to_server_object.rpc_id(1, c.get_collider().name, -c.get_normal())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not multiplayer.has_multiplayer_peer():
 		return
 	if not is_multiplayer_authority():
 		return
 	_first_person_hud.visible = false
+	if _carry_pivot and not carried_loot_name.is_empty() and _is_local_first_person():
+		var spd := Vector2(velocity.x, velocity.z).length()
+		var factor := clampf(spd / 5.0, 0.15, 1.3)
+		_carry_bob_time += delta * (2.0 + factor * 4.5)
+		var base_pos := Vector3(-0.30, -0.26, -0.52)
+		var bob := Vector3(sin(_carry_bob_time * 0.5) * 0.008 * factor, sin(_carry_bob_time) * 0.012 * factor, 0.0)
+		_carry_pivot.position = _carry_pivot.position.lerp(base_pos + bob, minf(1.0, delta * 12.0))
 	_check_out_of_bounds()
 
 
@@ -335,6 +415,7 @@ func sync_carry_state(l_name: String, l_value: int, is_heavy: bool) -> void:
 	carrying_heavy_loot = is_heavy
 	speed_multiplier = LootItem.HEAVY_SPEED_MULT if is_heavy else LootItem.LIGHT_SPEED_MULT
 	can_sprint = not is_heavy
+	_update_carry_visuals()
 
 
 @rpc("any_peer", "call_local", "reliable")
