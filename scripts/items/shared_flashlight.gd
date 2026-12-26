@@ -298,7 +298,26 @@ func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
 		safe_origin = head_anchor
 
 	var up_vec := Vector3.UP if absf(safe_dir.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
-	var spawn_xform := Transform3D(Basis.looking_at(safe_dir, up_vec), safe_origin + safe_dir * 0.45)
+	var spawn_pos := safe_origin + safe_dir * 0.45
+	var impulse_mag := THROW_IMPULSE
+
+	var space := get_world_3d().direct_space_state
+	if space != null:
+		var query := PhysicsRayQueryParameters3D.create(safe_origin, safe_origin + safe_dir * 0.50)
+		query.collision_mask = 2
+		query.collide_with_areas = false
+		query.exclude = [get_rid(), holder.get_rid()]
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			var hit_pos: Vector3 = hit["position"]
+			var hit_dist := safe_origin.distance_to(hit_pos)
+			if hit_dist < 0.24:
+				spawn_pos = safe_origin
+			else:
+				spawn_pos = hit_pos - safe_dir * 0.22
+			impulse_mag = THROW_IMPULSE * 0.45
+
+	var spawn_xform := Transform3D(Basis.looking_at(safe_dir, up_vec), spawn_pos)
 
 	holder_peer_id = 0
 	_charging_peer_id = 0
@@ -309,7 +328,7 @@ func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	_pending_throw_transform = spawn_xform
-	_pending_throw_impulse = safe_dir * THROW_IMPULSE + Vector3.UP * THROW_UP_IMPULSE
+	_pending_throw_impulse = safe_dir * impulse_mag + Vector3.UP * THROW_UP_IMPULSE
 	_pending_throw_torque = Vector3(
 		randf_range(-1.5, 1.5),
 		randf_range(-1.0, 1.0),

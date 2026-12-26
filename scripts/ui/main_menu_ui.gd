@@ -13,6 +13,7 @@ const SAFE_AREA_MARGIN := 24.0
 @onready var nick_input: LineEdit = $MainContainer/MainMenu/Option1/NickInput
 @onready var address_input: LineEdit = $MainContainer/MainMenu/Option3/AddressInput
 @onready var main_container: VBoxContainer = $MainContainer
+@onready var solo_button: Button = $MainContainer/MainMenu/Buttons/Solo
 
 
 func _ready() -> void:
@@ -22,6 +23,8 @@ func _ready() -> void:
 	skin_input.select(0)
 	resized.connect(_update_responsive_layout)
 	call_deferred("_update_responsive_layout")
+	if solo_button:
+		solo_button.call_deferred("grab_focus")
 
 
 func _on_solo_pressed() -> void:
@@ -50,6 +53,8 @@ func _on_quit_pressed():
 func show_menu():
 	show()
 	call_deferred("_update_responsive_layout")
+	if solo_button:
+		solo_button.call_deferred("grab_focus")
 
 
 func hide_menu():

@@ -106,6 +106,7 @@ func start_new_round() -> void:
 	if item_container != null:
 		for child in item_container.get_children():
 			if child is LootItem:
+				item_container.remove_child(child)
 				child.queue_free()
 		var fl := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
 		if fl != null:
@@ -486,6 +487,13 @@ func are_all_alive_players_in_safe_zone() -> bool:
 		if not is_position_in_safe_zone(p.global_position):
 			return false
 	return alive_count > 0
+
+
+func reset_to_lobby() -> void:
+	round_state = RoundState.LOBBY
+	current_score = 0
+	round_time = 0.0
+	_active_revives.clear()
 
 
 func is_round_ended() -> bool:

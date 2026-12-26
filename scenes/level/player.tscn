@@ -7,17 +7,7 @@
 [ext_resource type="ArrayMesh" uid="uid://bt25tokyr00xs" path="res://assets/characters/player/meshes/godot_robot_bottom.tres" id="3_hbshb"]
 [ext_resource type="ArrayMesh" uid="uid://b3f7h1naq4w6e" path="res://assets/characters/player/meshes/godot_robot_limbs_and_head.tres" id="3_limbs"]
 [ext_resource type="Script" uid="uid://bj7yrijm7bppq" path="res://scripts/player/spring_arm_offset.gd" id="4_ygggd"]
-[ext_resource type="PackedScene" uid="uid://difodi4a2r6vc" path="res://assets/items/weapons/models/sword.fbx" id="16_sword"]
 [ext_resource type="FontFile" uid="uid://diapabmalpcrj" path="res://assets/fonts/Kurland.ttf" id="16_xgf8p"]
-[ext_resource type="PackedScene" uid="uid://dj7318sc4o37l" path="res://assets/items/weapons/models/sword_big.fbx" id="17_sword_big"]
-[ext_resource type="PackedScene" uid="uid://cc8gkp6u5tr2e" path="res://assets/items/backpacks/models/backpack.fbx" id="27_backpack"]
-[ext_resource type="PackedScene" uid="uid://dghg7ospl0imy" path="res://assets/items/weapons/models/axe.fbx" id="28_axe"]
-[ext_resource type="PackedScene" uid="uid://i1ar5au3vy7a" path="res://assets/items/hats/models/fedora.glb" id="34_fedora"]
-[ext_resource type="PackedScene" uid="uid://bcfswa3gh780w" path="res://assets/items/hats/models/headphones.glb" id="39_headphones"]
-[ext_resource type="PackedScene" uid="uid://dogjmlb8ci3gr" path="res://assets/items/hats/models/pirate_hat.glb" id="41_pirate"]
-[ext_resource type="PackedScene" uid="uid://crcqxt31qmp7k" path="res://assets/items/hats/models/sheriff_hat.glb" id="42_sheriff"]
-[ext_resource type="PackedScene" uid="uid://b0kmc4gvkiqfw" path="res://assets/items/hats/models/sombrero.glb" id="43_sombrero"]
-[ext_resource type="PackedScene" uid="uid://bry1poskgbmg0" path="res://assets/items/hats/models/wizard_hat.glb" id="45_wizard"]
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_bkbtv"]
 load_path = "res://.godot/imported/GodotPalette.png-a2d735eec81ad2647941b719336144cd.s3tc.ctex"
@@ -4750,26 +4740,10 @@ transform = Transform3D(-0.009290438, 0.9993846, -0.033818543, -0.9989986, -0.00
 bone_name = "hand.L"
 bone_idx = 12
 
-[node name="Sword" parent="GodotRobot3D/RobotArmature/Skeleton3D/LeftHandAttach" unique_id=1261523624 instance=ExtResource("16_sword")]
-transform = Transform3D(0.60000014, -1.8626451e-09, 2.689194e-08, -1.4086254e-08, 0, -0.5999999, -2.6077032e-08, 0.6, 2.2351742e-08, 0.0015582442, 0.21649343, 0.15789248)
-visible = false
-
-[node name="SwordBig" parent="GodotRobot3D/RobotArmature/Skeleton3D/LeftHandAttach" unique_id=778398978 instance=ExtResource("17_sword_big")]
-transform = Transform3D(0.55, -7.450581e-09, -2.8405339e-08, 2.6251655e-08, -1.8626451e-09, -0.55, 0, 0.55, 5.5879354e-09, -0.0023369193, 0.21792626, 0.025737152)
-visible = false
-
-[node name="Axe" parent="GodotRobot3D/RobotArmature/Skeleton3D/LeftHandAttach" unique_id=352347370 instance=ExtResource("28_axe")]
-transform = Transform3D(0.75, -1.1175871e-08, 1.0128133e-08, -1.3154931e-08, 0, -0.7499999, -7.450581e-09, 0.7499998, 1.8626451e-09, 0.013932824, 0.23088384, 0.3978039)
-visible = false
-
 [node name="BackAttach" type="BoneAttachment3D" parent="GodotRobot3D/RobotArmature/Skeleton3D" unique_id=1338054728]
 transform = Transform3D(1, 7.1054274e-15, -2.3841848e-07, 4.3943658e-09, 0.99983, 0.018431313, 2.38378e-07, -0.018431328, 0.9998302, 8.123062e-17, 1.2942743, 0.05275946)
 bone_name = "spine.002"
 bone_idx = 2
-
-[node name="Backpack" parent="GodotRobot3D/RobotArmature/Skeleton3D/BackAttach" unique_id=1163041908 instance=ExtResource("27_backpack")]
-transform = Transform3D(-1.1, 2.8865799e-15, -1.4210855e-14, -6.661338e-16, 1.1000006, -1.8626451e-09, 1.4210855e-14, -1.8626451e-09, -1.1000006, -9.863218e-09, -0.029237866, -0.3850029)
-visible = false
 
 [node name="HeadAttach" type="BoneAttachment3D" parent="GodotRobot3D/RobotArmature/Skeleton3D" unique_id=1466029568]
 transform = Transform3D(1, 9.325873e-15, -2.3841854e-07, 1.878527e-09, 0.9999688, 0.007879116, 2.384112e-07, -0.007879136, 0.9999689, 1.6014702e-15, 1.7220589, 0.029791467)
@@ -4778,30 +4752,6 @@ bone_idx = 5
 
 [node name="FirstPersonCameraRemote" type="RemoteTransform3D" parent="GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach" unique_id=229670266]
 remote_path = NodePath("../../../../FirstPersonCameraSource")
-
-[node name="Fedora" parent="GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach" unique_id=525657311 instance=ExtResource("34_fedora")]
-transform = Transform3D(-4.8082526e-08, -6.661338e-16, -1.1, 1.8626451e-09, 1.1, -4.440892e-16, 1.1, 0, -4.8082512e-08, -1.1953105e-11, 0.93114185, -5.0127506e-05)
-visible = false
-
-[node name="Headphones" parent="GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach" unique_id=1013512068 instance=ExtResource("39_headphones")]
-transform = Transform3D(1.3033442, 0, 0, 0, 1.3033442, 0, 0, 0, 1.3033442, 0, 0.7998626, 0)
-visible = false
-
-[node name="PirateHat" parent="GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach" unique_id=1392735862 instance=ExtResource("41_pirate")]
-transform = Transform3D(1.3331646, 0.0055106063, -0.6993711, -0.0055106045, 1.5054717, 0.0013576727, 0.6993713, 0.0013576644, 1.3331753, 0.22902387, 0.19673097, 0.07076195)
-visible = false
-
-[node name="SheriffHat" parent="GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach" unique_id=1012174585 instance=ExtResource("42_sheriff")]
-transform = Transform3D(1.3335581, 0, 0, 0, 1.3335581, 0, 0, 0, 1.3335582, 0, 0.88481236, 0)
-visible = false
-
-[node name="Sombrero" parent="GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach" unique_id=966944071 instance=ExtResource("43_sombrero")]
-transform = Transform3D(1.6, -6.661338e-16, 5.684342e-14, 4.440892e-16, 1.6, 1.8626451e-09, -5.684342e-14, -2.7939677e-09, 1.6, -1.6552981e-10, 0.906646, -0.00069428235)
-visible = false
-
-[node name="WizardHat" parent="GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach" unique_id=265283568 instance=ExtResource("45_wizard")]
-transform = Transform3D(1.6, -1.6993842e-23, 1.440293e-14, 0, 1.6, 1.8878208e-09, -1.440293e-14, -1.8878208e-09, 1.6, -2.9316993e-11, 0.91060805, -0.00012296438)
-visible = false
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="GodotRobot3D" unique_id=1646389398]
 libraries/ = SubResource("AnimationLibrary_135rq")

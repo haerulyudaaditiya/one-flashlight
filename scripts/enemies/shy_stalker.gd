@@ -576,8 +576,8 @@ func _apply_visuals(delta: float) -> void:
 
 	match current_state:
 		AIState.STUNNED_SHY:
-			target_l_arm = Vector3(135.0, 0.0, -28.0)
-			target_r_arm = Vector3(135.0, 0.0, 28.0)
+			target_l_arm = Vector3(148.0, 0.0, 26.0)
+			target_r_arm = Vector3(148.0, 0.0, -26.0)
 			target_head_rot = Vector3(-25.0, 0.0, 0.0)
 			eyes_visible = false
 			eye_energy = 0.0

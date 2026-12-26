@@ -122,17 +122,23 @@ func _on_server_disconnected() -> void:
 
 func _reset_session_ui() -> void:
 	for child in players_container.get_children():
+		players_container.remove_child(child)
 		child.queue_free()
 
 	var loot_root := get_node_or_null("Environment/ItemContainer")
 	if loot_root:
 		for child in loot_root.get_children():
+			loot_root.remove_child(child)
 			child.queue_free()
 
 	var enemy_root := get_node_or_null("Environment/EnemyContainer")
 	if enemy_root:
 		for child in enemy_root.get_children():
+			enemy_root.remove_child(child)
 			child.queue_free()
+
+	if round_manager != null:
+		round_manager.reset_to_lobby()
 
 	chat_visible = false
 	_hide_player_list()
@@ -164,6 +170,8 @@ func _on_player_connected(peer_id: int, player_info: Dictionary) -> void:
 
 
 func _on_solo_pressed(nickname: String, skin: String) -> void:
+	if multiplayer.has_multiplayer_peer():
+		Network.leave_game()
 	var error := Network.start_solo(nickname, skin)
 	if error:
 		push_warning("Failed to start solo mode. Error: " + str(error))
@@ -177,6 +185,8 @@ func _on_solo_pressed(nickname: String, skin: String) -> void:
 
 
 func _on_host_pressed(nickname: String, skin: String) -> void:
+	if multiplayer.has_multiplayer_peer():
+		Network.leave_game()
 	var error := Network.start_host(nickname, skin)
 	if error:
 		push_warning("Failed to host game. Error: " + str(error))
@@ -468,6 +478,8 @@ func is_camera_input_blocked() -> bool:
 
 
 func _handle_pause_action() -> void:
+	if round_manager != null and round_manager.is_round_ended():
+		return
 	if multiplayer_chat.is_chat_visible():
 		_close_chat()
 		return

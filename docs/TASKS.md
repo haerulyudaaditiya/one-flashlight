@@ -96,15 +96,18 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
   - Tambah `Network.is_dedicated_headless()` untuk parity listen-server headless & sync spawn unik client saat join.
 - [x] Hapus scene template lama `scenes/level/arena.tscn` (0 referensi tersisa).
 - [x] Console 0 parse error / null ref / multiplayer sync warning di tes 2-instance LAN (`HOST_RC=0 CLIENT_RC=0`, `NO_ERRORS_FOUND`), regresi Solo (`SLICE_5_VERIFY_OK`), dan live `godot-ai` MCP (`project_run`).
-- [ ] *(Manual)* Cek FPS >= 30 stabil secara visual di viewport grafis Intel UHD Graphics 620 & lakukan git commit milestone `v0.5`.
-- **Verifikasi Slice 6:** `verify_slice6_lan.gd` (`SLICE_6_HOST_OK` & `SLICE_6_CLIENT_OK`, `NO_ERRORS_FOUND`), `verify_slice5.gd` (`SLICE_5_VERIFY_OK`), `godot-ai` MCP `project_run` live (`helper_live=true`, 0 error baru).
+- [x] **Audit Visual & Performa Intel UHD 620 (`gl_compatibility`):** `60.0 FPS` stabil (VSync 60 Hz), `78` draw calls (puncak `96` saat bayangan senter di lorong), `GPU 3D Scene = 8.25 ms` (headroom ~2x), `script = 0.39 ms`, `physics = 0.57 ms`, `VRAM = 44.3 MB`, `0` orphan nodes, `0` pipeline hitch.
+- [x] **Cleanup Asset Mati & Edge Cases Audit:** Hapus ~7.9 MB aset template lama (`assets/items/`, `scenes/items/{backpacks,hats,misc,weapons}/`, `item_rigid_body_3d.gd`) & 10 node tersembunyi di `player.tscn`; tambah raycast wall-clamp lemparan senter (`shared_flashlight.gd`), detach `remove_child()` sebelum `queue_free()` (`level.gd`, `round_manager.gd`), blokir `Esc` saat `VICTORY`/`GAME_OVER`, fokus default `PLAY SOLO` (`main_menu_ui.gd`), dan perbaikan arah pose lengan `STUNNED_SHY` agar menutup wajah.
+- [ ] *(Siap Commit)* Lakukan git commit & tag Milestone `v0.5`.
+- **Verifikasi Slice 6 + Audit:** `verify_slice6_lan.gd` (`SLICE_6_HOST_OK` & `SLICE_6_CLIENT_OK`, `NO_ERRORS_FOUND`), `audit_v05_edge_cases.gd` (`AUDIT_EDGE_CASES_OK: pause_cursor=ok solo_x3_cycle=ok wall_throw=ok nav_4_doors=ok`), `verify_slice5.gd` (`SLICE_5_VERIFY_OK`), live `godot-ai` MCP `project_run` (`helper_live=true`, 0 error baru).
 
 ---
 
 ## Ringkasan Milestone Selanjutnya (High-Level)
 
 ### `v1.0` — Submission-Ready / 100% Rubrik (31 Des 2026 – 3 Jan 2027)
-- [ ] Ganti graybox dengan aset 3D `.glb` low-poly (Quaternius / Kenney / cloud Hunyuan3D).
+- [ ] Ganti graybox dengan aset 3D `.glb` low-poly (Quaternius / Kenney / cloud Hunyuan3D), termasuk frame dinding untuk `ExtractButton`, lampu plafon Safe Elevator, & visual Heavy Loot saat dibawa.
+- [ ] Polish keterbacaan visual hasil audit `v0.5`: posisi label `DepositBox`/`ChargingDock` di Elevator, rim/specular bodi senter, warna status `BatteryBar`, dan grounding contact shadow `ShyStalker`.
 - [ ] Pasang `psx-horror-3d-shaders-essentials` (Compatibility-safe) + fog & pencahayaan atmosfer gelap.
 - [ ] Lengkapi Main Menu (`Play` Solo/Host/Join, `Tutorial`, `Options`, `Exit`), Pause Menu, dan End-of-Round UI.
 - [ ] Pasang BGM & SFX (`godot_sound_manager` + `sfx-kit`) + kontrol volume Master/BGM/SFX.
