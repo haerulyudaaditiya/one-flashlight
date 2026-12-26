@@ -28,7 +28,7 @@ var _nickname_height_requesters: Dictionary = {}
 func _ready() -> void:
 	after_ready()
 
-	if DisplayServer.get_name() == "headless":
+	if Network.is_dedicated_headless():
 		Network.start_host("", "")
 		_ensure_flashlight_spawned()
 		round_manager.start_new_round()
@@ -154,6 +154,8 @@ func _on_player_connected(peer_id: int, player_info: Dictionary) -> void:
 		if round_manager != null and player != null:
 			round_manager.register_player(peer_id, player.nickname.text)
 		if peer_id != 1:
+			if player != null:
+				player.teleport_to_spawn.rpc_id(peer_id, player.position)
 			call_deferred("_sync_nickname_heights_to_peer", peer_id)
 	elif not _nickname_heights_requested:
 		_nickname_heights_requested = true
@@ -199,7 +201,7 @@ func _on_join_pressed(nickname: String, skin: String, address: String) -> void:
 
 
 func _add_player(id: int, player_info: Dictionary) -> Character:
-	if DisplayServer.get_name() == "headless" and id == 1:
+	if Network.is_dedicated_headless() and id == 1:
 		return null
 
 	if players_container.has_node(str(id)):

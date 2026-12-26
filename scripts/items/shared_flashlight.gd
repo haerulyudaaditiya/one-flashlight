@@ -65,8 +65,13 @@ func _ready() -> void:
 			_lens_material.roughness = 0.2
 		lens_mesh.material_override = _lens_material
 
-	synced_position = global_position
-	synced_rotation = global_rotation
+	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
+		synced_position = global_position
+		synced_rotation = global_rotation
+	else:
+		if synced_position != Vector3.ZERO:
+			global_position = synced_position
+		global_rotation = synced_rotation
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	_apply_physics_mode()
@@ -210,7 +215,7 @@ func _apply_physics_mode() -> void:
 	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
 	freeze = is_held if is_server_side else true
 	if collision_shape:
-		collision_shape.disabled = is_held
+		collision_shape.set_deferred("disabled", is_held)
 
 
 func _update_light_visuals(delta: float) -> void:

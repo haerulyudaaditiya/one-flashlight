@@ -80,8 +80,13 @@ func _ready() -> void:
 	_setup_eye_material()
 	_cache_waypoints()
 
-	synced_position = global_position
-	synced_rotation_y = rotation.y
+	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
+		synced_position = global_position
+		synced_rotation_y = rotation.y
+	else:
+		if synced_position != Vector3.ZERO:
+			global_position = synced_position
+		rotation.y = synced_rotation_y
 
 	if hitbox_area and not hitbox_area.body_entered.is_connected(_on_hitbox_body_entered):
 		hitbox_area.body_entered.connect(_on_hitbox_body_entered)
@@ -486,7 +491,7 @@ func _has_line_of_sight(player: Character) -> bool:
 
 func _on_hitbox_body_entered(body: Node3D) -> void:
 	if body is Character:
-		_try_attack_player(body as Character)
+		call_deferred("_try_attack_player", body as Character)
 
 
 func _check_hitbox_overlaps() -> void:

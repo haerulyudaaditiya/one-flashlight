@@ -236,7 +236,7 @@ func _server_publish_animation(state: StringName) -> void:
 	sync_animation_state.rpc(state, _animation_sequence)
 
 
-@rpc("authority", "call_local", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func sync_animation_state(state: StringName, sequence: int) -> void:
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id != 1 and not (sender_id == 0 and multiplayer.is_server()):
@@ -376,7 +376,7 @@ func sync_revive_progress(target_id: int, progress: float) -> void:
 
 func _apply_downed_visuals(downed: bool) -> void:
 	if _revive_area != null:
-		_revive_area.monitorable = downed
+		_revive_area.set_deferred("monitorable", downed)
 	if _body != null:
 		_body.rotation_degrees = Vector3(-75.0, 0.0, 0.0) if downed else Vector3.ZERO
 		_body.position = Vector3(0.0, 0.25, 0.0) if downed else Vector3.ZERO

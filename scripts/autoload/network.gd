@@ -24,6 +24,11 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_ok)
 
 
+func is_dedicated_headless() -> bool:
+	var user_args := OS.get_cmdline_user_args()
+	return DisplayServer.get_name() == "headless" and not ("--host-player" in user_args) and not ("--join" in user_args)
+
+
 func start_solo(nickname: String = "Solo", skin_color_str: String = "blue") -> Error:
 	var peer := OfflineMultiplayerPeer.new()
 	multiplayer.multiplayer_peer = peer
@@ -51,7 +56,7 @@ func start_host(nickname: String, skin_color_str: String) -> Error:
 	player_info["nick"] = sanitize_nickname(nickname, "Host_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
 
-	if DisplayServer.get_name() == "headless":
+	if is_dedicated_headless():
 		return OK
 
 	players[1] = player_info

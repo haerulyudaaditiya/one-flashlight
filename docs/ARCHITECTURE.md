@@ -41,7 +41,7 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 | `scripts/inventory/*` (`inventory_slot.gd`, `item.gd`, `player_inventory.gd`) | **Nonaktifkan / Lepas** | Out of scope: diganti 1 slot `carried_loot` + 1 *Shared Flashlight*. |
 | `scenes/ui/inventory_ui.tscn`, `inventory_slot_ui.tscn` + `scripts/ui/inventory_*.gd` | **Nonaktifkan / Lepas** | Lepas dari `level.tscn` agar tidak ada grid inventory atau tombol `I`. |
 | `scenes/level/level.tscn` + `scripts/level/level.gd` | **Modifikasi Besar** | Pakai ulang `PlayersContainer`, `ItemContainer`, `ItemMultiplayerSpawner`, manajemen mouse mode & UI. Ganti `Arena` -> `FacilityMap`; hapus `DirectionalLight3D`, `InventoryUI`, debug `F1`/`F2`; tambah `RoundManager`, `EnemyContainer`, `GameHUD`, `EndRoundUI`. |
-| `scenes/level/arena.tscn` | **Ganti** | Ganti dengan `scenes/level/facility_map.tscn` (5 area graybox 36m×36m + `NavigationRegion3D` + Safe Elevator). |
+| `scenes/level/arena.tscn` | **Dihapus (Slice 6)** | Digantikan sepenuhnya oleh `scenes/level/facility_map.tscn` (5 area graybox 36m×36m + `NavigationRegion3D` + Safe Elevator). |
 | `scenes/level/player.tscn` + `scripts/player/player.gd` | **Modifikasi Besar** | Pakai ulang `CharacterBody3D`, `GodotRobot3D`, skin warna, animasi, `Nickname`, `FirstPersonHUD`, `MultiplayerSynchronizer`. Hapus inventory/equip/double-jump/attack-freeze. Tambah `InteractionRayCast` (2.5m di `Camera3D`), `HandPivot` (senter), `carried_loot`, heavy speed `0.7x` / no sprint, state `is_downed`, dan sync aim. |
 | `scripts/player/spring_arm_offset.gd` | **Modifikasi** | Default `is_first_person = true`, clamp pitch `[-1.35, 1.35]`, sensitivitas mouse configurable. |
 | `scripts/player/3d_godot_robot.gd` | **Pakai Ulang** | Dipakai ulang untuk state animasi `Idle`, `Run`, `Sprint`, `Jump`, `Fall`. |
@@ -112,10 +112,14 @@ Level (Node3D) [level.gd] — origin (0, 0, 0)
 | `ShyStalker` | Server (`peer_id = 1`) | `EnemyMultiplayerSpawner` + `MultiplayerSynchronizer`: `synced_position`, `synced_rotation_y`, `current_state` | Tidak ada (murni AI server-authoritative) |
 | `RoundManager` | Server (`peer_id = 1`) | Broadcast state ronde & `player_stats` via `@rpc("authority", "call_local", "reliable")` | `request_deposit_loot()`, `request_extract()`, `request_retry_round()`, `request_heavy_footstep_noise()`, `request_set_reviving(target_peer_id)` |
 
-### Failsafe Disconnect & Downed
+### Failsafe Disconnect, Downed & Sync Guards
 - Jika `Network` memicu `peer_disconnected(peer_id)` atau pemain masuk status `DOWNED`, server otomatis:
   1. Menjatuhkan `Flashlight` (jika `holder_peer_id == peer_id`) ke posisi terakhir pemain + `Vector3.UP * 0.6` dengan state `WORLD`.
   2. Menjatuhkan `LootItem` yang sedang dibawa ke lantai dengan offset yang sama.
+- **Spawn-sync guard:** `SharedFlashlight`, `LootItem`, dan `ShyStalker` hanya menginisialisasi `synced_position`/`synced_rotation` di `_ready()` pada sisi server; klien menerapkan nilai hasil replikasi `spawn = true` agar tidak menimpa posisi awal dengan `Vector3.ZERO`.
+- **Physics-flush safety:** `ShyStalker._on_hitbox_body_entered()` memanggil `call_deferred("_try_attack_player")`, dan perubahan `collision_shape.disabled` / `ReviveArea.monitorable` memakai `set_deferred()`.
+- **Late-join & authority RPC:** `RoundManager.register_player()` selalu mengirim `_sync_round_state` ke peer baru saat ronde `PLAYING`; `player.gd` memakai `@rpc("any_peer", "call_local", "reliable")` dengan cek `sender == 1` untuk RPC server→klien (`sync_animation_state`, `sync_carry_state`, `sync_downed_state`, `sync_revive_progress`, `teleport_to_spawn`).
+- **Dedicated vs listen-server headless:** `Network.is_dedicated_headless()` membedakan server headless murni dari tes listen-server (`-- --host-player` / `-- --join`).
 
 ---
 

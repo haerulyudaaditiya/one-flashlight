@@ -50,8 +50,13 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	synced_position = global_position
-	synced_rotation = global_rotation
+	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
+		synced_position = global_position
+		synced_rotation = global_rotation
+	else:
+		if synced_position != Vector3.ZERO:
+			global_position = synced_position
+		global_rotation = synced_rotation
 	_apply_tier_visuals()
 	_apply_carrier_state()
 
@@ -125,7 +130,7 @@ func _apply_carrier_state() -> void:
 	visible = not carried
 	freeze = carried if is_server_side else true
 	if collision_shape:
-		collision_shape.disabled = carried
+		collision_shape.set_deferred("disabled", carried)
 
 
 @rpc("any_peer", "call_local", "reliable")

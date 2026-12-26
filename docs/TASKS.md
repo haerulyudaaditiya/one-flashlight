@@ -4,7 +4,7 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 
 ---
 
-## Milestone `v0.5` — Core Graybox Playable (Target: 27–30 Des 2026)
+## Milestone `v0.5` — Core Graybox Playable `[DONE]` (Target: 27–30 Des 2026)
 
 ### Slice 0 — Inspeksi Awal & Perencanaan `[DONE]`
 - [x] Inspeksi struktur repo, `project.godot`, `level.tscn`, `player.tscn`, `arena.tscn`, dan script template via `godot-ai` MCP.
@@ -85,11 +85,19 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 - [x] Serangan kontak: Solo langsung `GAME_OVER` + `DamageFlash` merah di `GameHUD`; LAN masuk `DOWNED` (`ReviveArea` layer `3`, auto-drop senter & loot, `times_downed++`) + revive tahan `E` `3.0s` (semua downed -> `GAME_OVER`).
 - **Verifikasi Slice 5:** Headless `verify_slice5.gd` OK dengan 0 error (`patrol_moved=2.10m noise=ok chase_safe_abort=ok beam_stun_retreat=ok solo_gameover=ok lan_downed_revive=ok retry=ok`); `godot-ai` MCP `project_run` live dengan 0 error baru di log `editor` & `game`.
 
-### Slice 6 — `v0.5` Integration QA & Exit Gate `[TODO]`
-- [ ] Full smoke test Solo Mode + 2 instance LAN (Victory, Game Over, Retry, disconnect pemegang senter).
-- [ ] Console 0 parse error / null ref / multiplayer sync warning.
-- [ ] FPS >= 30 stabil di Intel UHD Graphics 620.
-- [ ] Perbarui `docs/ARCHITECTURE.md` & `docs/TASKS.md`, lalu commit milestone `v0.5`.
+### Slice 6 — `v0.5` Integration QA & Exit Gate `[DONE]`
+- [x] Full smoke test 2 instance LAN nyata (`127.0.0.1:7777` via `ENetMultiplayerPeer`): join & spawn terpisah di `SafeZone`, oper senter (Host ambil -> nyala -> drain -> lempar -> Client ambil), Heavy Loot & deposit -> skor/kuota/HUD sinkron `1000 / 1000`, `ShyStalker` down + auto-drop -> revive `3.0s` -> Extract -> `VICTORY` -> `Play Again` reset bersih, dan Client disconnect saat pegang senter -> auto-drop & direclaim Host.
+- [x] Fix edge case & warning hasil QA:
+  - Guard `_ready()` spawn-sync (`synced_position`/`synced_rotation`) di `shared_flashlight.gd`, `loot_item.gd`, dan `shy_stalker.gd`.
+  - Defer physics state changes (`call_deferred("_try_attack_player")` di `shy_stalker.gd`, `set_deferred("disabled" / "monitorable")` di senter, loot, dan `ReviveArea`) agar bebas error *flushing queries*.
+  - Ubah `sync_animation_state` di `player.gd` ke `"any_peer"` dengan validasi `sender_id == 1`.
+  - Sinkronisasi round state untuk late-join & rename `ready` -> `is_ready` di `round_manager.gd`.
+  - Hapus warning integer division di `game_hud.gd` (`floori(float(total) / 60.0)`).
+  - Tambah `Network.is_dedicated_headless()` untuk parity listen-server headless & sync spawn unik client saat join.
+- [x] Hapus scene template lama `scenes/level/arena.tscn` (0 referensi tersisa).
+- [x] Console 0 parse error / null ref / multiplayer sync warning di tes 2-instance LAN (`HOST_RC=0 CLIENT_RC=0`, `NO_ERRORS_FOUND`), regresi Solo (`SLICE_5_VERIFY_OK`), dan live `godot-ai` MCP (`project_run`).
+- [ ] *(Manual)* Cek FPS >= 30 stabil secara visual di viewport grafis Intel UHD Graphics 620 & lakukan git commit milestone `v0.5`.
+- **Verifikasi Slice 6:** `verify_slice6_lan.gd` (`SLICE_6_HOST_OK` & `SLICE_6_CLIENT_OK`, `NO_ERRORS_FOUND`), `verify_slice5.gd` (`SLICE_5_VERIFY_OK`), `godot-ai` MCP `project_run` live (`helper_live=true`, 0 error baru).
 
 ---
 

@@ -139,6 +139,6 @@ func trigger_damage_flash() -> void:
 
 func _format_time(seconds: float) -> String:
 	var total := maxi(0, int(seconds))
-	var mins := total / 60
+	var mins := floori(float(total) / 60.0)
 	var secs := total % 60
 	return "%02d:%02d" % [mins, secs]
