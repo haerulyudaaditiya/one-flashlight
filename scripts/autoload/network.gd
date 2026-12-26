@@ -1,16 +1,18 @@
 extends Node
 
 signal player_connected(peer_id, player_info)
+signal player_disconnected(peer_id: int)
 signal server_disconnected
 
 const SERVER_ADDRESS: String = "127.0.0.1"
-const SERVER_PORT: int = 8080
-const MAX_PLAYERS: int = 10
+const SERVER_PORT: int = 7777
+const MAX_PLAYERS: int = 4
 const MAX_NICK_LENGTH := 24
 const MAX_ADDRESS_LENGTH := 253
 
 var players = {}
 var player_info = {"nick": "host", "skin": Character.SkinColor.BLUE}
+var is_solo_mode: bool = false
 var _session_active := false
 
 
@@ -22,7 +24,20 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_ok)
 
 
-func start_host(nickname: String, skin_color_str: String):
+func start_solo(nickname: String = "Solo", skin_color_str: String = "blue") -> Error:
+	var peer := OfflineMultiplayerPeer.new()
+	multiplayer.multiplayer_peer = peer
+	_session_active = true
+	is_solo_mode = true
+
+	player_info["nick"] = sanitize_nickname(nickname, "Solo")
+	player_info["skin"] = skin_str_to_e(skin_color_str)
+	players[1] = player_info
+	player_connected.emit(1, player_info)
+	return OK
+
+
+func start_host(nickname: String, skin_color_str: String) -> Error:
 	var peer = ENetMultiplayerPeer.new()
 	var error = peer.create_server(SERVER_PORT, MAX_PLAYERS)
 	if error:
@@ -31,18 +46,20 @@ func start_host(nickname: String, skin_color_str: String):
 	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	multiplayer.multiplayer_peer = peer
 	_session_active = true
+	is_solo_mode = false
 
 	player_info["nick"] = sanitize_nickname(nickname, "Host_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
 
 	if DisplayServer.get_name() == "headless":
-		return
+		return OK
 
 	players[1] = player_info
 	player_connected.emit(1, player_info)
+	return OK
 
 
-func join_game(nickname: String, skin_color_str: String, address: String = SERVER_ADDRESS):
+func join_game(nickname: String, skin_color_str: String, address: String = SERVER_ADDRESS) -> Error:
 	address = sanitize_address(address)
 	if address.is_empty():
 		return ERR_INVALID_PARAMETER
@@ -55,9 +72,11 @@ func join_game(nickname: String, skin_color_str: String, address: String = SERVE
 	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	multiplayer.multiplayer_peer = peer
 	_session_active = true
+	is_solo_mode = false
 
 	player_info["nick"] = sanitize_nickname(nickname, "Player_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
+	return OK
 
 
 func _on_connected_ok():
@@ -91,8 +110,9 @@ func _register_player(new_player_info):
 	_sync_registered_player.rpc(new_player_id, sanitized_info)
 
 
-func _on_player_disconnected(id):
+func _on_player_disconnected(id: int) -> void:
 	players.erase(id)
+	player_disconnected.emit(id)
 
 
 func _on_connection_failed():
@@ -105,7 +125,7 @@ func _on_server_disconnected():
 
 func leave_game() -> void:
 	var peer := multiplayer.multiplayer_peer
-	if peer:
+	if peer and peer is ENetMultiplayerPeer and peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
 		peer.close()
 	_finish_session()
 
@@ -113,6 +133,7 @@ func leave_game() -> void:
 func _finish_session() -> void:
 	var had_session := _session_active or multiplayer.multiplayer_peer != null or not players.is_empty()
 	_session_active = false
+	is_solo_mode = false
 	multiplayer.multiplayer_peer = null
 	players.clear()
 	if had_session:

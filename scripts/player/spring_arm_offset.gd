@@ -3,7 +3,7 @@ extends Node3D
 
 signal perspective_changed(first_person: bool)
 
-const MOUSE_SENSIBILITY: float = 0.005
+@export var mouse_sensitivity: float = 0.004
 
 @export_category("Objects")
 @export var _spring_arm: SpringArm3D = null
@@ -16,7 +16,7 @@ const MOUSE_SENSIBILITY: float = 0.005
 @export_range(1.0, 179.0, 1.0) var third_person_fov := 75.0
 @export_range(1.0, 179.0, 1.0) var first_person_fov := 90.0
 
-var is_first_person := false
+var is_first_person: bool = true
 var _yaw := 0.0
 var _pitch := 0.0
 
@@ -26,11 +26,14 @@ var _pitch := 0.0
 func _ready() -> void:
 	_yaw = rotation.y
 	_pitch = _spring_arm.rotation.x if _spring_arm else 0.0
-	_apply_axis_lock()
-	_apply_perspective()
+	if is_multiplayer_authority():
+		_apply_axis_lock()
+		_apply_perspective()
 
 
 func _process(_delta: float) -> void:
+	if not is_multiplayer_authority():
+		return
 	_apply_axis_lock()
 	if is_first_person and _spring_arm and _first_person_anchor:
 		_spring_arm.global_position = _first_person_anchor.global_position
@@ -57,8 +60,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 
-	_yaw = wrapf(_yaw - event.relative.x * MOUSE_SENSIBILITY, -PI, PI)
-	_pitch = clampf(_pitch - event.relative.y * MOUSE_SENSIBILITY, -PI / 4.0, PI / 24.0)
+	_yaw = wrapf(_yaw - event.relative.x * mouse_sensitivity, -PI, PI)
+	_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.35, 1.35)
 	_apply_axis_lock()
 
 

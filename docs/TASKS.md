@@ -11,40 +11,42 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 - [x] Verifikasi renderer `gl_compatibility` dan identifikasi gap konfigurasi template.
 - [x] Buat [ARCHITECTURE.md](ARCHITECTURE.md) dan `docs/TASKS.md`.
 
-### Slice 1 — Project Config, Solo Mode & Cleanup Template `[TODO]`
-- [ ] Update `project.godot`:
+### Slice 1 — Project Config, Solo Mode & Cleanup Template `[DONE]`
+- [x] Update `project.godot`:
   - `application/config/name = "One Flashlight"` (+ perbarui `config/description`).
   - `application/config/features = PackedStringArray("4.8", "GL Compatibility")`.
   - `rendering/anti_aliasing/quality/msaa_3d = 0`.
   - Definisikan `3d_physics` layer names 1–5 (`player`, `world`, `interactable`, `enemy`, `safe_zone`).
   - Tambah InputMap: `interact` (`E`), `toggle_flashlight` (`LMB`), `throw_flashlight` (`RMB`), `slap_flashlight` (`R`), `panic_ping` (`Q`).
   - Lepas autoload `ItemDatabase`.
-- [ ] Update `scripts/autoload/network.gd`:
+- [x] Update `scripts/autoload/network.gd`:
   - Ubah `SERVER_PORT = 7777`, `MAX_PLAYERS = 4`.
   - Tambah `start_solo(nickname, skin)` (host lokal 1-klik).
   - Ekspos hook `peer_disconnected` untuk failsafe drop senter/loot.
-- [ ] Update `scenes/ui/main_menu_ui.tscn` & `scripts/ui/main_menu_ui.gd`:
+- [x] Update `scenes/ui/main_menu_ui.tscn` & `scripts/ui/main_menu_ui.gd`:
   - Ubah judul menjadi `One Flashlight`.
   - Tambah tombol `Play Solo` (pertahankan `Host LAN`, `Join LAN`, `Quit`).
-- [ ] Update `scenes/level/level.tscn` & `scripts/level/level.gd`:
+- [x] Update `scenes/level/level.tscn` & `scripts/level/level.gd`:
   - Lepas `InventoryUI` dan hotkey debug `F1`/`F2` / toggle `inventory`.
   - Sambungkan signal `solo_pressed` dari `MainMenuUI` ke `Network.start_solo()`.
-- [ ] Update `scripts/player/spring_arm_offset.gd`, `scenes/level/player.tscn`, & `scripts/player/player.gd`:
+- [x] Update `scripts/player/spring_arm_offset.gd`, `scenes/level/player.tscn`, & `scripts/player/player.gd`:
   - Set default `is_first_person = true`; perluas clamp `_pitch` ke `[-1.35, 1.35]` rad.
   - Lepas inventory/equip, `_add_starting_items()`, double jump, `Attack1` freeze, dan delay pickup `Emote2`.
   - Tambah `InteractionRayCast` (`2.5m`) di bawah `Camera3D` dan `HandPivot` untuk senter.
   - Sinkronkan orientasi yaw/pitch aim lewat `MultiplayerSynchronizer`.
-- **Verifikasi Slice 1:** Solo Mode & 2 instance LAN (`127.0.0.1`) berjalan bersih tanpa error, kamera FP bergerak mulus, cursor capture/release benar.
+- **Verifikasi Slice 1:** Solo Mode & 2 instance LAN (`127.0.0.1`) berjalan bersih tanpa error, kamera FP bergerak mulus, cursor capture/release benar. *(Solo headless & editor `godot-ai` MCP verified: 0 errors, 0 stale refs.)*
 
-### Slice 2 — Graybox 5-Area Facility Map & Safe Elevator `[TODO]`
-- [ ] Buat `scenes/level/facility_map.tscn` (CSG graybox ~36m×36m, plafon 3.5m):
-  - Safe Elevator (terang, `OmniLight3D` dengan `shadow_enabled = false`).
-  - Central Hallway (dengan jalur melingkar / looping corridor).
-  - Storage Room, Server Room, Office / Cafeteria.
-- [ ] Setup & bake `NavigationRegion3D` (eksklusikan area dalam Safe Elevator).
-- [ ] Pasang `SafeZoneArea`, `PlayerSpawnPoints` (4 titik), `LootSpawnPoints` (Light & Heavy), dan `PatrolWaypoints`.
-- [ ] Ganti `Arena` dengan `FacilityMap` di `scenes/level/level.tscn`, hapus `DirectionalLight3D`, set `WorldEnvironment` gelap (`ambient_light_energy <= 0.08`, fog ringan, `ssao_enabled = false`).
-- **Verifikasi Slice 2:** Spawn di Elevator terang, akses mulus ke 4 area gelap, navmesh ter-bake rapi, 0 error & FPS stabil di Intel UHD 620.
+### Slice 2 — Graybox 5-Area Facility Map & Safe Elevator `[DONE]`
+- [x] Buat `scenes/level/facility_map.tscn` (CSG graybox `36m×36m`, plafon `3.8m`, pintu `2.4m×2.6m`, lebar koridor `3.8m–4.0m`):
+  - Hierarki modular: `Geometry/`, `PropPlaceholders/`, `Lighting/`, `Zones/`, `Markers/`, `NavigationRegion3D`.
+  - Safe Elevator (terang, `OmniLight3D` `shadow_enabled = false`) + 2 lampu darurat lorong redup (`shadow_enabled = false`).
+  - Central Hallway (Central Security Island 360° loop), Storage Room, Server Room, Office / Cafeteria + Loop Barat (`Server <-> Storage`) & Loop Timur (`Storage <-> Office`).
+  - Warna material berbeda per ruangan + `Label3D` papan nama di atas setiap pintu.
+- [x] Setup & bake `NavigationRegion3D` (eksklusikan Safe Elevator; `agent_radius = 0.45m`, `agent_height = 1.9m`, 176 polygon / 160 vertex).
+- [x] Pasang `SafeZone` (`Area3D` layer 5 `safe_zone`, mask `player` + `enemy`), `PlayerSpawnPoints` (4 titik), `LootSpawnPoints` (12 titik: 7 Light + 5 Heavy), `EnemyPatrolWaypoints` (10 titik), dan placeholder `Interactables` (`LootDepositBox`, `ChargingDock`, `ExtractButton`).
+- [x] Ganti `Arena` dengan `FacilityMap` di `scenes/level/level.tscn`, reset origin `Environment`/`PlayersContainer` ke `(0,0,0)`, hapus `DirectionalLight3D`, set `WorldEnvironment` gelap (`ambient_light_energy = 0.06`, fog ringan, `ssao_enabled = false`).
+- [x] Sambungkan `PlayerSpawnPoints` ke `level.gd` dan `set_spawn_point()` di `player.gd`.
+- **Verifikasi Slice 2:** Headless boot & `verify_slice2.gd` OK (`nav_polys=176`, `nav_verts=160`, `spawn=(-1.4, 0.1, 14.8)` di dalam Elevator, `ambient=0.06`, 0 shadow lampu lingkungan); pathfinding 4 rute tervalidasi (masuk Elevator berhenti di `z=11.3 < 12.0`); `godot-ai` MCP `project_run` live dengan 0 error di log `editor` & `game`.
 
 ### Slice 3 — Single Shared Physics Flashlight (`E` / `LMB` / `RMB`) `[TODO]`
 - [ ] Buat `scenes/items/flashlight.tscn` + `scripts/items/flashlight.gd` (`RigidBody3D`, `SpotLight3D` shadow-enabled, `MultiplayerSynchronizer`).

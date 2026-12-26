@@ -65,31 +65,36 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 ## 4. Target Scene Tree (`res://scenes/level/level.tscn`)
 
 ```text
-Level (Node3D) [level.gd]
-├── RoundManager (Node) [round_manager.gd]
+Level (Node3D) [level.gd] — origin (0, 0, 0)
+├── RoundManager (Node) [round_manager.gd] (Slice 4)
 ├── ItemMultiplayerSpawner (MultiplayerSpawner) -> spawn_path: ../Environment/ItemContainer
-├── EnemyMultiplayerSpawner (MultiplayerSpawner) -> spawn_path: ../Environment/EnemyContainer
-├── Environment (Node3D)
-│   ├── FacilityMap (instance: facility_map.tscn)
-│   │   ├── NavigationRegion3D
-│   │   │   └── Geometry (StaticBody3D — 5 area: Hallway, Storage, Server, Office, Safe Elevator shell)
-│   │   ├── SafeElevator (Node3D)
-│   │   │   ├── ElevatorLight (OmniLight3D, shadow_enabled = false)
-│   │   │   ├── SafeZoneArea (Area3D, layer 5: safe_zone)
-│   │   │   ├── LootDepositBox (Area3D / StaticBody3D, layer 3: interactable)
-│   │   │   ├── ExtractButton (Area3D / StaticBody3D, layer 3: interactable)
-│   │   │   ├── ChargingDock (Area3D / StaticBody3D — aktif penuh di v1.1)
-│   │   │   └── PlayerSpawnPoints (Node3D — 4 Marker3D)
-│   │   ├── LootSpawnPoints (Node3D — Marker3D Light & Heavy)
-│   │   └── PatrolWaypoints (Node3D — Marker3D di 4 area non-Elevator)
-│   ├── WorldEnvironment (Environment gelap, ambient <= 0.08, fog ringan, SSAO off)
-│   ├── ItemContainer (Node3D — Flashlight & LootItem)
-│   └── EnemyContainer (Node3D — ShyStalker)
-├── PlayersContainer (Node3D, group: Players)
-├── GameHUD (Control) [game_hud.gd]
+├── EnemyMultiplayerSpawner (MultiplayerSpawner) -> spawn_path: ../Environment/EnemyContainer (Slice 5)
+├── Environment (Node3D) — origin (0, 0, 0)
+│   ├── FacilityMap (instance: facility_map.tscn — 36m×36m, plafon 3.8m)
+│   │   ├── Geometry (CSGCombiner3D, layer 2: world)
+│   │   │   ├── Floors / Ceilings / OuterWalls / InteriorWalls (termasuk CentralIsland)
+│   │   │   └── Signage (Node3D — Label3D papan nama pintu)
+│   │   ├── PropPlaceholders (Node3D — StaticBody3D mudah swap .glb di v1.0)
+│   │   │   ├── StorageProps (4 rak gudang)
+│   │   │   ├── ServerProps (4 rak server)
+│   │   │   └── OfficeProps (4 meja/kubikel rendah)
+│   │   ├── Lighting (Node3D — 3 OmniLight3D, semua shadow_enabled = false)
+│   │   ├── Zones (Node3D)
+│   │   │   └── SafeZone (Area3D, layer 5: safe_zone, mask 9: player+enemy)
+│   │   ├── Markers (Node3D)
+│   │   │   ├── PlayerSpawnPoints (4 Marker3D di dalam Safe Elevator, hadap -Z)
+│   │   │   ├── LootSpawnPoints (12 Marker3D: 7 Light + 5 Heavy)
+│   │   │   ├── EnemyPatrolWaypoints (10 Marker3D di 4 area non-Elevator)
+│   │   │   └── Interactables (LootDepositBox, ChargingDock, ExtractButton — layer 3)
+│   │   └── NavigationRegion3D (176 polys / 160 verts, eksklusikan Elevator)
+│   │       └── NavBakeSource (MeshInstance3D layers=0, cast_shadow=0)
+│   ├── WorldEnvironment (background gelap, ambient 0.06, fog 0.045, SSAO off)
+│   └── ItemContainer (Node3D — Flashlight & LootItem)
+├── PlayersContainer (Node3D, group: Players) — origin (0, 0, 0)
+├── GameHUD (Control) [game_hud.gd] (Slice 4)
 ├── MainMenuUI (Control) [main_menu_ui.gd]
 ├── PauseMenuUI (Control) [pause_menu_ui.gd]
-├── EndRoundUI (Control) [end_round_ui.gd]
+├── EndRoundUI (Control) [end_round_ui.gd] (Slice 4)
 ├── MultiplayerChatUI (Control) [multiplayer_chat_ui.gd]
 └── PlayerListUI (Control) [player_list_ui.gd]
 ```

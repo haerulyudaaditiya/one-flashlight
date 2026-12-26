@@ -1,6 +1,7 @@
 class_name MainMenuUI
 extends Control
 
+signal solo_pressed(nickname: String, skin: String)
 signal host_pressed(nickname: String, skin: String)
 signal join_pressed(nickname: String, skin: String, address: String)
 signal quit_pressed
@@ -21,6 +22,12 @@ func _ready() -> void:
 	skin_input.select(0)
 	resized.connect(_update_responsive_layout)
 	call_deferred("_update_responsive_layout")
+
+
+func _on_solo_pressed() -> void:
+	var nickname := nick_input.text.strip_edges()
+	var skin := get_skin()
+	solo_pressed.emit(nickname, skin)
 
 
 func _on_host_pressed() -> void:

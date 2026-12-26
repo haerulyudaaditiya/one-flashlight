@@ -72,7 +72,7 @@ layout_mode = 2
 size_flags_horizontal = 6
 size_flags_vertical = 0
 theme_override_font_sizes/font_size = 70
-text = "3D Multiplayer Template"
+text = "One Flashlight"
 
 [node name="MainMenu" type="VBoxContainer" parent="MainContainer" unique_id=792964549]
 layout_direction = 1
@@ -151,6 +151,19 @@ layout_mode = 2
 theme_override_constants/separation = 30
 alignment = 1
 
+[node name="Solo" type="Button" parent="MainContainer/MainMenu/Buttons" unique_id=18102935]
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_pressed_color = Color(0.95, 0.8, 0.35, 1)
+theme_override_colors/font_hover_color = Color(1, 0.9, 0.55, 1)
+theme_override_font_sizes/font_size = 35
+theme_override_styles/normal = SubResource("StyleBoxEmpty_button_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_button_focus")
+text = "PLAY SOLO"
+flat = true
+
 [node name="Host" type="Button" parent="MainContainer/MainMenu/Buttons" unique_id=18102936]
 layout_mode = 2
 mouse_default_cursor_shape = 2
@@ -161,7 +174,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_button_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_button_focus")
-text = "HOST"
+text = "HOST LAN"
 flat = true
 
 [node name="Join" type="Button" parent="MainContainer/MainMenu/Buttons" unique_id=1615937929]
@@ -174,7 +187,7 @@ theme_override_styles/normal = SubResource("StyleBoxEmpty_button_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_button_focus")
-text = "JOIN"
+text = "JOIN LAN"
 flat = true
 
 [node name="Option4" type="HBoxContainer" parent="MainContainer/MainMenu" unique_id=1327970814]
@@ -193,6 +206,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_button_focus")
 text = "QUIT"
 flat = true
 
+[connection signal="pressed" from="MainContainer/MainMenu/Buttons/Solo" to="." method="_on_solo_pressed"]
 [connection signal="pressed" from="MainContainer/MainMenu/Buttons/Host" to="." method="_on_host_pressed"]
 [connection signal="pressed" from="MainContainer/MainMenu/Buttons/Join" to="." method="_on_join_pressed"]
 [connection signal="pressed" from="MainContainer/MainMenu/Option4/Quit" to="." method="_on_quit_pressed"]

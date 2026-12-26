@@ -4503,39 +4503,12 @@ properties/1/replication_mode = 1
 properties/2/path = NodePath("GodotRobot3D:rotation")
 properties/2/spawn = true
 properties/2/replication_mode = 1
-properties/3/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/LeftHandAttach/Sword:visible")
+properties/3/path = NodePath("SpringArmOffset:rotation")
 properties/3/spawn = true
 properties/3/replication_mode = 2
-properties/4/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/LeftHandAttach/SwordBig:visible")
+properties/4/path = NodePath("SpringArmOffset/SpringArm3D:rotation")
 properties/4/spawn = true
 properties/4/replication_mode = 2
-properties/5/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/BackAttach/Backpack:visible")
-properties/5/spawn = true
-properties/5/replication_mode = 2
-properties/6/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/LeftHandAttach/Axe:visible")
-properties/6/spawn = true
-properties/6/replication_mode = 2
-properties/7/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach/Fedora:visible")
-properties/7/spawn = true
-properties/7/replication_mode = 2
-properties/8/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach/Headphones:visible")
-properties/8/spawn = true
-properties/8/replication_mode = 2
-properties/9/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach/PirateHat:visible")
-properties/9/spawn = true
-properties/9/replication_mode = 2
-properties/10/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach/SheriffHat:visible")
-properties/10/spawn = true
-properties/10/replication_mode = 2
-properties/11/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach/Sombrero:visible")
-properties/11/spawn = true
-properties/11/replication_mode = 2
-properties/12/path = NodePath("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach/WizardHat:visible")
-properties/12/spawn = true
-properties/12/replication_mode = 2
-properties/13/path = NodePath("GodotRobot3D/InfrontArea3D:rotation")
-properties/13/spawn = true
-properties/13/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D" unique_id=1972894128 node_paths=PackedStringArray("_body", "_spring_arm_offset")]
 transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0, 0)
@@ -4846,6 +4819,14 @@ spring_length = 5.0
 [node name="Camera3D" type="Camera3D" parent="SpringArmOffset/SpringArm3D" unique_id=1087327110]
 current = true
 near = 0.01
+
+[node name="InteractionRayCast" type="RayCast3D" parent="SpringArmOffset/SpringArm3D/Camera3D" unique_id=1087327111]
+target_position = Vector3(0, 0, -2.5)
+collision_mask = 4
+collide_with_areas = true
+
+[node name="HandPivot" type="Node3D" parent="SpringArmOffset/SpringArm3D/Camera3D" unique_id=1087327112]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, -0.22, -0.45)
 
 [node name="FirstPersonHUD" type="CanvasLayer" parent="." unique_id=1104668221]
 layer = 10
