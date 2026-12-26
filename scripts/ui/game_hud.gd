@@ -1,10 +1,29 @@
 class_name GameHUD
 extends CanvasLayer
 
+signal play_again_pressed
+signal end_main_menu_pressed
+
 @onready var prompt_label: Label = $Root/PromptLabel
 @onready var status_label: Label = $Root/BatteryPanel/Margin/VBox/StatusLabel
 @onready var battery_bar: ProgressBar = $Root/BatteryPanel/Margin/VBox/Row/BatteryBar
 @onready var percent_label: Label = $Root/BatteryPanel/Margin/VBox/Row/PercentLabel
+@onready var score_label: Label = $Root/ScorePanel/Margin/VBox/ScoreLabel
+@onready var timer_label: Label = $Root/ScorePanel/Margin/VBox/TimerLabel
+@onready var carry_label: Label = $Root/ScorePanel/Margin/VBox/CarryLabel
+@onready var quota_banner: Label = $Root/QuotaBanner
+@onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
+@onready var end_title_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitleLabel
+@onready var end_summary_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel
+@onready var play_again_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/PlayAgainButton
+@onready var end_main_menu_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/MainMenuButton
+
+
+func _ready() -> void:
+	if play_again_button:
+		play_again_button.pressed.connect(func() -> void: play_again_pressed.emit())
+	if end_main_menu_button:
+		end_main_menu_button.pressed.connect(func() -> void: end_main_menu_pressed.emit())
 
 
 func update_hud(
@@ -12,11 +31,36 @@ func update_hud(
 	has_flashlight: bool,
 	is_on: bool,
 	battery: float,
-	is_charging: bool
+	is_charging: bool,
+	score: int = 0,
+	quota: int = 600,
+	round_time: float = 0.0,
+	carried_name: String = "",
+	carried_value: int = 0,
+	carried_heavy: bool = false
 ) -> void:
 	if prompt_label:
 		prompt_label.text = prompt_text
-		prompt_label.visible = not prompt_text.is_empty()
+		prompt_label.visible = not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
+
+	if score_label:
+		score_label.text = "Score: %d / %d" % [score, quota]
+		score_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if score >= quota else Color(1.0, 1.0, 1.0, 1.0)
+
+	if timer_label:
+		timer_label.text = _format_time(round_time)
+
+	if carry_label:
+		if carried_name.is_empty():
+			carry_label.text = "Membawa: -"
+			carry_label.modulate = Color(0.75, 0.78, 0.82, 1.0)
+		else:
+			var tag := " [BERAT]" if carried_heavy else ""
+			carry_label.text = "Membawa: %s (+%d)%s" % [carried_name, carried_value, tag]
+			carry_label.modulate = Color(1.0, 0.78, 0.28, 1.0) if carried_heavy else Color(0.55, 0.92, 1.0, 1.0)
+
+	if quota_banner:
+		quota_banner.visible = score >= quota and (end_round_overlay == null or not end_round_overlay.visible)
 
 	var clamped_bat := clampf(battery, 0.0, 100.0)
 	if battery_bar:
@@ -45,3 +89,42 @@ func update_hud(
 	else:
 		status_label.text = "FLASHLIGHT: OFF"
 		status_label.modulate = Color(0.82, 0.85, 0.88, 1.0)
+
+
+func show_end_round(
+	is_victory: bool,
+	score: int,
+	quota: int,
+	round_time: float,
+	can_retry: bool
+) -> void:
+	if end_round_overlay == null:
+		return
+	end_round_overlay.visible = true
+	if prompt_label:
+		prompt_label.visible = false
+	if quota_banner:
+		quota_banner.visible = false
+	if end_title_label:
+		end_title_label.text = "SHIFT COMPLETE!" if is_victory else "SHIFT TERMINATED"
+		end_title_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if is_victory else Color(1.0, 0.35, 0.32, 1.0)
+	if end_summary_label:
+		end_summary_label.text = "Skor: %d / %d\nWaktu Ronde: %s" % [score, quota, _format_time(round_time)]
+	if play_again_button:
+		play_again_button.visible = can_retry
+		if can_retry:
+			play_again_button.grab_focus()
+		elif end_main_menu_button:
+			end_main_menu_button.grab_focus()
+
+
+func hide_end_round() -> void:
+	if end_round_overlay:
+		end_round_overlay.visible = false
+
+
+func _format_time(seconds: float) -> String:
+	var total := maxi(0, int(seconds))
+	var mins := total / 60
+	var secs := total % 60
+	return "%02d:%02d" % [mins, secs]

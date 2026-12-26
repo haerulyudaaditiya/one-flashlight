@@ -53,11 +53,11 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 
 ### File Baru yang Akan Ditambahkan (`v0.5`)
 - `scenes/level/facility_map.tscn` — Map graybox 5 area (36m×36m, plafon 3.5m) + `NavigationRegion3D`.
-- `scripts/level/round_manager.gd` — Orchestrator ronde, kuota skor, spawn loot, timer, Victory/Game Over.
+- `scripts/level/round_manager.gd` — Orchestrator ronde, kuota skor, spawn loot (`>= 1.6x` kuota), Noise Event Bus (`noise_emitted`), statistik individu, Victory/Game Over.
 - `scenes/items/shared_flashlight.tscn` + `scripts/items/shared_flashlight.gd` — 1 senter fisik (`HELD` <-> `WORLD`, `SpotLight3D` shadow-enabled + `FillLight`, baterai, `ChargingDock`, helper `is_point_in_beam()`).
 - `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd` — Light (`+100`) & Heavy (`+500`) loot.
 - `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` — AI *The Shy Stalker* (`NavigationAgent3D`, FSM).
-- `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` — HUD minimal (crosshair, prompt `[E]`, bar & persentase baterai, petunjuk kontrol; skor kuota ditambah di Slice 4).
+- `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` — HUD skor kuota, timer, status carry, `QuotaBanner`, prompt `[E]`, baterai, dan `EndRoundOverlay` (Victory/Game Over + `Play Again` / `Main Menu`).
 - `scenes/ui/end_round_ui.tscn` + `scripts/ui/end_round_ui.gd` — Layar Victory / Game Over + Retry / Main Menu.
 
 ---
@@ -107,9 +107,9 @@ Level (Node3D) [level.gd] — origin (0, 0, 0)
 |---------|----------|--------------------|-------------------------------------------------------------------------|
 | `Player` | Peer pemilik (`peer_id`) untuk input/gerak; Server untuk status `is_downed` & `carried_loot` | `MultiplayerSynchronizer`: `position`, `GodotRobot3D:rotation`, aim yaw/pitch, `Nickname:text` | `request_interact()`, `request_revive()`, `request_panic_ping()` (`v1.1`) |
 | `SharedFlashlight` | Server (`peer_id = 1`) | `MultiplayerSynchronizer`: `holder_peer_id`, `is_on`, `battery`, `is_charging`, `synced_position`, `synced_rotation` | `request_pickup()`, `request_toggle()`, `request_throw(origin, dir)`, `request_set_charging(active)`, `request_slap_flashlight()` (`v1.1`) |
-| `LootItem` | Server (`peer_id = 1`) | `ItemMultiplayerSpawner` + `MultiplayerSynchronizer`: `position`, `rotation`, `tier`, `carrier_peer_id` | `request_pickup_loot(loot_path)`, `request_drop_loot()`, `request_deposit_loot()` |
+| `LootItem` | Server (`peer_id = 1`) | `ItemMultiplayerSpawner` + `MultiplayerSynchronizer`: `tier`, `loot_name`, `score_value`, `carrier_peer_id`, `synced_position`, `synced_rotation` | `request_pickup()` |
 | `ShyStalker` | Server (`peer_id = 1`) | `EnemyMultiplayerSpawner` + `MultiplayerSynchronizer`: `position`, `rotation`, `ai_state` | Tidak ada (murni AI server-authoritative) |
-| `RoundManager` | Server (`peer_id = 1`) | Broadcast state ronde via `@rpc("authority", "call_local", "reliable")` | `request_extract()`, `request_retry_round()` |
+| `RoundManager` | Server (`peer_id = 1`) | Broadcast state ronde & `player_stats` via `@rpc("authority", "call_local", "reliable")` | `request_deposit_loot()`, `request_extract()`, `request_retry_round()`, `request_heavy_footstep_noise()` |
 
 ### Failsafe Disconnect & Downed
 - Jika `Network` memicu `peer_disconnected(peer_id)` atau pemain masuk status `DOWNED`, server otomatis:

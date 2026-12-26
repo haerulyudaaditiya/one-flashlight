@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game_hud.gd" id="1_hud"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.06, 0.07, 0.09, 0.72)
+bg_color = Color(0.06, 0.07, 0.09, 0.78)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
@@ -22,6 +22,66 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="ScorePanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 310.0
+offset_bottom = 114.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/ScorePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="Root/ScorePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="ScoreLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+text = "Score: 0 / 600"
+
+[node name="TimerLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 15
+modulate = Color(0.82, 0.85, 0.9, 1)
+text = "00:00"
+
+[node name="CarryLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 15
+modulate = Color(0.75, 0.78, 0.82, 1)
+text = "Membawa: -"
+
+[node name="QuotaBanner" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 22.0
+offset_right = 260.0
+offset_bottom = 58.0
+grow_horizontal = 2
+mouse_filter = 2
+modulate = Color(0.42, 1, 0.55, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+text = "QUOTA MET — KEMBALI KE ELEVATOR!"
 
 [node name="Crosshair" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -47,9 +107,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -180.0
+offset_left = -220.0
 offset_top = 24.0
-offset_right = 180.0
+offset_right = 220.0
 offset_bottom = 56.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -131,3 +191,69 @@ modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 15
 horizontal_alignment = 2
 text = "LMB: Light | RMB: Throw | E: Interact"
+
+[node name="EndRoundOverlay" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.02, 0.03, 0.78)
+
+[node name="Center" type="CenterContainer" parent="Root/EndRoundOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EndPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center"]
+custom_minimum_size = Vector2(440, 230)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+text = "SHIFT COMPLETE!"
+
+[node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+text = "Skor: 0 / 600\nWaktu Ronde: 00:00"
+
+[node name="Buttons" type="HBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="PlayAgainButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+text = "Play Again"
+
+[node name="MainMenuButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+text = "Main Menu"

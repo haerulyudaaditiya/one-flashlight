@@ -61,18 +61,18 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 - [x] Tambah HUD minimal `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` (crosshair, prompt interaksi dinamis, bar & persentase baterai, petunjuk kontrol).
 - **Verifikasi Slice 3:** Headless `verify_slice3.gd` OK (`pickup=ok race=ok toggle=ok beam=ok throw=ok(y=2.21) repickup=ok drain=99.27->50.00 charge=56.67 drop=ok`); `godot-ai` MCP `project_run` live dengan 0 error baru di log `editor` & `game`.
 
-### Slice 4 — Dual-Tier Loot, Deposit Box, Quota & Round Loop `[TODO]`
-- [ ] Buat `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd`:
-  - Light Loot (`+100`, speed `1.0x`, radius suara `4.0m`).
-  - Heavy Loot (`+500`, speed `0.7x`, no sprint, radius suara `14.0m`).
-- [ ] Buat `scripts/level/round_manager.gd`:
-  - Spawn loot acak di `LootSpawnPoints`.
-  - Skala kuota berdasarkan jumlah pemain (`1p: 600`, `2p: 1000`, `3p: 1300`, `4p: 1600`).
-  - Timer ronde & state machine (`LOBBY`, `PLAYING`, `VICTORY`, `GAME_OVER`).
-- [ ] Implementasi `LootDepositBox` (`E` setor) dan `ExtractButton` (aktif saat `score >= quota` dan semua pemain hidup berada di Safe Elevator -> Victory).
-- [ ] Buat `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` (skor kuota, prompt interaksi `[E]`, bar baterai, status loot).
-- [ ] Buat `scenes/ui/end_round_ui.tscn` + `scripts/ui/end_round_ui.gd` (Victory/Game Over + tombol `Retry` / `Main Menu`).
-- **Verifikasi Slice 4:** 1 ronde penuh sampai Victory & Retry bekerja mulus di Solo & 2 instance LAN.
+### Slice 4 — Dual-Tier Loot, Deposit Box, Quota & Round Loop `[DONE]`
+- [x] Buat `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd` (`RigidBody3D`, layer `3: interactable`, mask `2: world`, `continuous_cd = true`, `MultiplayerSynchronizer`, terdaftar di `ItemMultiplayerSpawner`):
+  - Light Loot (`+100`, speed `1.0x`, sprint aktif, noise radius `4.0m`, mesh cyan/biru muda).
+  - Heavy Loot (`+500`, speed `0.7x`, no sprint, noise radius `14.0m`, mesh emas/oranye lebih besar).
+- [x] Buat `scripts/level/round_manager.gd`:
+  - Spawn loot acak di `LootSpawnPoints` dengan jaminan total nilai `>= 1.6x` kuota.
+  - Skala kuota dinamis (`1p: 600`, `2p: 1000`, `3p: 1300`, `4p: 1600`).
+  - Noise Event Bus server-side (`noise_emitted(origin, radius, priority)`): Heavy footsteps (`r=14.0, p=2`) & benturan lemparan senter (`r=12.0, p=1`).
+  - Timer ronde, statistik individu (`loot_value_deposited`, `heavy_loot_count`, `flashlight_hold_time`, `times_downed`, `panic_pings_used`), & state machine (`LOBBY`, `PLAYING`, `VICTORY`, `GAME_OVER`).
+- [x] Implementasi `LootDepositBox` (`E` setor) dan `ExtractButton` (menyala hijau emisif saat `score >= quota`; validasi semua pemain hidup berada di Safe Elevator -> Victory).
+- [x] Perbarui `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` (skor kuota, timer, status carry, `QuotaBanner`, prompt `[E]` kontekstual, serta `EndRoundOverlay` Victory/Game Over dengan tombol `Play Again` / `Main Menu`).
+- **Verifikasi Slice 4:** Headless `verify_slice4.gd` OK (`loot_val=1400(min=960) light=ok heavy_speed=0.7 noise=14.0 deposit=600 extract=VICTORY retry_val=1400`); `godot-ai` MCP `project_run` live dengan 0 error baru di log `editor` & `game`.
 
 ### Slice 5 — *The Shy Stalker* Enemy AI & Light Counterplay `[TODO]`
 - [ ] Buat `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` (`CharacterBody3D`, `NavigationAgent3D`, `MultiplayerSynchronizer`, `HitboxArea3D`).

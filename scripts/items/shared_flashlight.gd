@@ -40,6 +40,7 @@ var _pending_throw_impulse: Vector3 = Vector3.ZERO
 var _pending_throw_torque: Vector3 = Vector3.ZERO
 var _sway_time: float = 0.0
 var _flicker_time: float = 0.0
+var _last_impact_noise_msec: int = -1000
 var _lens_material: StandardMaterial3D = null
 
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
@@ -66,8 +67,48 @@ func _ready() -> void:
 
 	synced_position = global_position
 	synced_rotation = global_rotation
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
 	_apply_physics_mode()
 	_update_light_visuals(0.0)
+
+
+func _on_body_entered(_body: Node) -> void:
+	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	if holder_peer_id != 0:
+		return
+	if linear_velocity.length() < 3.5:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_impact_noise_msec < 500:
+		return
+	_last_impact_noise_msec = now
+	var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
+	if round_mgr != null:
+		round_mgr.emit_noise(global_position, 12.0, 1)
+
+
+func reset_for_new_round(spawn_pos: Vector3) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	holder_peer_id = 0
+	is_on = false
+	battery = BATTERY_MAX
+	is_charging = false
+	_charging_peer_id = 0
+	_apply_physics_mode()
+	var reset_xform := Transform3D(Basis.IDENTITY, spawn_pos)
+	global_transform = reset_xform
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_pending_throw_transform = reset_xform
+	_pending_throw_impulse = Vector3.ZERO
+	_pending_throw_torque = Vector3.ZERO
+	synced_position = spawn_pos
+	synced_rotation = Vector3.ZERO
+	if multiplayer.has_multiplayer_peer():
+		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

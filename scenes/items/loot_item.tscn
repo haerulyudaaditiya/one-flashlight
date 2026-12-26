@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/loot_item.gd" id="1_loot"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_loot"]
+size = Vector3(0.45, 0.45, 0.45)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_light"]
+albedo_color = Color(0.28, 0.85, 0.96, 1)
+roughness = 0.4
+emission_enabled = true
+emission = Color(0.2, 0.72, 0.9, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="BoxMesh" id="BoxMesh_light"]
+material = SubResource("StandardMaterial3D_light")
+size = Vector3(0.3, 0.22, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_heavy"]
+albedo_color = Color(0.95, 0.65, 0.16, 1)
+metallic = 0.5
+roughness = 0.35
+emission_enabled = true
+emission = Color(0.9, 0.55, 0.12, 1)
+emission_energy_multiplier = 0.3
+
+[sub_resource type="BoxMesh" id="BoxMesh_heavy"]
+material = SubResource("StandardMaterial3D_heavy")
+size = Vector3(0.55, 0.44, 0.45)
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_loot"]
+properties/0/path = NodePath(".:tier")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:loot_name")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:score_value")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+properties/3/path = NodePath(".:carrier_peer_id")
+properties/3/spawn = true
+properties/3/replication_mode = 2
+properties/4/path = NodePath(".:synced_position")
+properties/4/spawn = true
+properties/4/replication_mode = 2
+properties/5/path = NodePath(".:synced_rotation")
+properties/5/spawn = true
+properties/5/replication_mode = 2
+
+[node name="LootItem" type="RigidBody3D"]
+collision_layer = 4
+collision_mask = 2
+mass = 1.5
+linear_damp = 1.5
+angular_damp = 2.5
+continuous_cd = true
+script = ExtResource("1_loot")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_loot")
+
+[node name="LightMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_light")
+
+[node name="HeavyMesh" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("BoxMesh_heavy")
+
+[node name="WorldLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
+billboard = 1
+shaded = false
+text = "Sekring (+100)"
+font_size = 28
+outline_size = 6
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_loot")

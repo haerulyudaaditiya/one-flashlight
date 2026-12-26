@@ -38,10 +38,14 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed_multiplier: float = 1.0
 var can_sprint: bool = true
 var is_downed: bool = false
+var carried_loot_name: String = ""
+var carried_loot_value: int = 0
+var carrying_heavy_loot: bool = false
 
 var _current_speed: float = NORMAL_SPEED
 var _spawn_point: Vector3 = Vector3(0.0, 0.1, 15.0)
 var _charging_requested: bool = false
+var _heavy_step_timer: float = 0.0
 var _animation_sequence: int = 0
 var _last_applied_animation_sequence: int = 0
 var _last_requested_animation: StringName = &""
@@ -128,6 +132,20 @@ func _physics_process(delta: float) -> void:
 	var collided := move_and_slide()
 	if collided:
 		_push_collided_items()
+
+	if carrying_heavy_loot and is_on_floor():
+		var horiz_speed := Vector2(velocity.x, velocity.z).length()
+		if horiz_speed > 0.5:
+			_heavy_step_timer += delta
+			if _heavy_step_timer >= 0.65:
+				_heavy_step_timer = 0.0
+				var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
+				if round_mgr != null:
+					round_mgr.request_heavy_footstep_noise.rpc_id(1)
+		else:
+			_heavy_step_timer = 0.0
+	else:
+		_heavy_step_timer = 0.0
 
 	_request_animation(_body.get_movement_animation(velocity))
 
@@ -273,17 +291,49 @@ func get_shared_flashlight() -> SharedFlashlight:
 	return get_node_or_null("/root/Level/Environment/ItemContainer/SharedFlashlight") as SharedFlashlight
 
 
+func get_round_manager() -> RoundManager:
+	return get_node_or_null("/root/Level/RoundManager") as RoundManager
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sync_carry_state(l_name: String, l_value: int, is_heavy: bool) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
+		return
+	carried_loot_name = l_name
+	carried_loot_value = l_value
+	carrying_heavy_loot = is_heavy
+	speed_multiplier = LootItem.HEAVY_SPEED_MULT if is_heavy else LootItem.LIGHT_SPEED_MULT
+	can_sprint = not is_heavy
+
+
+@rpc("any_peer", "call_local", "reliable")
+func teleport_to_spawn(pos: Vector3) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
+		return
+	_spawn_point = pos
+	global_position = pos
+	velocity = Vector3.ZERO
+	is_downed = false
+
+
 func _handle_flashlight_and_interact() -> void:
 	var flashlight := get_shared_flashlight()
-	if flashlight == null:
-		return
-
+	var round_mgr := get_round_manager()
 	var local_id := multiplayer.get_unique_id()
-	var is_holder := flashlight.holder_peer_id == local_id
+	var is_holder := flashlight != null and flashlight.holder_peer_id == local_id
 	var target := get_interaction_target()
 
-	if Input.is_action_just_pressed("interact") and not is_holder and target is SharedFlashlight:
-		flashlight.request_pickup.rpc_id(1)
+	if Input.is_action_just_pressed("interact") and target != null:
+		if not is_holder and target is SharedFlashlight:
+			(target as SharedFlashlight).request_pickup.rpc_id(1)
+		elif target is LootItem and carried_loot_name.is_empty():
+			(target as LootItem).request_pickup.rpc_id(1)
+		elif target is Node and (target as Node).name == &"LootDepositBox" and round_mgr != null:
+			round_mgr.request_deposit_loot.rpc_id(1)
+		elif target is Node and (target as Node).name == &"ExtractButton" and round_mgr != null:
+			round_mgr.request_extract.rpc_id(1)
 
 	if is_holder and Input.is_action_just_pressed("toggle_flashlight"):
 		flashlight.request_toggle.rpc_id(1)
@@ -301,23 +351,40 @@ func _handle_flashlight_and_interact() -> void:
 		and target is Node
 		and (target as Node).name == &"ChargingDock"
 	)
-	if wants_charge != _charging_requested:
+	if flashlight != null and wants_charge != _charging_requested:
 		_charging_requested = wants_charge
 		flashlight.request_set_charging.rpc_id(1, wants_charge)
 
 
 func get_interact_prompt() -> String:
 	var target := get_interaction_target()
+	if target == null:
+		return ""
 	var flashlight := get_shared_flashlight()
+	var round_mgr := get_round_manager()
 	if target is SharedFlashlight and flashlight != null and flashlight.holder_peer_id == 0:
 		return "[E] Ambil Senter"
-	if (
-		target != null
-		and target.name == "ChargingDock"
-		and flashlight != null
-		and flashlight.holder_peer_id == multiplayer.get_unique_id()
-	):
-		return "[E] Tahan: Isi Baterai"
+	if target is LootItem:
+		var loot := target as LootItem
+		if loot.carrier_peer_id == 0:
+			if not carried_loot_name.is_empty():
+				return "Tangan penuh (setor loot dulu)"
+			var tag := " [BERAT]" if loot.is_heavy() else ""
+			return "[E] Ambil %s (+%d)%s" % [loot.loot_name, loot.score_value, tag]
+	if target is Node:
+		var tname := (target as Node).name
+		if tname == &"ChargingDock" and flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id():
+			return "[E] Tahan: Isi Baterai"
+		if tname == &"LootDepositBox":
+			if not carried_loot_name.is_empty():
+				return "[E] Setor %s (+%d)" % [carried_loot_name, carried_loot_value]
+			return "Bawa loot ke sini untuk setor"
+		if tname == &"ExtractButton" and round_mgr != null:
+			if round_mgr.current_score < round_mgr.quota_score:
+				return "Kuota belum tercapai (%d / %d)" % [round_mgr.current_score, round_mgr.quota_score]
+			if not round_mgr.are_all_alive_players_in_safe_zone():
+				return "Tunggu semua rekan masuk Safe Elevator"
+			return "[E] EXTRACT (Selesaikan Shift)"
 	return ""
 
 

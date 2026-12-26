@@ -17,6 +17,7 @@ var _nickname_height_requesters: Dictionary = {}
 
 @onready var players_container: Node3D = $PlayersContainer
 @onready var item_container: Node3D = $Environment/ItemContainer
+@onready var round_manager: RoundManager = $RoundManager
 @onready var game_hud: GameHUD = $GameHUD
 @onready var main_menu: MainMenuUI = $MainMenuUI
 @onready var multiplayer_chat: MultiplayerChatUI = $MultiplayerChatUI
@@ -30,6 +31,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		Network.start_host("", "")
 		_ensure_flashlight_spawned()
+		round_manager.start_new_round()
 
 	pause_menu.hide_menu()
 	main_menu.show_menu()
@@ -45,6 +47,12 @@ func _ready() -> void:
 
 	if multiplayer_chat:
 		multiplayer_chat.message_sent.connect(_on_chat_message_sent)
+
+	if round_manager:
+		round_manager.round_state_changed.connect(_on_round_state_changed)
+	if game_hud:
+		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
+		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
 
 	Network.server_disconnected.connect(_on_server_disconnected)
 	Network.player_connected.connect(_on_player_connected)
@@ -75,7 +83,22 @@ func _process(_delta: float) -> void:
 			var fl_on := flashlight.is_on if flashlight else false
 			var fl_bat := flashlight.battery if flashlight else 0.0
 			var fl_charge := flashlight.is_charging if flashlight else false
-			game_hud.update_hud(prompt, has_fl, fl_on, fl_bat, fl_charge)
+			var carry_name := local_player.carried_loot_name if local_player else ""
+			var carry_val := local_player.carried_loot_value if local_player else 0
+			var carry_heavy := local_player.carrying_heavy_loot if local_player else false
+			game_hud.update_hud(
+				prompt,
+				has_fl,
+				fl_on,
+				fl_bat,
+				fl_charge,
+				round_manager.current_score if round_manager else 0,
+				round_manager.quota_score if round_manager else 600,
+				round_manager.round_time if round_manager else 0.0,
+				carry_name,
+				carry_val,
+				carry_heavy
+			)
 
 
 func after_ready() -> void:
@@ -113,13 +136,17 @@ func _reset_session_ui() -> void:
 	multiplayer_chat.close_chat()
 	multiplayer_chat.clear_chat()
 	_hide_pause_menu(false)
+	if game_hud:
+		game_hud.hide_end_round()
 	main_menu.show_menu()
 	_update_mouse_mode()
 
 
 func _on_player_connected(peer_id: int, player_info: Dictionary) -> void:
-	_add_player(peer_id, player_info)
+	var player := _add_player(peer_id, player_info)
 	if multiplayer.is_server():
+		if round_manager != null and player != null:
+			round_manager.register_player(peer_id, player.nickname.text)
 		if peer_id != 1:
 			call_deferred("_sync_nickname_heights_to_peer", peer_id)
 	elif not _nickname_heights_requested:
@@ -136,6 +163,7 @@ func _on_solo_pressed(nickname: String, skin: String) -> void:
 		_update_mouse_mode()
 		return
 	_ensure_flashlight_spawned()
+	round_manager.start_new_round()
 	main_menu.hide_menu()
 	_update_mouse_mode()
 
@@ -148,6 +176,7 @@ func _on_host_pressed(nickname: String, skin: String) -> void:
 		_update_mouse_mode()
 		return
 	_ensure_flashlight_spawned()
+	round_manager.start_new_round()
 	main_menu.hide_menu()
 	_update_mouse_mode()
 
@@ -215,6 +244,8 @@ func _on_network_player_disconnected(peer_id: int) -> void:
 		var flashlight := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
 		if flashlight != null:
 			flashlight.force_drop_from_peer(peer_id)
+		if round_manager != null:
+			round_manager.force_drop_loot_from_peer(peer_id)
 
 
 func _remove_player(id: int) -> void:
@@ -223,6 +254,8 @@ func _remove_player(id: int) -> void:
 		var flashlight := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
 		if flashlight != null:
 			flashlight.force_drop_from_peer(id)
+		if round_manager != null:
+			round_manager.force_drop_loot_from_peer(id)
 	if not players_container.has_node(str(id)):
 		call_deferred("_refresh_player_list")
 		return
@@ -389,8 +422,30 @@ func _normalize_nickname_height(height: float) -> float:
 	return clampf(height, MIN_NICKNAME_HEIGHT, MAX_NICKNAME_HEIGHT)
 
 
+func _on_round_state_changed(state: int, score: int, quota: int, round_time: float) -> void:
+	if game_hud == null:
+		return
+	if state == RoundManager.RoundState.VICTORY:
+		game_hud.show_end_round(true, score, quota, round_time, multiplayer.is_server())
+	elif state == RoundManager.RoundState.GAME_OVER:
+		game_hud.show_end_round(false, score, quota, round_time, multiplayer.is_server())
+	else:
+		game_hud.hide_end_round()
+	_update_mouse_mode()
+
+
+func _on_end_play_again_pressed() -> void:
+	if round_manager != null and multiplayer.has_multiplayer_peer():
+		round_manager.request_retry_round.rpc_id(1)
+
+
+func _on_end_main_menu_pressed() -> void:
+	_on_pause_main_menu_pressed()
+
+
 func is_gameplay_input_blocked() -> bool:
-	return pause_menu.is_menu_visible()
+	var ended := round_manager != null and round_manager.is_round_ended()
+	return pause_menu.is_menu_visible() or ended
 
 
 func is_camera_input_blocked() -> bool:
@@ -431,9 +486,11 @@ func _close_chat() -> void:
 func _update_mouse_mode() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	var ended := round_manager != null and round_manager.is_round_ended()
 	var ui_requires_cursor := (
 		main_menu.is_menu_visible()
 		or pause_menu.is_menu_visible()
+		or ended
 		or not multiplayer.has_multiplayer_peer()
 	)
 	if ui_requires_cursor:

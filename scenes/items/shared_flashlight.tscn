@@ -69,6 +69,8 @@ linear_damp = 1.2
 angular_damp = 2.0
 continuous_cd = true
 can_sleep = false
+contact_monitor = true
+max_contacts_reported = 4
 script = ExtResource("1_flashlight")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
