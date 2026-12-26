@@ -3,6 +3,8 @@ extends Node3D
 const MAX_CHAT_MESSAGE_LENGTH := 160
 const MIN_NICKNAME_HEIGHT := 2.0
 const MAX_NICKNAME_HEIGHT := 8.0
+const FLASHLIGHT_SCENE: PackedScene = preload("res://scenes/items/shared_flashlight.tscn")
+const FLASHLIGHT_SPAWN_POS := Vector3(0.0, 0.8, 13.4)
 
 @export var player_scene: PackedScene
 
@@ -14,6 +16,8 @@ var _nickname_heights_requested := false
 var _nickname_height_requesters: Dictionary = {}
 
 @onready var players_container: Node3D = $PlayersContainer
+@onready var item_container: Node3D = $Environment/ItemContainer
+@onready var game_hud: GameHUD = $GameHUD
 @onready var main_menu: MainMenuUI = $MainMenuUI
 @onready var multiplayer_chat: MultiplayerChatUI = $MultiplayerChatUI
 @onready var player_list_ui: PlayerListUI = $PlayerListUI
@@ -25,6 +29,7 @@ func _ready() -> void:
 
 	if DisplayServer.get_name() == "headless":
 		Network.start_host("", "")
+		_ensure_flashlight_spawned()
 
 	pause_menu.hide_menu()
 	main_menu.show_menu()
@@ -43,19 +48,34 @@ func _ready() -> void:
 
 	Network.server_disconnected.connect(_on_server_disconnected)
 	Network.player_connected.connect(_on_player_connected)
+	Network.player_disconnected.connect(_on_network_player_disconnected)
 	multiplayer.peer_disconnected.connect(_remove_player)
 	_update_mouse_mode()
 
 
 func _process(_delta: float) -> void:
-	var can_show_player_list := (
-		not main_menu.is_menu_visible() and not pause_menu.is_menu_visible() and multiplayer.has_multiplayer_peer()
+	var in_game := (
+		not main_menu.is_menu_visible()
+		and not pause_menu.is_menu_visible()
+		and multiplayer.has_multiplayer_peer()
 	)
-	if Input.is_key_pressed(KEY_TAB) and can_show_player_list:
+	if Input.is_key_pressed(KEY_TAB) and in_game:
 		if not player_list_visible:
 			_show_player_list()
 	elif player_list_visible:
 		_hide_player_list()
+
+	if game_hud:
+		game_hud.visible = in_game
+		if in_game:
+			var local_player := _get_local_player()
+			var flashlight := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
+			var prompt := local_player.get_interact_prompt() if local_player else ""
+			var has_fl := flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id()
+			var fl_on := flashlight.is_on if flashlight else false
+			var fl_bat := flashlight.battery if flashlight else 0.0
+			var fl_charge := flashlight.is_charging if flashlight else false
+			game_hud.update_hud(prompt, has_fl, fl_on, fl_bat, fl_charge)
 
 
 func after_ready() -> void:
@@ -115,6 +135,7 @@ func _on_solo_pressed(nickname: String, skin: String) -> void:
 		main_menu.show_menu()
 		_update_mouse_mode()
 		return
+	_ensure_flashlight_spawned()
 	main_menu.hide_menu()
 	_update_mouse_mode()
 
@@ -126,6 +147,7 @@ func _on_host_pressed(nickname: String, skin: String) -> void:
 		main_menu.show_menu()
 		_update_mouse_mode()
 		return
+	_ensure_flashlight_spawned()
 	main_menu.hide_menu()
 	_update_mouse_mode()
 
@@ -177,8 +199,30 @@ func get_spawn_point(id: int) -> Vector3:
 	return Vector3(0.0, 0.1, 15.0)
 
 
+func _ensure_flashlight_spawned() -> void:
+	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	if item_container.has_node("SharedFlashlight"):
+		return
+	var flashlight := FLASHLIGHT_SCENE.instantiate() as SharedFlashlight
+	flashlight.name = "SharedFlashlight"
+	flashlight.position = FLASHLIGHT_SPAWN_POS
+	item_container.add_child(flashlight, true)
+
+
+func _on_network_player_disconnected(peer_id: int) -> void:
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		var flashlight := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
+		if flashlight != null:
+			flashlight.force_drop_from_peer(peer_id)
+
+
 func _remove_player(id: int) -> void:
 	_player_nickname_heights.erase(id)
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		var flashlight := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
+		if flashlight != null:
+			flashlight.force_drop_from_peer(id)
 	if not players_container.has_node(str(id)):
 		call_deferred("_refresh_player_list")
 		return

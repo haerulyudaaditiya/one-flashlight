@@ -48,15 +48,18 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 - [x] Sambungkan `PlayerSpawnPoints` ke `level.gd` dan `set_spawn_point()` di `player.gd`.
 - **Verifikasi Slice 2:** Headless boot & `verify_slice2.gd` OK (`nav_polys=176`, `nav_verts=160`, `spawn=(-1.4, 0.1, 14.8)` di dalam Elevator, `ambient=0.06`, 0 shadow lampu lingkungan); pathfinding 4 rute tervalidasi (masuk Elevator berhenti di `z=11.3 < 12.0`); `godot-ai` MCP `project_run` live dengan 0 error di log `editor` & `game`.
 
-### Slice 3 — Single Shared Physics Flashlight (`E` / `LMB` / `RMB`) `[TODO]`
-- [ ] Buat `scenes/items/flashlight.tscn` + `scripts/items/flashlight.gd` (`RigidBody3D`, `SpotLight3D` shadow-enabled, `MultiplayerSynchronizer`).
-- [ ] Implementasi state server-authoritative `HELD` <-> `WORLD`:
-  - Ambil dengan `E` (via `InteractionRayCast`).
+### Slice 3 — Single Shared Physics Flashlight (`E` / `LMB` / `RMB`) `[DONE]`
+- [x] Buat `scenes/items/shared_flashlight.tscn` + `scripts/items/shared_flashlight.gd` (`RigidBody3D`, layer `3: interactable`, mask `2: world`, `continuous_cd = true`, mesh graybox + lensa emisif, `MultiplayerSynchronizer`).
+- [x] Lighting budget UHD 620: 1 `SpotLight3D` (`shadow_enabled = true`, `spot_range = 18.0`, `spot_angle = 32.0`, `light_energy = 4.5`) + 1 `FillLight` (`OmniLight3D`, `shadow_enabled = false`, `omni_range = 2.2`, `light_energy = 0.25`).
+- [x] Helper `is_point_in_beam(target_pos, exclude_rids)` (cek `is_on`, jarak `<= 14m`, cone angle, dan LOS `RayCast` layer `2: world`).
+- [x] Implementasi state server-authoritative `HELD` <-> `WORLD` + subtle sway/bob visual-only:
+  - Ambil dengan `E` (via `InteractionRayCast`, anti race-condition).
   - Nyala/mati dengan `LMB`.
-  - Lempar dengan `RMB` (`throw_force ~8.0–10.0`) dan **tetap menyala** di lantai mengikuti rotasi fisik.
-  - Drain baterai dasar saat menyala.
-- [ ] Failsafe: jika pemegang senter disconnect atau `DOWNED`, server otomatis menjatuhkan senter di posisi terakhir + offset `Vector3.UP * 0.6`.
-- **Verifikasi Slice 3:** Solo & 2 instance LAN: hanya 1 senter eksis, bisa lempar-ambil bergantian, arah sinar tersinkronisasi, disconnect aman.
+  - Lempar dengan `RMB` (`impulse = 9.0`, angkat `+2.2`, torsi) dan **tetap menyala** di lantai.
+- [x] Fondasi baterai (`0–100%`, kuras `2.0%/detik`, kedip lambat WCAG-safe `<= 25%`, mati di `0%`) + `ChargingDock` (`+25%/detik` saat tahan `E` atau diletakkan di area dock).
+- [x] Failsafe: `Network.player_disconnected` & `force_drop_from_peer(peer_id)` menjatuhkan senter di posisi terakhir (`+0.5m Y`).
+- [x] Tambah HUD minimal `scenes/ui/game_hud.tscn` + `scripts/ui/game_hud.gd` (crosshair, prompt interaksi dinamis, bar & persentase baterai, petunjuk kontrol).
+- **Verifikasi Slice 3:** Headless `verify_slice3.gd` OK (`pickup=ok race=ok toggle=ok beam=ok throw=ok(y=2.21) repickup=ok drain=99.27->50.00 charge=56.67 drop=ok`); `godot-ai` MCP `project_run` live dengan 0 error baru di log `editor` & `game`.
 
 ### Slice 4 — Dual-Tier Loot, Deposit Box, Quota & Round Loop `[TODO]`
 - [ ] Buat `scenes/items/loot_item.tscn` + `scripts/items/loot_item.gd`:

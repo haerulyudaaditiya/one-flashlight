@@ -41,6 +41,7 @@ var is_downed: bool = false
 
 var _current_speed: float = NORMAL_SPEED
 var _spawn_point: Vector3 = Vector3(0.0, 0.1, 15.0)
+var _charging_requested: bool = false
 var _animation_sequence: int = 0
 var _last_applied_animation_sequence: int = 0
 var _last_requested_animation: StringName = &""
@@ -83,7 +84,7 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 	_face_mesh.visible = not first_person
 	_limbs_head_mesh.visible = true
 	nickname.visible = not first_person
-	_first_person_hud.visible = first_person
+	_first_person_hud.visible = false
 	for bone_name in FIRST_PERSON_HIDDEN_BONES:
 		var bone_index := _skeleton.find_bone(bone_name)
 		if bone_index >= 0:
@@ -103,11 +104,18 @@ func _physics_process(delta: float) -> void:
 			should_freeze = true
 
 	if should_freeze:
+		if _charging_requested:
+			_charging_requested = false
+			var fl := get_shared_flashlight()
+			if fl != null and fl.holder_peer_id == multiplayer.get_unique_id():
+				fl.request_set_charging.rpc_id(1, false)
 		_freeze()
 		_apply_gravity(delta)
 		move_and_slide()
 		_request_animation(_body.get_movement_animation(velocity))
 		return
+
+	_handle_flashlight_and_interact()
 
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump"):
@@ -212,14 +220,7 @@ func _process(_delta: float) -> void:
 		return
 	if not is_multiplayer_authority():
 		return
-	var first_person := _spring_arm_offset != null and _spring_arm_offset.is_first_person
-	var camera_input_blocked := false
-	var current_scene := get_tree().get_current_scene()
-	if current_scene and current_scene.has_method("is_camera_input_blocked"):
-		camera_input_blocked = current_scene.is_camera_input_blocked()
-	_first_person_hud.visible = (
-		first_person and not camera_input_blocked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	)
+	_first_person_hud.visible = false
 	_check_out_of_bounds()
 
 
@@ -262,6 +263,62 @@ func get_interaction_target() -> Object:
 	if interaction_raycast and interaction_raycast.is_colliding():
 		return interaction_raycast.get_collider()
 	return null
+
+
+func get_camera() -> Camera3D:
+	return get_node_or_null("SpringArmOffset/SpringArm3D/Camera3D") as Camera3D
+
+
+func get_shared_flashlight() -> SharedFlashlight:
+	return get_node_or_null("/root/Level/Environment/ItemContainer/SharedFlashlight") as SharedFlashlight
+
+
+func _handle_flashlight_and_interact() -> void:
+	var flashlight := get_shared_flashlight()
+	if flashlight == null:
+		return
+
+	var local_id := multiplayer.get_unique_id()
+	var is_holder := flashlight.holder_peer_id == local_id
+	var target := get_interaction_target()
+
+	if Input.is_action_just_pressed("interact") and not is_holder and target is SharedFlashlight:
+		flashlight.request_pickup.rpc_id(1)
+
+	if is_holder and Input.is_action_just_pressed("toggle_flashlight"):
+		flashlight.request_toggle.rpc_id(1)
+
+	if is_holder and Input.is_action_just_pressed("throw_flashlight"):
+		var cam := get_camera()
+		if cam != null:
+			var origin := cam.global_position
+			var dir := -cam.global_transform.basis.z.normalized()
+			flashlight.request_throw.rpc_id(1, origin, dir)
+
+	var wants_charge: bool = (
+		is_holder
+		and Input.is_action_pressed("interact")
+		and target is Node
+		and (target as Node).name == &"ChargingDock"
+	)
+	if wants_charge != _charging_requested:
+		_charging_requested = wants_charge
+		flashlight.request_set_charging.rpc_id(1, wants_charge)
+
+
+func get_interact_prompt() -> String:
+	var target := get_interaction_target()
+	var flashlight := get_shared_flashlight()
+	if target is SharedFlashlight and flashlight != null and flashlight.holder_peer_id == 0:
+		return "[E] Ambil Senter"
+	if (
+		target != null
+		and target.name == "ChargingDock"
+		and flashlight != null
+		and flashlight.holder_peer_id == multiplayer.get_unique_id()
+	):
+		return "[E] Tahan: Isi Baterai"
+	return ""
 
 
 func set_spawn_point(pos: Vector3) -> void:

@@ -1,0 +1,369 @@
+class_name SharedFlashlight
+extends RigidBody3D
+
+signal state_changed(holder_peer_id: int, is_on: bool, battery: float, is_charging: bool)
+
+const BEAM_MAX_RANGE: float = 14.0
+const PICKUP_MAX_DISTANCE: float = 3.2
+const THROW_IMPULSE: float = 9.0
+const THROW_UP_IMPULSE: float = 2.2
+const BATTERY_MAX: float = 100.0
+const BATTERY_DRAIN_RATE: float = 2.0
+const BATTERY_CHARGE_RATE: float = 25.0
+const FLICKER_THRESHOLD: float = 25.0
+const DOCK_CHARGE_RADIUS: float = 2.2
+const DOCK_HOLDER_RADIUS: float = 3.2
+const BASE_SPOT_ENERGY: float = 4.5
+const BASE_FILL_ENERGY: float = 0.25
+const FALLBACK_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
+
+@export var holder_peer_id: int = 0:
+	set(value):
+		holder_peer_id = value
+		if is_node_ready():
+			_apply_physics_mode()
+
+@export var is_on: bool = false:
+	set(value):
+		is_on = value
+		if is_node_ready():
+			_update_light_visuals(0.0)
+
+@export var battery: float = BATTERY_MAX
+@export var is_charging: bool = false
+@export var synced_position: Vector3 = Vector3.ZERO
+@export var synced_rotation: Vector3 = Vector3.ZERO
+
+var _charging_peer_id: int = 0
+var _pending_throw_transform: Variant = null
+var _pending_throw_impulse: Vector3 = Vector3.ZERO
+var _pending_throw_torque: Vector3 = Vector3.ZERO
+var _sway_time: float = 0.0
+var _flicker_time: float = 0.0
+var _lens_material: StandardMaterial3D = null
+
+@onready var collision_shape: CollisionShape3D = $CollisionShape3D
+@onready var visual_pivot: Node3D = $VisualPivot
+@onready var lens_mesh: MeshInstance3D = $VisualPivot/LensMesh
+@onready var spot_light: SpotLight3D = $SpotLight3D
+@onready var fill_light: OmniLight3D = $FillLight
+
+
+func _enter_tree() -> void:
+	set_multiplayer_authority(1)
+
+
+func _ready() -> void:
+	if lens_mesh:
+		var base_mat := lens_mesh.get_active_material(0)
+		if base_mat is StandardMaterial3D:
+			_lens_material = base_mat.duplicate() as StandardMaterial3D
+		else:
+			_lens_material = StandardMaterial3D.new()
+			_lens_material.albedo_color = Color(1.0, 0.96, 0.84, 1.0)
+			_lens_material.roughness = 0.2
+		lens_mesh.material_override = _lens_material
+
+	synced_position = global_position
+	synced_rotation = global_rotation
+	_apply_physics_mode()
+	_update_light_visuals(0.0)
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	if _pending_throw_transform != null:
+		state.transform = _pending_throw_transform
+		state.linear_velocity = Vector3.ZERO
+		state.angular_velocity = Vector3.ZERO
+		apply_central_impulse(_pending_throw_impulse)
+		apply_torque_impulse(_pending_throw_torque)
+		_pending_throw_transform = null
+		_pending_throw_impulse = Vector3.ZERO
+		_pending_throw_torque = Vector3.ZERO
+
+
+func _physics_process(delta: float) -> void:
+	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+
+	if holder_peer_id > 0:
+		var holder := _get_holder_player()
+		if holder == null:
+			force_drop_from_peer(holder_peer_id)
+			return
+		global_transform = holder.hand_pivot.global_transform
+	elif global_position.y < -5.0:
+		var reset_xform := Transform3D(Basis.IDENTITY, FALLBACK_SPAWN_POS)
+		global_transform = reset_xform
+		_pending_throw_transform = reset_xform
+		_pending_throw_impulse = Vector3.ZERO
+		_pending_throw_torque = Vector3.ZERO
+
+	synced_position = global_position
+	synced_rotation = global_rotation
+
+	var dock := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/ChargingDock") as Node3D
+	var should_charge := false
+	if dock != null:
+		if holder_peer_id == 0 and global_position.distance_to(dock.global_position) <= DOCK_CHARGE_RADIUS:
+			should_charge = true
+		elif holder_peer_id > 0 and _charging_peer_id == holder_peer_id:
+			var holder := _get_holder_player()
+			if holder != null and holder.global_position.distance_to(dock.global_position) <= DOCK_HOLDER_RADIUS:
+				should_charge = true
+			else:
+				_charging_peer_id = 0
+
+	var prev_charging := is_charging
+	var prev_on := is_on
+	is_charging = should_charge and battery < BATTERY_MAX
+
+	if is_charging:
+		battery = minf(BATTERY_MAX, battery + BATTERY_CHARGE_RATE * delta)
+	elif is_on:
+		battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * delta)
+		if battery <= 0.0:
+			is_on = false
+
+	if prev_charging != is_charging or prev_on != is_on:
+		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+
+
+func _process(delta: float) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		if holder_peer_id > 0:
+			var holder := _get_holder_player()
+			if holder != null and holder.hand_pivot != null:
+				global_transform = holder.hand_pivot.global_transform
+		else:
+			var t := minf(1.0, delta * 20.0)
+			global_position = global_position.lerp(synced_position, t)
+			var cur_basis := global_transform.basis.orthonormalized()
+			var target_basis := Basis.from_euler(synced_rotation).orthonormalized()
+			global_transform.basis = cur_basis.slerp(target_basis, t)
+
+	# Visual-only hand sway/bob so RigidBody3D collision & SpotLight3D aim stay clean.
+	if holder_peer_id > 0:
+		var holder := _get_holder_player()
+		var horiz_speed := 0.0
+		if holder != null:
+			horiz_speed = Vector2(holder.velocity.x, holder.velocity.z).length()
+		var speed_factor := clampf(horiz_speed / 6.0, 0.15, 1.5)
+		_sway_time += delta * (2.2 + speed_factor * 5.0)
+		var target_offset := Vector3(
+			sin(_sway_time * 0.5) * 0.008 * speed_factor,
+			sin(_sway_time) * 0.012 * speed_factor,
+			0.0
+		)
+		visual_pivot.position = visual_pivot.position.lerp(target_offset, minf(1.0, delta * 12.0))
+	else:
+		visual_pivot.position = visual_pivot.position.lerp(Vector3.ZERO, minf(1.0, delta * 15.0))
+
+	_update_light_visuals(delta)
+
+
+func _apply_physics_mode() -> void:
+	var is_held := holder_peer_id > 0
+	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
+	freeze = is_held if is_server_side else true
+	if collision_shape:
+		collision_shape.disabled = is_held
+
+
+func _update_light_visuals(delta: float) -> void:
+	var active := is_on and battery > 0.0
+	if spot_light:
+		spot_light.visible = active
+	if fill_light:
+		fill_light.visible = active
+
+	if not active:
+		if _lens_material:
+			_lens_material.emission_enabled = false
+		return
+
+	var flicker_mult := 1.0
+	if battery <= FLICKER_THRESHOLD and not is_charging:
+		# Slow dual-sine dip (<= 2.5 Hz, WCAG-safe) to telegraph low battery.
+		_flicker_time += delta
+		var wave := sin(_flicker_time * 11.0) * 0.5 + sin(_flicker_time * 4.3) * 0.5
+		flicker_mult = clampf(0.72 + wave * 0.28, 0.45, 1.0)
+
+	if spot_light:
+		spot_light.light_energy = BASE_SPOT_ENERGY * flicker_mult
+	if fill_light:
+		fill_light.light_energy = BASE_FILL_ENERGY * flicker_mult
+	if _lens_material:
+		_lens_material.emission_enabled = true
+		_lens_material.emission = Color(1.0, 0.94, 0.78, 1.0)
+		_lens_material.emission_energy_multiplier = 2.2 * flicker_mult
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_pickup() -> void:
+	if not multiplayer.is_server():
+		return
+	if holder_peer_id != 0:
+		return
+	var sender_id := _resolve_sender_id()
+	var holder := _get_player_by_id(sender_id)
+	if holder == null or holder.is_downed:
+		return
+	if holder.global_position.distance_to(global_position) > PICKUP_MAX_DISTANCE:
+		return
+
+	holder_peer_id = sender_id
+	_charging_peer_id = 0
+	_pending_throw_transform = null
+	_apply_physics_mode()
+	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_toggle() -> void:
+	if not multiplayer.is_server():
+		return
+	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
+		return
+	if not is_on and battery <= 0.0:
+		return
+
+	is_on = not is_on
+	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
+		return
+	var holder := _get_player_by_id(holder_peer_id)
+	if holder == null:
+		force_drop_from_peer(holder_peer_id)
+		return
+
+	var safe_dir := throw_dir.normalized() if throw_dir.length_squared() > 0.001 else -holder.global_transform.basis.z.normalized()
+	var head_anchor := holder.global_position + Vector3(0.0, 1.4, 0.0)
+	var safe_origin := throw_origin
+	if safe_origin.distance_to(head_anchor) > 1.5:
+		safe_origin = head_anchor
+
+	var up_vec := Vector3.UP if absf(safe_dir.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
+	var spawn_xform := Transform3D(Basis.looking_at(safe_dir, up_vec), safe_origin + safe_dir * 0.45)
+
+	holder_peer_id = 0
+	_charging_peer_id = 0
+	is_charging = false
+	_apply_physics_mode()
+
+	global_transform = spawn_xform
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_pending_throw_transform = spawn_xform
+	_pending_throw_impulse = safe_dir * THROW_IMPULSE + Vector3.UP * THROW_UP_IMPULSE
+	_pending_throw_torque = Vector3(
+		randf_range(-1.5, 1.5),
+		randf_range(-1.0, 1.0),
+		randf_range(-1.5, 1.5)
+	)
+	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_set_charging(active: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
+		return
+	_charging_peer_id = holder_peer_id if active else 0
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_state(new_holder: int, new_is_on: bool, new_battery: float, new_charging: bool) -> void:
+	holder_peer_id = new_holder
+	is_on = new_is_on
+	battery = new_battery
+	is_charging = new_charging
+	_apply_physics_mode()
+	_update_light_visuals(0.0)
+	state_changed.emit(holder_peer_id, is_on, battery, is_charging)
+
+
+func force_drop_from_peer(peer_id: int, drop_pos: Vector3 = Vector3.INF) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	if holder_peer_id != peer_id:
+		return
+
+	var final_pos := FALLBACK_SPAWN_POS
+	if drop_pos != Vector3.INF:
+		final_pos = drop_pos + Vector3(0.0, 0.5, 0.0)
+	else:
+		var holder := _get_player_by_id(peer_id)
+		if holder != null:
+			final_pos = holder.global_position + Vector3(0.0, 0.5, 0.0)
+
+	var drop_xform := Transform3D(Basis.IDENTITY, final_pos)
+	holder_peer_id = 0
+	_charging_peer_id = 0
+	is_charging = false
+	_apply_physics_mode()
+
+	global_transform = drop_xform
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_pending_throw_transform = drop_xform
+	_pending_throw_impulse = Vector3(0.0, 0.8, 0.0)
+	_pending_throw_torque = Vector3(0.5, 0.2, 0.5)
+	if multiplayer.has_multiplayer_peer():
+		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+
+
+func is_point_in_beam(target_pos: Vector3, exclude_rids: Array = []) -> bool:
+	if not is_on or battery <= 0.0 or not is_inside_tree() or spot_light == null:
+		return false
+
+	var origin := spot_light.global_position
+	var to_target := target_pos - origin
+	var dist := to_target.length()
+	if dist > BEAM_MAX_RANGE or dist < 0.01:
+		return false
+
+	var forward := -spot_light.global_transform.basis.z.normalized()
+	var angle_deg := rad_to_deg(acos(clampf(forward.dot(to_target / dist), -1.0, 1.0)))
+	if angle_deg > spot_light.spot_angle:
+		return false
+
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(origin, target_pos)
+	query.collision_mask = 2
+	query.collide_with_areas = false
+	var excludes: Array[RID] = [get_rid()]
+	for rid in exclude_rids:
+		if rid is RID:
+			excludes.append(rid)
+	query.exclude = excludes
+	return space.intersect_ray(query).is_empty()
+
+
+func _resolve_sender_id() -> int:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0 and multiplayer.is_server():
+		return multiplayer.get_unique_id()
+	return sender
+
+
+func _get_holder_player() -> Character:
+	if holder_peer_id <= 0:
+		return null
+	return _get_player_by_id(holder_peer_id)
+
+
+func _get_player_by_id(peer_id: int) -> Character:
+	var players_container := get_node_or_null("/root/Level/PlayersContainer")
+	if players_container == null:
+		return null
+	return players_container.get_node_or_null(str(peer_id)) as Character
