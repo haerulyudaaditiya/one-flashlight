@@ -26,9 +26,17 @@ var _pitch := 0.0
 func _ready() -> void:
 	_yaw = rotation.y
 	_pitch = _spring_arm.rotation.x if _spring_arm else 0.0
+	if SettingsManager != null:
+		mouse_sensitivity = SettingsManager.mouse_sensitivity
+		if not SettingsManager.mouse_sensitivity_changed.is_connected(_on_mouse_sensitivity_changed):
+			SettingsManager.mouse_sensitivity_changed.connect(_on_mouse_sensitivity_changed)
 	if is_multiplayer_authority():
 		_apply_axis_lock()
 		_apply_perspective()
+
+
+func _on_mouse_sensitivity_changed(value: float) -> void:
+	mouse_sensitivity = value
 
 
 func _process(_delta: float) -> void:

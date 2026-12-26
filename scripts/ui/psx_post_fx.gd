@@ -10,7 +10,12 @@ extends CanvasLayer
 
 
 func _ready() -> void:
-	visible = post_fx_enabled
+	if SettingsManager != null:
+		post_fx_enabled = SettingsManager.psx_shader_enabled
+		if not SettingsManager.psx_shader_changed.is_connected(set_post_fx_enabled):
+			SettingsManager.psx_shader_changed.connect(set_post_fx_enabled)
+	else:
+		visible = post_fx_enabled
 
 
 func set_post_fx_enabled(enabled: bool) -> void:

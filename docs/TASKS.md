@@ -112,8 +112,14 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
   - Safe Elevator & Sightline: lampu/fixture plafon, hazard trim, reposition `DepositBox`/`ChargingDock` (`font_size = 24`, bebas terpotong), konsol `ExtractButton` ber-frame + `StatusIndicator` LED (merah/hijau), `CentralSignBoard` + `HallwayFrontLight`.
   - `SharedFlashlight` gunmetal + strip oranye + standby amber lens; `CarryPivot` / `WorldCarryPivot` viewmodel Light/Heavy Loot tersinkronisasi; `BatteryBar` dinamis hijau/amber/merah; fix `MultiplayerChatUI` root hide saat tertutup.
   - **Verifikasi `v1.0` Tahap 1:** Compile 6 shader `0 SHADER ERROR`; UHD 620 live profiler `60 FPS` (`p50`), `89` draw calls, `GPU 3D+PostFX = 9.03 ms`, `VRAM = 53.7 MB`; QA visual 4 screenshot tervalidasi; `ConsoleFrame` Z-offset diperbaiki agar tombol merah & LED menghadap pemain.
-- [ ] Pasang `psx-horror-3d-shaders-essentials` (Compatibility-safe) + fog & pencahayaan atmosfer gelap.
-- [ ] Lengkapi Main Menu (`Play` Solo/Host/Join, `Tutorial`, `Options`, `Exit`), Pause Menu, dan End-of-Round UI.
+- [x] **Tahap 2 — Main Menu 3D Live, Tutorial, Options & Pause Menu `[DONE]`:**
+  - `default_bus_layout.tres` (3 bus: `Master`, `BGM`, `SFX`) + autoload `SettingsManager` (`scripts/autoload/settings_manager.gd`, persistensi `user://settings.cfg`, live binding ke `AudioServer`, `SpringArmCharacter.mouse_sensitivity`, `PsxPostFX.post_fx_enabled`, dan window mode fullscreen).
+  - `assets/themes/industrial_ui_theme.tres` + modal reusable `scenes/ui/tutorial_modal.tscn` & `scenes/ui/options_modal.tscn` (keyboard-navigable, focus ring jelas, 3 aturan inti + kontrol).
+  - `MenuCamera3D` (`scripts/level/menu_camera.gd`) di `scenes/level/level.tscn` (slow sway lorong gelap di bawah `PsxPostFX`, otomatis mati saat masuk Solo/LAN dan aktif lagi saat kembali ke Main Menu).
+  - `MainMenuUI` (`PLAY` -> `PlayPanel` Solo/Host/Join IP default `127.0.0.1` + LAN IP hint, `TUTORIAL`, `OPTIONS`, `EXIT`) & `PauseMenuUI` (`RESUME`, `TUTORIAL`, `OPTIONS`, `BACK TO MAIN MENU`, `EXIT`; tombol `Kembali`/`Esc` mengembalikan ke PauseMenu).
+  - **Verifikasi `v1.0` Tahap 2:** `verify_v10_t2_ui.gd` OK (`buses=3 persistence=ok menu_3d=ok modals=ok pause_flow=ok layout_sweep=ok` di 3 resolusi `1152x648`/`1280x720`/`1536x648`); regresi `verify_slice5.gd` (`SLICE_5_VERIFY_OK`), `audit_v05_edge_cases.gd` (`AUDIT_EDGE_CASES_OK`), `verify_slice6_lan.gd` (`HOST_RC=0 CLIENT_RC=0`, `NO_ERRORS_FOUND`); live `godot-ai` MCP `project_run` (`helper_live=true`, `0` error runtime).
+- [x] Pasang `psx-horror-3d-shaders-essentials` (Compatibility-safe) + fog & pencahayaan atmosfer gelap.
+- [x] Lengkapi Main Menu (`Play` Solo/Host/Join, `Tutorial`, `Options`, `Exit`), Pause Menu, dan End-of-Round UI.
 - [ ] Pasang BGM & SFX (`godot_sound_manager` + `sfx-kit`) + kontrol volume Master/BGM/SFX.
 
 ### `v1.1` — Juice & Comedy Boost (4–5 Jan 2027)

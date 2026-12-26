@@ -1,0 +1,273 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/tutorial_modal.gd" id="1_script"]
+[ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+bg_color = Color(0.07, 0.088, 0.118, 0.92)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.90, 0.70, 0.28, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="TutorialModal" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.02, 0.03, 0.74)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(780, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 22
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
+theme_override_font_sizes/font_size = 28
+text = "TUTORIAL — PANDUAN SHIFT"
+
+[node name="HSeparator" type="HSeparator" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Columns" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="ControlsCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Header" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.82, 0.96, 1)
+theme_override_font_sizes/font_size = 18
+text = "KONTROL"
+
+[node name="Grid" type="GridContainer" parent="Center/Panel/Margin/VBox/Columns/ControlsCol"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+columns = 2
+
+[node name="K_Move" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[WASD]"
+
+[node name="D_Move" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Jalan (Shift Lari, Spasi Lompat)"
+autowrap_mode = 3
+
+[node name="K_Interact" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[E]"
+
+[node name="D_Interact" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Ambil / Setor Loot, Isi Baterai, Tolong Rekan, Extract"
+autowrap_mode = 3
+
+[node name="K_Toggle" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[LMB]"
+
+[node name="D_Toggle" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Nyalakan / Matikan Senter"
+autowrap_mode = 3
+
+[node name="K_Throw" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[RMB]"
+
+[node name="D_Throw" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Lempar Senter ke Rekan / Lantai"
+autowrap_mode = 3
+
+[node name="K_Slap" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[R]"
+
+[node name="D_Slap" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Tepuk Senter Darurat (Slap-to-Fix)"
+autowrap_mode = 3
+
+[node name="K_Ping" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[Q]"
+
+[node name="D_Ping" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Panic Ping (Panggil Rekan)"
+autowrap_mode = 3
+
+[node name="K_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[Esc]"
+
+[node name="D_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Pause Menu (T Chat, Tab Daftar Pemain)"
+autowrap_mode = 3
+
+[node name="RulesCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.15
+theme_override_constants/separation = 10
+
+[node name="Header" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.82, 0.96, 1)
+theme_override_font_sizes/font_size = 18
+text = "3 ATURAN INTI"
+
+[node name="Rule1" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "1. SATU SENTER BERSAMA"
+
+[node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "Tim hanya punya 1 senter fisik. Oper lewat lemparan (RMB) & isi ulang di Charging Dock Elevator."
+autowrap_mode = 3
+
+[node name="Rule2" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "2. SOROT THE SHY STALKER 3 DETIK"
+
+[node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "Musuh takut cahaya. Sorot langsung wajahnya hingga silau lalu kabur selama 3 detik."
+autowrap_mode = 3
+
+[node name="Rule3" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "3. KUMPULKAN LOOT & EXTRACT"
+
+[node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "Cari Light (+100) & Heavy Loot (+500, lambat & berisik), setor ke Deposit Box, lalu Extract di Safe Elevator."
+autowrap_mode = 3
+
+[node name="Footer" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+alignment = 2
+
+[node name="BackButton" type="Button" parent="Center/Panel/Margin/VBox/Footer"]
+custom_minimum_size = Vector2(160, 42)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "KEMBALI"
+
+[connection signal="pressed" from="Center/Panel/Margin/VBox/Footer/BackButton" to="." method="_on_back_button_pressed"]

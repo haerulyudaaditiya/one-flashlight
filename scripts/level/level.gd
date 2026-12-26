@@ -23,6 +23,7 @@ var _nickname_height_requesters: Dictionary = {}
 @onready var multiplayer_chat: MultiplayerChatUI = $MultiplayerChatUI
 @onready var player_list_ui: PlayerListUI = $PlayerListUI
 @onready var pause_menu: PauseMenuUI = $PauseMenuUI
+@onready var menu_camera: MenuCamera = $MenuCamera3D
 
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func _ready() -> void:
 
 	pause_menu.hide_menu()
 	main_menu.show_menu()
+	_activate_menu_camera()
 	multiplayer_chat.set_process_input(true)
 
 	main_menu.solo_pressed.connect(_on_solo_pressed)
@@ -113,7 +115,8 @@ func after_ready() -> void:
 	elif OS.has_feature("OSX"):
 		if OS.has_environment("HOSTNAME"):
 			ip_address = IP.resolve_hostname(str(OS.get_environment("HOSTNAME")), IP.TYPE_IPV4)
-	main_menu.address_input.text = ip_address if not ip_address.is_empty() else Network.SERVER_ADDRESS
+	main_menu.address_input.text = Network.SERVER_ADDRESS
+	main_menu.set_lan_ip_hint(ip_address)
 
 
 func _on_server_disconnected() -> void:
@@ -151,6 +154,7 @@ func _reset_session_ui() -> void:
 	if game_hud:
 		game_hud.hide_end_round()
 	main_menu.show_menu()
+	_activate_menu_camera()
 	_update_mouse_mode()
 
 
@@ -230,6 +234,8 @@ func _add_player(id: int, player_info: Dictionary) -> Character:
 	var skin_enum := Network.sanitize_skin_value(player_info.get("skin", Character.SkinColor.BLUE))
 	player.set_player_skin(skin_enum)
 	_apply_player_nickname_height(id)
+	if player.is_multiplayer_authority() and menu_camera:
+		menu_camera.current = false
 	return player
 
 
@@ -480,15 +486,25 @@ func is_camera_input_blocked() -> bool:
 func _handle_pause_action() -> void:
 	if round_manager != null and round_manager.is_round_ended():
 		return
+	if main_menu.is_menu_visible():
+		main_menu.handle_escape()
+		return
 	if multiplayer_chat.is_chat_visible():
 		_close_chat()
 		return
 	if pause_menu.is_menu_visible():
+		if pause_menu.handle_escape():
+			return
 		_hide_pause_menu()
 		return
-	if main_menu.is_menu_visible() or not multiplayer.has_multiplayer_peer():
+	if not multiplayer.has_multiplayer_peer():
 		return
 	_show_pause_menu()
+
+
+func _activate_menu_camera() -> void:
+	if menu_camera:
+		menu_camera.current = true
 
 
 func _show_pause_menu() -> void:

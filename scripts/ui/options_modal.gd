@@ -1,0 +1,95 @@
+class_name OptionsModal
+extends Control
+
+signal back_pressed
+
+@onready var master_slider: HSlider = $Center/Panel/Margin/VBox/MasterRow/MasterSlider
+@onready var master_value: Label = $Center/Panel/Margin/VBox/MasterRow/MasterValue
+@onready var bgm_slider: HSlider = $Center/Panel/Margin/VBox/BgmRow/BgmSlider
+@onready var bgm_value: Label = $Center/Panel/Margin/VBox/BgmRow/BgmValue
+@onready var sfx_slider: HSlider = $Center/Panel/Margin/VBox/SfxRow/SfxSlider
+@onready var sfx_value: Label = $Center/Panel/Margin/VBox/SfxRow/SfxValue
+@onready var sensitivity_slider: HSlider = $Center/Panel/Margin/VBox/SensitivityRow/SensitivitySlider
+@onready var sensitivity_value: Label = $Center/Panel/Margin/VBox/SensitivityRow/SensitivityValue
+@onready var psx_filter_check: CheckBox = $Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck
+@onready var fullscreen_check: CheckBox = $Center/Panel/Margin/VBox/FullscreenRow/FullscreenCheck
+@onready var back_button: Button = $Center/Panel/Margin/VBox/Footer/BackButton
+
+
+func _ready() -> void:
+	sync_from_settings()
+	hide()
+
+
+func open_modal() -> void:
+	sync_from_settings()
+	show()
+	if master_slider:
+		master_slider.call_deferred("grab_focus")
+
+
+func close_modal() -> void:
+	hide()
+
+
+func sync_from_settings() -> void:
+	if SettingsManager == null:
+		return
+	master_slider.set_value_no_signal(SettingsManager.master_volume)
+	bgm_slider.set_value_no_signal(SettingsManager.bgm_volume)
+	sfx_slider.set_value_no_signal(SettingsManager.sfx_volume)
+	sensitivity_slider.set_value_no_signal(SettingsManager.mouse_sensitivity)
+	psx_filter_check.set_pressed_no_signal(SettingsManager.psx_shader_enabled)
+	fullscreen_check.set_pressed_no_signal(SettingsManager.fullscreen)
+	_update_labels()
+
+
+func _update_labels() -> void:
+	master_value.text = "%d%%" % roundi(master_slider.value * 100.0)
+	bgm_value.text = "%d%%" % roundi(bgm_slider.value * 100.0)
+	sfx_value.text = "%d%%" % roundi(sfx_slider.value * 100.0)
+	sensitivity_value.text = "%.4f" % sensitivity_slider.value
+
+
+func _on_master_slider_value_changed(value: float) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_master_volume(value)
+	master_value.text = "%d%%" % roundi(value * 100.0)
+
+
+func _on_bgm_slider_value_changed(value: float) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_bgm_volume(value)
+	bgm_value.text = "%d%%" % roundi(value * 100.0)
+
+
+func _on_sfx_slider_value_changed(value: float) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_sfx_volume(value)
+	sfx_value.text = "%d%%" % roundi(value * 100.0)
+
+
+func _on_sensitivity_slider_value_changed(value: float) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_mouse_sensitivity(value)
+	sensitivity_value.text = "%.4f" % value
+
+
+func _on_psx_filter_check_toggled(toggled_on: bool) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_psx_shader_enabled(toggled_on)
+
+
+func _on_fullscreen_check_toggled(toggled_on: bool) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_fullscreen(toggled_on)
+
+
+func _on_reset_button_pressed() -> void:
+	if SettingsManager != null:
+		SettingsManager.reset_defaults()
+	sync_from_settings()
+
+
+func _on_back_button_pressed() -> void:
+	back_pressed.emit()

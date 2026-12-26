@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/game_hud.tscn" id="10_game_hud"]
 [ext_resource type="Script" path="res://scripts/level/round_manager.gd" id="11_round_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/psx_post_fx.tscn" id="12_psx_fx"]
+[ext_resource type="Script" path="res://scripts/level/menu_camera.gd" id="13_menu_cam"]
 
 [sub_resource type="Environment" id="Environment_qb4jd"]
 background_mode = 1
@@ -70,6 +71,12 @@ visible = false
 visible = false
 
 [node name="PsxPostFX" parent="." unique_id=358154636 instance=ExtResource("12_psx_fx")]
+
+[node name="MenuCamera3D" type="Camera3D" parent="." unique_id=358154637]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4, 1.75, 10.4)
+current = true
+fov = 62.0
+script = ExtResource("13_menu_cam")
 
 [node name="RoundManager" type="Node" parent="." unique_id=358154635]
 script = ExtResource("11_round_mgr")

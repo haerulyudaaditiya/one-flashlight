@@ -5,25 +5,41 @@ signal resume_pressed
 signal main_menu_pressed
 signal quit_pressed
 
-const SAFE_AREA_MARGIN := 16.0
-
-@onready var resume_button: Button = $Overlay/Panel/MarginContainer/Buttons/Resume
-@onready var panel: PanelContainer = $Overlay/Panel
+@onready var menu_panel: PanelContainer = $Overlay/Center/MenuPanel
+@onready var resume_button: Button = $Overlay/Center/MenuPanel/Margin/Buttons/ResumeButton
+@onready var tutorial_button: Button = $Overlay/Center/MenuPanel/Margin/Buttons/TutorialButton
+@onready var options_button: Button = $Overlay/Center/MenuPanel/Margin/Buttons/OptionsButton
+@onready var tutorial_modal: TutorialModal = $TutorialModal
+@onready var options_modal: OptionsModal = $OptionsModal
 
 
 func _ready() -> void:
-	resized.connect(_update_responsive_layout)
-	call_deferred("_update_responsive_layout")
+	if tutorial_modal:
+		tutorial_modal.back_pressed.connect(_on_tutorial_back_pressed)
+	if options_modal:
+		options_modal.back_pressed.connect(_on_options_back_pressed)
 	hide()
 
 
 func show_menu() -> void:
+	if tutorial_modal:
+		tutorial_modal.close_modal()
+	if options_modal:
+		options_modal.close_modal()
+	if menu_panel:
+		menu_panel.show()
 	show()
-	call_deferred("_update_responsive_layout")
-	resume_button.grab_focus()
+	if resume_button:
+		resume_button.call_deferred("grab_focus")
 
 
 func hide_menu() -> void:
+	if tutorial_modal:
+		tutorial_modal.close_modal()
+	if options_modal:
+		options_modal.close_modal()
+	if menu_panel:
+		menu_panel.show()
 	hide()
 
 
@@ -31,18 +47,58 @@ func is_menu_visible() -> bool:
 	return visible
 
 
-func _update_responsive_layout() -> void:
-	if not panel:
-		return
-	var available_size := Vector2(
-		maxf(1.0, size.x - SAFE_AREA_MARGIN * 2.0), maxf(1.0, size.y - SAFE_AREA_MARGIN * 2.0)
-	)
-	var panel_size := panel.size
-	if panel_size.x <= 0.0 or panel_size.y <= 0.0:
-		return
-	var scale_factor := minf(1.0, minf(available_size.x / panel_size.x, available_size.y / panel_size.y))
-	panel.pivot_offset = panel_size * 0.5
-	panel.scale = Vector2.ONE * scale_factor
+func open_tutorial() -> void:
+	if menu_panel:
+		menu_panel.hide()
+	if options_modal:
+		options_modal.close_modal()
+	if tutorial_modal:
+		tutorial_modal.open_modal()
+
+
+func open_options() -> void:
+	if menu_panel:
+		menu_panel.hide()
+	if tutorial_modal:
+		tutorial_modal.close_modal()
+	if options_modal:
+		options_modal.open_modal()
+
+
+func handle_escape() -> bool:
+	if tutorial_modal and tutorial_modal.visible:
+		_on_tutorial_back_pressed()
+		return true
+	if options_modal and options_modal.visible:
+		_on_options_back_pressed()
+		return true
+	return false
+
+
+func _on_tutorial_pressed() -> void:
+	open_tutorial()
+
+
+func _on_options_pressed() -> void:
+	open_options()
+
+
+func _on_tutorial_back_pressed() -> void:
+	if tutorial_modal:
+		tutorial_modal.close_modal()
+	if menu_panel:
+		menu_panel.show()
+	if tutorial_button:
+		tutorial_button.call_deferred("grab_focus")
+
+
+func _on_options_back_pressed() -> void:
+	if options_modal:
+		options_modal.close_modal()
+	if menu_panel:
+		menu_panel.show()
+	if options_button:
+		options_button.call_deferred("grab_focus")
 
 
 func _on_resume_pressed() -> void:
