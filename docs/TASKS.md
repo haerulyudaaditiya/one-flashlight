@@ -120,7 +120,12 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
   - **Verifikasi `v1.0` Tahap 2:** `verify_v10_t2_ui.gd` OK (`buses=3 persistence=ok menu_3d=ok modals=ok pause_flow=ok layout_sweep=ok` di 3 resolusi `1152x648`/`1280x720`/`1536x648`); regresi `verify_slice5.gd` (`SLICE_5_VERIFY_OK`), `audit_v05_edge_cases.gd` (`AUDIT_EDGE_CASES_OK`), `verify_slice6_lan.gd` (`HOST_RC=0 CLIENT_RC=0`, `NO_ERRORS_FOUND`); live `godot-ai` MCP `project_run` (`helper_live=true`, `0` error runtime).
 - [x] Pasang `psx-horror-3d-shaders-essentials` (Compatibility-safe) + fog & pencahayaan atmosfer gelap.
 - [x] Lengkapi Main Menu (`Play` Solo/Host/Join, `Tutorial`, `Options`, `Exit`), Pause Menu, dan End-of-Round UI.
-- [ ] Pasang BGM & SFX (`godot_sound_manager` + `sfx-kit`) + kontrol volume Master/BGM/SFX.
+- [x] **Tahap 3 — Full Audio System (BGM Crossfade, 3D Spatial SFX & UI SFX) `[DONE]`:**
+  - 20 aset `.wav` ringan (`22050 Hz` 16-bit mono, `2.08 MB` total) di `assets/audio/bgm/` (`bgm_menu`, `bgm_facility`, `bgm_chase` — seamless loop) & `assets/audio/sfx/` (`17` SFX senter, langkah, loot, `ShyStalker`, elevator ding, UI hover/click, victory/gameover; siap di-swap 1-to-1).
+  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`, `process_mode = ALWAYS`): 2-deck BGM crossfade `0.8s` di bus `BGM`, pool 6× 2D UI SFX & 12× 3D Spatial SFX di bus `SFX`, auto-hook `connect_ui_buttons()`.
+  - Integrasi penuh Solo + LAN: `MainMenuUI`/`PauseMenuUI`/`TutorialModal`/`OptionsModal`/`GameHUD` hover & click; BGM `menu ↔ facility ↔ chase`; `SharedFlashlight` click, throw impact RPC 3D, & `ChargingHumPlayer3D`; `Player` langkah normal/berat lokal+remote & loot pickup; `RoundManager` deposit *ka-ching!*, `sfx_elevator_ding`, jumpscare RPC, victory/gameover; `ShyStalker` alert, shy screech, & napas 3D berkala.
+  - **Verifikasi `v1.0` Tahap 3:** `check_audio_buses.gd` (`Master, BGM, SFX; unknown bus references: 0`); `verify_v10_t3_audio.gd` (`V10_T3_AUDIO_VERIFY_OK`); regresi `UI_RC=0 S5_RC=0 AUD_RC=0 HOST_RC=0 CLIENT_RC=0` (`NO_ERRORS_FOUND`); live `godot-ai` MCP `project_run` (`helper_live=true`, `0` error game).
+- [x] Pasang BGM & SFX (`AudioManager` + 20 aset `.wav`) + kontrol volume Master/BGM/SFX.
 
 ### `v1.1` — Juice & Comedy Boost (4–5 Jan 2027)
 - [ ] Implementasi **Slap-to-Fix Battery (`R`)** + **Charging Dock** + jolt kamera & SFX *PLAK!*.

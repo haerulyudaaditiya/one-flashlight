@@ -35,6 +35,9 @@ func _ready() -> void:
 	if options_modal:
 		options_modal.back_pressed.connect(_on_options_back_pressed)
 
+	if AudioManager != null:
+		AudioManager.connect_ui_buttons(self)
+
 	show_root_menu(play_button)
 
 

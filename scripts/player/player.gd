@@ -58,6 +58,10 @@ var _world_carry_heavy_mesh: MeshInstance3D = null
 var _carry_bob_time: float = 0.0
 var _base_nickname: String = ""
 var _heavy_step_timer: float = 0.0
+var _footstep_timer: float = 0.25
+var _remote_step_timer: float = 0.25
+var _prev_remote_pos: Vector3 = Vector3.ZERO
+var _has_prev_remote_pos: bool = false
 var _animation_sequence: int = 0
 var _last_applied_animation_sequence: int = 0
 var _last_requested_animation: StringName = &""
@@ -250,7 +254,29 @@ func _physics_process(delta: float) -> void:
 	else:
 		_heavy_step_timer = 0.0
 
+	if is_on_floor():
+		var step_speed := Vector2(velocity.x, velocity.z).length()
+		if step_speed > 0.6:
+			var interval := 0.65 if carrying_heavy_loot else (0.33 if (can_sprint and Input.is_action_pressed("shift")) else 0.48)
+			_footstep_timer += delta
+			if _footstep_timer >= interval:
+				_footstep_timer = 0.0
+				_play_footstep_sfx(carrying_heavy_loot)
+		else:
+			_footstep_timer = 0.25
+	else:
+		_footstep_timer = 0.25
+
 	_request_animation(_body.get_movement_animation(velocity))
+
+
+func _play_footstep_sfx(is_heavy: bool) -> void:
+	if AudioManager == null:
+		return
+	if is_heavy:
+		AudioManager.play_sfx_3d(&"sfx_footstep_heavy", global_position, 18.0, 0.08, -2.0)
+	else:
+		AudioManager.play_sfx_3d(&"sfx_footstep_normal", global_position, 12.0, 0.08, -5.0)
 
 
 func _apply_gravity(delta: float) -> void:
@@ -340,6 +366,22 @@ func _process(delta: float) -> void:
 	if not multiplayer.has_multiplayer_peer():
 		return
 	if not is_multiplayer_authority():
+		if not _has_prev_remote_pos:
+			_prev_remote_pos = global_position
+			_has_prev_remote_pos = true
+			return
+		var disp := global_position - _prev_remote_pos
+		_prev_remote_pos = global_position
+		if delta > 0.0001:
+			var r_speed := Vector2(disp.x, disp.z).length() / delta
+			if r_speed > 0.8 and r_speed < 15.0 and not is_downed:
+				var interval := 0.65 if carrying_heavy_loot else (0.33 if r_speed > 7.0 else 0.48)
+				_remote_step_timer += delta
+				if _remote_step_timer >= interval:
+					_remote_step_timer = 0.0
+					_play_footstep_sfx(carrying_heavy_loot)
+			else:
+				_remote_step_timer = 0.25
 		return
 	_first_person_hud.visible = false
 	if _carry_pivot and not carried_loot_name.is_empty() and _is_local_first_person():
@@ -410,12 +452,15 @@ func sync_carry_state(l_name: String, l_value: int, is_heavy: bool) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
 		return
+	var picked_up := carried_loot_name.is_empty() and not l_name.is_empty()
 	carried_loot_name = l_name
 	carried_loot_value = l_value
 	carrying_heavy_loot = is_heavy
 	speed_multiplier = LootItem.HEAVY_SPEED_MULT if is_heavy else LootItem.LIGHT_SPEED_MULT
 	can_sprint = not is_heavy
 	_update_carry_visuals()
+	if picked_up and AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_loot_pickup", global_position, 14.0, 0.06, 0.0)
 
 
 @rpc("any_peer", "call_local", "reliable")

@@ -18,6 +18,8 @@ signal back_pressed
 
 func _ready() -> void:
 	sync_from_settings()
+	if AudioManager != null:
+		AudioManager.connect_ui_buttons(self)
 	hide()
 
 

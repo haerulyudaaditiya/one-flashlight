@@ -38,6 +38,8 @@ func _ready() -> void:
 		play_again_button.pressed.connect(func() -> void: play_again_pressed.emit())
 	if end_main_menu_button:
 		end_main_menu_button.pressed.connect(func() -> void: end_main_menu_pressed.emit())
+	if AudioManager != null:
+		AudioManager.connect_ui_buttons(self)
 
 
 func update_hud(

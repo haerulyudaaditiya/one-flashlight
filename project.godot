@@ -26,6 +26,7 @@ config/icon="res://icon.png"
 Network="*res://scripts/autoload/network.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 SettingsManager="*res://scripts/autoload/settings_manager.gd"
+AudioManager="*res://scripts/autoload/audio_manager.gd"
 
 [display]
 

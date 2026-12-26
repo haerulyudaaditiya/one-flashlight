@@ -42,6 +42,7 @@ var _sway_time: float = 0.0
 var _flicker_time: float = 0.0
 var _last_impact_noise_msec: int = -1000
 var _lens_material: StandardMaterial3D = null
+var _charge_hum_player: AudioStreamPlayer3D = null
 
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var visual_pivot: Node3D = $VisualPivot
@@ -74,8 +75,33 @@ func _ready() -> void:
 		global_rotation = synced_rotation
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
+	_setup_charge_hum_player()
 	_apply_physics_mode()
 	_update_light_visuals(0.0)
+
+
+func _setup_charge_hum_player() -> void:
+	if _charge_hum_player != null:
+		return
+	_charge_hum_player = AudioStreamPlayer3D.new()
+	_charge_hum_player.name = "ChargingHumPlayer3D"
+	_charge_hum_player.bus = &"SFX"
+	_charge_hum_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	_charge_hum_player.unit_size = 3.0
+	_charge_hum_player.max_distance = 12.0
+	_charge_hum_player.volume_db = -4.0
+	if AudioManager != null:
+		_charge_hum_player.stream = AudioManager.get_stream(&"sfx_charging_hum")
+	add_child(_charge_hum_player)
+
+
+func _update_charge_hum_audio() -> void:
+	if _charge_hum_player == null or _charge_hum_player.stream == null:
+		return
+	if is_charging and not _charge_hum_player.playing:
+		_charge_hum_player.play()
+	elif not is_charging and _charge_hum_player.playing:
+		_charge_hum_player.stop()
 
 
 func _on_body_entered(_body: Node) -> void:
@@ -92,6 +118,13 @@ func _on_body_entered(_body: Node) -> void:
 	var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
 	if round_mgr != null:
 		round_mgr.emit_noise(global_position, 12.0, 1)
+	_play_impact_sfx.rpc(global_position)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _play_impact_sfx(impact_pos: Vector3) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_flashlight_throw_hit", impact_pos, 20.0, 0.08, 0.0)
 
 
 func reset_for_new_round(spawn_pos: Vector3) -> void:
@@ -112,6 +145,7 @@ func reset_for_new_round(spawn_pos: Vector3) -> void:
 	_pending_throw_torque = Vector3.ZERO
 	synced_position = spawn_pos
 	synced_rotation = Vector3.ZERO
+	_update_charge_hum_audio()
 	if multiplayer.has_multiplayer_peer():
 		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
 
@@ -351,12 +385,16 @@ func request_set_charging(active: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _sync_state(new_holder: int, new_is_on: bool, new_battery: float, new_charging: bool) -> void:
+	var prev_on := is_on
 	holder_peer_id = new_holder
 	is_on = new_is_on
 	battery = new_battery
 	is_charging = new_charging
 	_apply_physics_mode()
 	_update_light_visuals(0.0)
+	_update_charge_hum_audio()
+	if prev_on != is_on and AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_flashlight_click", global_position, 16.0, 0.05, 0.0)
 	state_changed.emit(holder_peer_id, is_on, battery, is_charging)
 
 

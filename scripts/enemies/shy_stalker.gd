@@ -35,7 +35,12 @@ const TURN_SPEED: float = 8.0
 
 @export var synced_position: Vector3 = Vector3.ZERO
 @export var synced_rotation_y: float = 0.0
-@export var current_state: int = AIState.PATROL
+@export var current_state: int = AIState.PATROL:
+	set(value):
+		var prev := current_state
+		current_state = value
+		if is_node_ready() and prev != value:
+			_on_state_changed_audio(prev, value)
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
@@ -60,6 +65,7 @@ var _attack_cooldown: float = 0.0
 var _stuck_timer: float = 0.0
 var _stuck_check_pos: Vector3 = Vector3.ZERO
 var _anim_time: float = 0.0
+var _idle_audio_timer: float = 3.0
 var _eye_material: StandardMaterial3D = null
 
 @onready var nav_agent: NavigationAgent3D = $NavigationAgent3D
@@ -253,6 +259,36 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, synced_rotation_y, t)
 
 	_apply_visuals(delta)
+	_tick_idle_audio(delta)
+
+
+func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
+	if AudioManager == null:
+		return
+	var rm := _get_round_manager()
+	if rm != null and rm.round_state != RoundManager.RoundState.PLAYING:
+		return
+	if new_state == AIState.CHASE:
+		AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 28.0, 0.05, 1.0)
+		AudioManager.play_bgm(&"bgm_chase", 0.6)
+	elif prev_state == AIState.CHASE:
+		AudioManager.play_bgm(&"bgm_facility", 0.8)
+	if new_state == AIState.STUNNED_SHY:
+		AudioManager.play_sfx_3d(&"sfx_stalker_shy_screech", global_position, 26.0, 0.06, 1.5)
+
+
+func _tick_idle_audio(delta: float) -> void:
+	if AudioManager == null:
+		return
+	if current_state != AIState.PATROL and current_state != AIState.INVESTIGATE_NOISE and current_state != AIState.CHASE:
+		return
+	var rm := _get_round_manager()
+	if rm == null or rm.round_state != RoundManager.RoundState.PLAYING:
+		return
+	_idle_audio_timer -= delta
+	if _idle_audio_timer <= 0.0:
+		_idle_audio_timer = randf_range(3.2, 5.2)
+		AudioManager.play_sfx_3d(&"sfx_stalker_idle", global_position, 18.0, 0.08, -2.5)
 
 
 func _tick_patrol(delta: float) -> void:

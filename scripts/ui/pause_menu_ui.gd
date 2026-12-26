@@ -18,6 +18,8 @@ func _ready() -> void:
 		tutorial_modal.back_pressed.connect(_on_tutorial_back_pressed)
 	if options_modal:
 		options_modal.back_pressed.connect(_on_options_back_pressed)
+	if AudioManager != null:
+		AudioManager.connect_ui_buttons(self)
 	hide()
 
 

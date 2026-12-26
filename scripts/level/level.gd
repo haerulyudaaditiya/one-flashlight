@@ -37,6 +37,8 @@ func _ready() -> void:
 	pause_menu.hide_menu()
 	main_menu.show_menu()
 	_activate_menu_camera()
+	if not Network.is_dedicated_headless() and AudioManager != null:
+		AudioManager.play_bgm(&"bgm_menu", 0.8)
 	multiplayer_chat.set_process_input(true)
 
 	main_menu.solo_pressed.connect(_on_solo_pressed)
@@ -155,6 +157,8 @@ func _reset_session_ui() -> void:
 		game_hud.hide_end_round()
 	main_menu.show_menu()
 	_activate_menu_camera()
+	if AudioManager != null:
+		AudioManager.play_bgm(&"bgm_menu", 0.8)
 	_update_mouse_mode()
 
 
@@ -185,6 +189,8 @@ func _on_solo_pressed(nickname: String, skin: String) -> void:
 	_ensure_flashlight_spawned()
 	round_manager.start_new_round()
 	main_menu.hide_menu()
+	if AudioManager != null:
+		AudioManager.play_bgm(&"bgm_facility", 0.8)
 	_update_mouse_mode()
 
 
@@ -200,6 +206,8 @@ func _on_host_pressed(nickname: String, skin: String) -> void:
 	_ensure_flashlight_spawned()
 	round_manager.start_new_round()
 	main_menu.hide_menu()
+	if AudioManager != null:
+		AudioManager.play_bgm(&"bgm_facility", 0.8)
 	_update_mouse_mode()
 
 
@@ -211,6 +219,8 @@ func _on_join_pressed(nickname: String, skin: String, address: String) -> void:
 		_update_mouse_mode()
 		return
 	main_menu.hide_menu()
+	if AudioManager != null:
+		AudioManager.play_bgm(&"bgm_facility", 0.8)
 	_update_mouse_mode()
 
 

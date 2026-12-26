@@ -325,6 +325,7 @@ func handle_player_hit_by_enemy(peer_id: int) -> void:
 	player_stats[peer_id]["times_downed"] = int(player_stats[peer_id]["times_downed"]) + 1
 	if _is_peer_connected(peer_id):
 		_notify_damage_flash.rpc_id(peer_id)
+	_play_jumpscare_sfx.rpc(peer_id, player.global_position)
 
 	if Network.is_solo_mode:
 		trigger_game_over()
@@ -346,6 +347,16 @@ func handle_player_hit_by_enemy(peer_id: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _notify_damage_flash() -> void:
 	damage_flash_requested.emit()
+
+
+@rpc("authority", "call_local", "reliable")
+func _play_jumpscare_sfx(victim_id: int, hit_pos: Vector3) -> void:
+	if AudioManager == null:
+		return
+	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == victim_id:
+		AudioManager.play_sfx_2d(&"sfx_stalker_jumpscare", 0.03, 0.0)
+	else:
+		AudioManager.play_sfx_3d(&"sfx_stalker_jumpscare", hit_pos, 26.0, 0.05, 0.0)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -512,12 +523,36 @@ func _sync_round_state(
 	new_time: float,
 	new_stats: Dictionary
 ) -> void:
+	var prev_state := round_state
+	var prev_score := current_score
+	var was_quota_met := prev_score >= quota_score
+
 	round_state = new_state
 	current_score = new_score
 	quota_score = new_quota
 	round_time = new_time
 	player_stats = new_stats.duplicate(true)
 	_update_extract_button_visual()
+
+	if AudioManager != null:
+		if new_state == RoundState.PLAYING:
+			if prev_state != RoundState.PLAYING:
+				AudioManager.play_bgm(&"bgm_facility", 0.8)
+			if new_score > prev_score:
+				var deposit_box := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/LootDepositBox") as Node3D
+				if deposit_box != null:
+					AudioManager.play_sfx_3d(&"sfx_loot_deposit", deposit_box.global_position, 24.0, 0.04, 0.0)
+				else:
+					AudioManager.play_sfx_2d(&"sfx_loot_deposit", 0.04, 0.0)
+				if not was_quota_met and new_score >= new_quota:
+					AudioManager.play_sfx_2d(&"sfx_elevator_ding", 0.02, -1.5)
+		elif new_state == RoundState.VICTORY and prev_state != RoundState.VICTORY:
+			AudioManager.stop_bgm(0.6)
+			AudioManager.play_sfx_2d(&"sfx_victory", 0.0, 0.0)
+		elif new_state == RoundState.GAME_OVER and prev_state != RoundState.GAME_OVER:
+			AudioManager.stop_bgm(0.4)
+			AudioManager.play_sfx_2d(&"sfx_gameover", 0.0, 0.0)
+
 	round_state_changed.emit(round_state, current_score, quota_score, round_time)
 
 

@@ -59,6 +59,7 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 - `assets/shaders/one_flashlight_psx_post.gdshader` + `scenes/ui/psx_post_fx.tscn` (`layer = -1`) — Single-pass PSX Bayer ordered dither + subtle VHS/vignette (di bawah HUD/Menu, `mouse_filter = IGNORE`, terhubung ke `SettingsManager.psx_shader_changed`).
 - `scripts/level/facility_visuals.gd` — Tekstur prosedural `128×128` industrial bergaya retro-PSX (`TEXTURE_FILTER_NEAREST_WITH_MIPMAPS`) + animasi kedip lampu darurat lorong.
 - `default_bus_layout.tres` + `scripts/autoload/settings_manager.gd` — 3 bus audio (`Master`, `BGM`, `SFX`) & autoload persistensi `user://settings.cfg` (volume, `mouse_sensitivity`, `psx_shader_enabled`, `fullscreen`).
+- `scripts/autoload/audio_manager.gd` + `assets/audio/{bgm,sfx}/*.wav` — Autoload audio (2-deck BGM crossfade, pool 6× 2D UI SFX, pool 12× 3D Spatial SFX) dengan 3 BGM loop + 17 SFX yang siap diganti 1-to-1.
 - `scripts/level/menu_camera.gd` (`MenuCamera3D`) — Kamera 3D live berayun pelan di lorong gelap saat `MainMenuUI` aktif (otomatis nonaktif saat bermain).
 - `assets/themes/industrial_ui_theme.tres` + `scenes/ui/tutorial_modal.tscn` + `scenes/ui/options_modal.tscn` — Tema retro-industrial bersama (focus ring jelas untuk navigasi keyboard) & modal reusable untuk `MainMenuUI` dan `PauseMenuUI`.
 - `scenes/enemies/shy_stalker.tscn` + `scripts/enemies/shy_stalker.gd` — AI *The Shy Stalker* (`CharacterBody3D`, `NavigationAgent3D`, `HitboxArea3D`, `MultiplayerSynchronizer`, FSM 5 state).
