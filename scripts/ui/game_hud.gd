@@ -67,7 +67,7 @@ func update_hud(
 		prompt_label.visible = (not _jumpscare_mode) and not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
 
 	if score_label:
-		score_label.text = "Score: %d / %d" % [score, quota]
+		score_label.text = "Skor: %d / %d" % [score, quota]
 		score_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if score >= quota else Color(1.0, 1.0, 1.0, 1.0)
 
 	if timer_label:
@@ -89,7 +89,9 @@ func update_hud(
 	if battery_bar:
 		battery_bar.value = clamped_bat
 	if _battery_fill_style:
-		if clamped_bat > 50.0:
+		if not has_flashlight:
+			_battery_fill_style.bg_color = Color(0.30, 0.33, 0.38, 0.62)
+		elif clamped_bat > 50.0:
 			_battery_fill_style.bg_color = Color(0.22, 0.82, 0.45, 1.0)
 		elif clamped_bat > 25.0:
 			_battery_fill_style.bg_color = Color(0.95, 0.72, 0.18, 1.0)
@@ -99,27 +101,28 @@ func update_hud(
 			_battery_fill_style.bg_color = Color(0.95, 0.22, 0.2, pulse)
 	if percent_label:
 		percent_label.text = "%d%%" % roundi(clamped_bat)
+		percent_label.modulate = Color(0.52, 0.56, 0.62, 0.80) if not has_flashlight else Color(0.92, 0.94, 0.96, 1.0)
 
 	if not status_label:
 		return
 
 	if not has_flashlight:
-		status_label.text = "NO FLASHLIGHT"
-		status_label.modulate = Color(0.7, 0.72, 0.75, 1.0)
+		status_label.text = "TIDAK PEGANG SENTER"
+		status_label.modulate = Color(0.56, 0.60, 0.65, 0.85)
 	elif is_charging:
-		status_label.text = "CHARGING..."
+		status_label.text = "MENGISI BATERAI..."
 		status_label.modulate = Color(0.45, 0.9, 1.0, 1.0)
 	elif clamped_bat <= 0.0:
-		status_label.text = "BATTERY EMPTY"
+		status_label.text = "BATERAI HABIS"
 		status_label.modulate = Color(1.0, 0.32, 0.28, 1.0)
 	elif clamped_bat <= 25.0 and is_on:
-		status_label.text = "LOW BATTERY!"
+		status_label.text = "BATERAI LEMAH!"
 		status_label.modulate = Color(1.0, 0.55, 0.22, 1.0)
 	elif is_on:
-		status_label.text = "FLASHLIGHT: ON"
+		status_label.text = "SENTER: NYALA"
 		status_label.modulate = Color(1.0, 0.92, 0.55, 1.0)
 	else:
-		status_label.text = "FLASHLIGHT: OFF"
+		status_label.text = "SENTER: MATI"
 		status_label.modulate = Color(0.82, 0.85, 0.88, 1.0)
 
 
@@ -138,7 +141,7 @@ func show_end_round(
 	if quota_banner:
 		quota_banner.visible = false
 	if end_title_label:
-		end_title_label.text = "SHIFT COMPLETE!" if is_victory else "SHIFT TERMINATED"
+		end_title_label.text = "SHIFT SELESAI!" if is_victory else "SHIFT GAGAL"
 		end_title_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if is_victory else Color(1.0, 0.35, 0.32, 1.0)
 	if end_summary_label:
 		end_summary_label.text = "Skor: %d / %d\nWaktu Ronde: %s" % [score, quota, _format_time(round_time)]

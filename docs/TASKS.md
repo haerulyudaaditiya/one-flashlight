@@ -141,6 +141,19 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
 - [x] **True Horror Game Feel:** Kamera hidup di `spring_arm_offset.gd` (breathing sway, headbob makin berat saat Heavy Loot, strafe roll, FOV shift sprint/heavy, proximity micro-shake + trauma), proximity terror (`< 14m` di luar `SafeZone`), dan sequence jumpscare `0.85s` di Solo Mode (`RoundManager.jumpscare_requested` -> kunci kontrol, arahkan kamera ke wajah `ShyStalker`, strobe flash -> `GAME_OVER`).
 - **Verifikasi Overhaul Strike 1:** `compile_shaders.gd` (`7/7` shader, `0 SHADER ERROR`); `verify_overhaul_strike1.gd` (`STRIKE1_RC=0`); regresi penuh `UI_RC=0 AUD_RC=0 MOD_RC=0 S5_RC=0 EDGE_RC=0 HOST_RC=0 CLIENT_RC=0`; live UHD 620 profiler `60.0 FPS` (`p50`, `avg 58.25`, `min 41`), `178` draw calls (`p50`, `max 219`), `VRAM = 110.6 MB`, `0` orphan nodes, `0` pipeline compilation hitches; Visual QA 2x screenshot Main Menu & Hallway dikonfirmasi *moody* tanpa crushed blacks.
 
+### `OVERHAUL STRIKE 2` — Real Poly Haven 3D Models, Night-Shift Scavenger Avatar & Strike-1 QA Polish `[DONE]`
+- [x] **19 Model 3D CC0 1K glTF (Poly Haven API):** Disimpan di `assets/models/polyhaven/<id>/` dan di-import bersih (83 aset):
+  - **Prop Ruangan (10):** `Barrel_01`, `wooden_crate_01`, `cardboard_box_01`, `worn_metal_rack`, `metal_office_desk`, `SchoolChair_01`, `classic_laptop`, `power_box_01`, `utility_box_01`, `WetFloorSign_01`.
+  - **Loot Asli (8):** Light (`retro_multimeter`, `circuit_board`, `Drill_01`, `Camera_01`) & Heavy (`portable_generator`, `metal_toolbox`, `propane_tank`, `ammo_box`).
+  - **Hero Senter (1):** `vintage_flashlight` terpasang di `SharedFlashlight/VisualPivot/ModelRoot`.
+- [x] **Shared glTF Normalizer & Scene Wiring:** `LootModelFactory.instantiate_normalized_gltf()` di `scripts/items/loot_model_factory.gd` (auto-scale AABB, floor-seat/center, cache `PackedScene`, `TierBeaconMesh` + `TierClipMesh` subtle agar terbaca di gelap). Dipasang di `LootItem`, `CarryPivot`/`WorldCarryPivot`, `SharedFlashlight`, serta `StorageRoom`, `ServerRoom`, `Office`, `ChargingDock`, `LootDepositBox`, dan `HallwayProps` (`facility_visuals.gd`) tanpa mengganggu NavMesh 4 pintu.
+- [x] **Night-Shift Scavenger Avatar (`player.gd`):** Override material robot template menjadi seragam hazmat gelap charcoal/olive + visor helm amber/kuning bercahaya + 2 strip bahu `ShoulderStripL`/`R` (`BoneAttachment3D`) berbeda warna per peer LAN.
+- [x] **Penyelesaian 3 Catatan Visual QA Strike 1:**
+  - Baseboard/plinth baja gelap (`EnvironmentalProps/ModelRoot/Baseboards`) pada `CentralIsland`, dinding lorong, dan sisi pintu Elevator.
+  - Konsistensi **Bahasa Indonesia** di seluruh Main Menu, Pause, Tutorial, Options, HUD, dan End-Round.
+  - `BatteryBar` berubah abu-abu redup (`TIDAK PEGANG SENTER`) saat pemain tidak memegang senter.
+- **Verifikasi Overhaul Strike 2:** `verify_overhaul_strike2.gd` (`STRIKE2_RC=0`); regresi penuh `STRIKE1_RC=0 UI_RC=0 AUD_RC=0 MOD_RC=0 S5_RC=0 EDGE_RC=0` (4 pintu NavMesh OK), `HOST_RC=0 CLIENT_RC=0` (`verify_slice6_lan.gd` diperbarui ke `"Skor: 1000 / 1000"` + hold window Host `60` tick untuk load glTF Client). Live UHD 620 profiler: `60.0 FPS` (`p50` & `p90`, 1 hitch awal saat spawn Solo load glTF), `139` draw calls (`p50`, `last 227`, `max 265`), `67.4k` primitives (`p50`), VRAM `228.7 MB` (`p50`, `max 346.4 MB`), `0` orphan nodes, `0` pipeline compilation draw, `0` runtime/shader error di `logs_read(source="game")`. Visual QA 2x screenshot Main Menu & Hallway dikonfirmasi bersih.
+
 ### `v1.1` — Juice & Comedy Boost (4–5 Jan 2027)
 - [ ] Implementasi **Slap-to-Fix Battery (`R`)** + **Charging Dock** + jolt kamera & SFX *PLAK!*.
 - [ ] Implementasi **Panic Ping (`Q`)** + marker arah HUD rekan + `NoiseEvent` radius `22m`.

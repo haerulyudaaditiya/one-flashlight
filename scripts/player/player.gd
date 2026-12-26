@@ -67,6 +67,8 @@ var _last_requested_animation: StringName = &""
 var _server_animation_request_tokens: float = SERVER_ANIMATION_REQUEST_BURST
 var _last_server_animation_token_update_msec: int = 0
 
+var _shoulder_strips: Array[MeshInstance3D] = []
+
 @onready var nickname: Label3D = $PlayerNick/Nickname
 @onready var interaction_raycast: RayCast3D = $SpringArmOffset/SpringArm3D/Camera3D/InteractionRayCast
 @onready var hand_pivot: Node3D = $SpringArmOffset/SpringArm3D/Camera3D/HandPivot
@@ -173,6 +175,9 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 	_face_mesh.visible = not first_person
 	_limbs_head_mesh.visible = true
 	nickname.visible = not first_person
+	for strip in _shoulder_strips:
+		if strip != null:
+			strip.visible = not first_person
 	_first_person_hud.visible = false
 	for bone_name in FIRST_PERSON_HIDDEN_BONES:
 		var bone_index := _skeleton.find_bone(bone_name)
@@ -650,11 +655,101 @@ func _get_texture_from_name(color: SkinColor) -> CompressedTexture2D:
 
 
 func set_player_skin(skin_name: SkinColor) -> void:
-	var texture := _get_texture_from_name(skin_name)
-	_set_mesh_texture(_bottom_mesh, texture)
-	_set_mesh_texture(_chest_mesh, texture)
-	_set_mesh_texture(_face_mesh, texture)
-	_set_mesh_texture(_limbs_head_mesh, texture)
+	var chest_col := Color(0.12, 0.16, 0.21, 1.0)
+	var strip_col := Color(0.24, 0.68, 0.96, 1.0)
+	match skin_name:
+		SkinColor.BLUE:
+			chest_col = Color(0.12, 0.16, 0.21, 1.0)
+			strip_col = Color(0.24, 0.68, 0.96, 1.0)
+		SkinColor.YELLOW:
+			chest_col = Color(0.24, 0.20, 0.11, 1.0)
+			strip_col = Color(0.96, 0.76, 0.18, 1.0)
+		SkinColor.GREEN:
+			chest_col = Color(0.13, 0.19, 0.14, 1.0)
+			strip_col = Color(0.32, 0.88, 0.42, 1.0)
+		SkinColor.RED:
+			chest_col = Color(0.23, 0.12, 0.12, 1.0)
+			strip_col = Color(0.95, 0.30, 0.24, 1.0)
+
+	var mat_bottom := StandardMaterial3D.new()
+	mat_bottom.albedo_color = Color(0.10, 0.115, 0.11, 1.0)
+	mat_bottom.roughness = 0.88
+	mat_bottom.metallic = 0.06
+	if _bottom_mesh:
+		_bottom_mesh.set_surface_override_material(0, mat_bottom)
+
+	var mat_chest := StandardMaterial3D.new()
+	mat_chest.albedo_color = chest_col
+	mat_chest.roughness = 0.78
+	mat_chest.metallic = 0.18
+	if _chest_mesh:
+		_chest_mesh.set_surface_override_material(0, mat_chest)
+
+	var mat_limbs := StandardMaterial3D.new()
+	mat_limbs.albedo_color = Color(0.12, 0.13, 0.15, 1.0)
+	mat_limbs.roughness = 0.66
+	mat_limbs.metallic = 0.30
+	if _limbs_head_mesh:
+		_limbs_head_mesh.set_surface_override_material(0, mat_limbs)
+
+	# Glowing amber/yellow industrial helmet visor
+	var mat_visor := StandardMaterial3D.new()
+	mat_visor.albedo_color = Color(0.95, 0.72, 0.22, 1.0)
+	mat_visor.roughness = 0.20
+	mat_visor.metallic = 0.45
+	mat_visor.emission_enabled = true
+	mat_visor.emission = Color(0.98, 0.72, 0.20, 1.0)
+	mat_visor.emission_energy_multiplier = 1.35
+	if _face_mesh:
+		_face_mesh.set_surface_override_material(0, mat_visor)
+
+	_ensure_shoulder_strips(strip_col)
+
+
+func _ensure_shoulder_strips(strip_col: Color) -> void:
+	var mat_strip := StandardMaterial3D.new()
+	mat_strip.albedo_color = strip_col
+	mat_strip.roughness = 0.42
+	mat_strip.emission_enabled = true
+	mat_strip.emission = strip_col
+	mat_strip.emission_energy_multiplier = 0.55
+
+	if _shoulder_strips.is_empty():
+		var defs := [
+			["ShoulderStripL", &"shoulder.L", Vector3(-0.26, 1.24, 0.0)],
+			["ShoulderStripR", &"shoulder.R", Vector3(0.26, 1.24, 0.0)],
+		]
+		for d in defs:
+			var strip_name: String = d[0]
+			var bone_name: StringName = d[1]
+			var fallback_pos: Vector3 = d[2]
+			var mi := MeshInstance3D.new()
+			mi.name = strip_name
+			var box := BoxMesh.new()
+			box.size = Vector3(0.11, 0.036, 0.16)
+			mi.mesh = box
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.material_override = mat_strip
+			if _skeleton != null and _skeleton.find_bone(bone_name) >= 0:
+				var attach := BoneAttachment3D.new()
+				attach.name = strip_name + "Attach"
+				attach.bone_name = bone_name
+				_skeleton.add_child(attach)
+				mi.position = Vector3(0.0, 0.08, 0.0)
+				attach.add_child(mi)
+			elif _body != null:
+				mi.position = fallback_pos
+				_body.add_child(mi)
+			_shoulder_strips.append(mi)
+	else:
+		for strip in _shoulder_strips:
+			if strip != null:
+				strip.material_override = mat_strip
+
+	var show_strips := not _is_local_first_person()
+	for strip in _shoulder_strips:
+		if strip != null:
+			strip.visible = show_strips
 
 
 func _set_mesh_texture(mesh_instance: MeshInstance3D, texture: CompressedTexture2D) -> void:

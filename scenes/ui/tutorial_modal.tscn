@@ -69,7 +69,7 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
 theme_override_font_sizes/font_size = 30
-text = "TUTORIAL — PANDUAN SHIFT"
+text = "PANDUAN SHIFT"
 
 [node name="HSeparator" type="HSeparator" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
@@ -158,7 +158,7 @@ text = "[R]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Tepuk Senter Darurat (Slap-to-Fix)"
+text = "Tepuk Senter Darurat"
 autowrap_mode = 3
 
 [node name="K_Ping" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
@@ -171,7 +171,7 @@ text = "[Q]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Panic Ping (Panggil Rekan)"
+text = "Teriak / Ping Panik (Panggil Rekan)"
 autowrap_mode = 3
 
 [node name="K_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
@@ -184,7 +184,7 @@ text = "[Esc]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Pause Menu (T Chat, Tab Daftar Pemain)"
+text = "Menu Jeda (T Obrolan, Tab Daftar Pemain)"
 autowrap_mode = 3
 
 [node name="RulesCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]
@@ -257,13 +257,13 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
 theme_override_font_sizes/font_size = 16
-text = "3. KUMPULKAN LOOT & EXTRACT"
+text = "3. AMBIL & SETOR BARANG"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
 theme_override_font_sizes/font_size = 14
-text = "Cari Light (+100) & Heavy Loot (+500, lambat & berisik), setor ke Deposit Box, lalu Extract di Safe Elevator."
+text = "Cari Barang Ringan (+100) & Berat (+500, lambat & berisik), setor ke Kotak Deposit, lalu Ekstraksi di Safe Elevator."
 autowrap_mode = 3
 
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]

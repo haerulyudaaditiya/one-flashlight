@@ -57,7 +57,7 @@ theme_override_constants/separation = 4
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 20
-text = "Score: 0 / 600"
+text = "Skor: 0 / 600"
 
 [node name="TimerLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
 layout_mode = 2
@@ -90,7 +90,7 @@ theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
-text = "QUOTA MET — KEMBALI KE ELEVATOR!"
+text = "KUOTA TERCAPAI — KEMBALI KE ELEVATOR!"
 
 [node name="Crosshair" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -160,7 +160,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 18
-text = "NO FLASHLIGHT"
+text = "TIDAK PEGANG SENTER"
 
 [node name="Row" type="HBoxContainer" parent="Root/BatteryPanel/Margin/VBox"]
 layout_mode = 2
@@ -201,7 +201,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 15
 horizontal_alignment = 2
-text = "LMB: Light | RMB: Throw | E: Interact"
+text = "LMB: Senter | RMB: Lempar | E: Interaksi"
 
 [node name="TerrorVignette" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -263,7 +263,7 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 38
 horizontal_alignment = 1
-text = "SHIFT COMPLETE!"
+text = "SHIFT SELESAI!"
 
 [node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
@@ -281,11 +281,11 @@ custom_minimum_size = Vector2(150, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 20
-text = "Play Again"
+text = "Main Lagi"
 
 [node name="MainMenuButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
 custom_minimum_size = Vector2(150, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 20
-text = "Main Menu"
+text = "Menu Utama"

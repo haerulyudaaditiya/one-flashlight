@@ -337,31 +337,43 @@ func _build_environmental_storytelling() -> void:
 			var bx: float = side * (1.52 + float(i) * 0.28)
 			_add_decor_cyl(elev_grp, "GrateBar_%s_%d" % ["L" if side < 0 else "R", i], 0.025, 2.6, Vector3(bx, 1.3, 12.22), mat_steel, Vector3.ZERO, 6)
 
-	# Upgrade ChargingDock with industrial cradle & glowing induction coils
+	# Upgrade ChargingDock with Poly Haven power_box_01 + glowing induction coils
 	var dock := get_node_or_null("Markers/Interactables/ChargingDock")
 	if dock != null and dock.get_node_or_null("ModelRoot") == null:
 		var dm := Node3D.new()
 		dm.name = "ModelRoot"
 		dock.add_child(dm)
-		_add_decor_box(dm, "PillarL", Vector3(0.12, 1.38, 0.14), Vector3(-0.42, 0.08, 0), mat_steel)
-		_add_decor_box(dm, "PillarR", Vector3(0.12, 1.38, 0.14), Vector3(0.42, 0.08, 0), mat_steel)
-		_add_decor_box(dm, "TopBridge", Vector3(0.96, 0.12, 0.18), Vector3(0, 0.72, 0), mat_steel)
+		var dock_mesh := dock.get_node_or_null("Mesh") as Node3D
+		if dock_mesh:
+			dock_mesh.visible = false
+		var pbox := LootModelFactory.instantiate_normalized_gltf(
+			"res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 1.25, true, false
+		)
+		if pbox != null:
+			pbox.position = Vector3(0.0, -0.61, 0.0)
+			dm.add_child(pbox)
 		_add_decor_cyl(dm, "CoilL", 0.09, 0.52, Vector3(-0.22, 0.34, 0.48), mat_coil, Vector3.ZERO, 10)
 		_add_decor_cyl(dm, "CoilR", 0.09, 0.52, Vector3(0.22, 0.34, 0.48), mat_coil, Vector3.ZERO, 10)
 		_add_decor_box(dm, "HazardBase", Vector3(0.86, 0.10, 1.06), Vector3(0, -0.56, 0), mat_hazard)
 
-	# Upgrade LootDepositBox as armored cargo chute
+	# Upgrade LootDepositBox with Poly Haven utility_box_01 + glowing green intake bar
 	var deposit := get_node_or_null("Markers/Interactables/LootDepositBox")
 	if deposit != null and deposit.get_node_or_null("ModelRoot") == null:
 		var bm := Node3D.new()
 		bm.name = "ModelRoot"
 		deposit.add_child(bm)
-		_add_decor_box(bm, "ChuteHood", Vector3(1.10, 0.18, 1.48), Vector3(0, 0.56, 0), mat_steel)
-		_add_decor_box(bm, "RibFront", Vector3(1.06, 1.04, 0.10), Vector3(0, 0.0, 0.68), mat_steel)
-		_add_decor_box(bm, "RibBack", Vector3(1.06, 1.04, 0.10), Vector3(0, 0.0, -0.68), mat_steel)
-		_add_decor_box(bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.72), mat_chute_glow)
+		var dep_mesh := deposit.get_node_or_null("Mesh") as Node3D
+		if dep_mesh:
+			dep_mesh.visible = false
+		var ubox := LootModelFactory.instantiate_normalized_gltf(
+			"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 1.35, true, false
+		)
+		if ubox != null:
+			ubox.position = Vector3(0.0, -0.55, 0.0)
+			bm.add_child(ubox)
+		_add_decor_box(bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.62), mat_chute_glow)
 
-	# Storage Room: crates, drums & cardboard boxes stacked ON TOP of StorageRack_1..4
+	# Storage Room: Poly Haven worn_metal_rack + crates, cardboard boxes & metal drum (NavMesh-safe)
 	var storage_props := get_node_or_null("PropPlaceholders/StorageProps")
 	if storage_props != null:
 		var idx := 0
@@ -370,13 +382,44 @@ func _build_environmental_storytelling() -> void:
 			var rm := Node3D.new()
 			rm.name = "DecorRoot"
 			rack.add_child(rm)
-			_add_decor_box(rm, "CrateA", Vector3(0.72, 0.52, 0.82), Vector3(0, 1.46, -1.2), mat_wood, Vector3(0, 6.0 * (1 if idx % 2 == 0 else -1), 0))
-			_add_decor_box(rm, "CardboardA", Vector3(0.56, 0.42, 0.60), Vector3(0.05, 1.41, 0.0), mat_cardboard, Vector3(0, -10.0, 0))
-			_add_decor_box(rm, "CardboardB", Vector3(0.42, 0.32, 0.44), Vector3(-0.04, 1.78, 0.06), mat_cardboard, Vector3(0, 14.0, 0))
-			_add_decor_cyl(rm, "MetalDrum", 0.34, 0.76, Vector3(0, 1.58, 1.25), mat_drum, Vector3.ZERO, 10)
-			_add_decor_cyl(rm, "DrumBand", 0.352, 0.14, Vector3(0, 1.58, 1.25), mat_hazard, Vector3.ZERO, 10)
+			var ph_mesh := rack.get_node_or_null("Mesh") as Node3D
+			var rack_gltf := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/worn_metal_rack/worn_metal_rack_1k.gltf", 2.4, true, false
+			)
+			if rack_gltf != null:
+				if ph_mesh:
+					ph_mesh.visible = false
+				rack_gltf.position = Vector3(0.0, -1.2, 0.0)
+				rack_gltf.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+				rm.add_child(rack_gltf)
+			var crate := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.78, true, false
+			)
+			if crate != null:
+				crate.position = Vector3(0.0, 0.92, -0.75)
+				crate.rotation_degrees = Vector3(0.0, 12.0 * (1 if idx % 2 == 0 else -1), 0.0)
+				rm.add_child(crate)
+			else:
+				_add_decor_box(rm, "CrateA", Vector3(0.72, 0.52, 0.82), Vector3(0, 1.46, -1.2), mat_wood)
+			var cbox := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf", 0.58, true, false
+			)
+			if cbox != null:
+				cbox.position = Vector3(0.04, 0.92, 0.15)
+				cbox.rotation_degrees = Vector3(0.0, -14.0 if idx % 2 == 0 else 18.0, 0.0)
+				rm.add_child(cbox)
+			else:
+				_add_decor_box(rm, "CardboardA", Vector3(0.56, 0.42, 0.60), Vector3(0.05, 1.41, 0.0), mat_cardboard)
+			var barrel := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.88, true, false
+			)
+			if barrel != null:
+				barrel.position = Vector3(0.0, -1.2, 1.85 if idx % 2 == 0 else -1.85)
+				rm.add_child(barrel)
+			else:
+				_add_decor_cyl(rm, "MetalDrum", 0.34, 0.76, Vector3(0, 1.58, 1.25), mat_drum, Vector3.ZERO, 10)
 
-	# Server Room: blinking green/red LED strips on ServerRack_1..4
+	# Server Room: animated green/red LED strips + wall-mounted industrial boxes
 	var server_props := get_node_or_null("PropPlaceholders/ServerProps")
 	if server_props != null:
 		for rack in server_props.get_children():
@@ -388,7 +431,25 @@ func _build_environmental_storytelling() -> void:
 			_add_decor_box(sm, "LedStripG_R", Vector3(0.04, 1.85, 0.04), Vector3(0.52, 0.1, 1.2), _led_green_mat)
 			_add_decor_box(sm, "LedStripR_R", Vector3(0.04, 1.05, 0.04), Vector3(0.52, -0.1, -0.8), _led_red_mat)
 
-	# Office / Cafeteria: retro CRT monitor, keyboard & tucked chair per desk
+	var srv_wall_props := Node3D.new()
+	srv_wall_props.name = "ServerWallProps"
+	model_root.add_child(srv_wall_props)
+	var srv_pbox := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 0.95, true, false
+	)
+	if srv_pbox != null:
+		srv_pbox.position = Vector3(-17.45, 0.95, -10.2)
+		srv_pbox.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		srv_wall_props.add_child(srv_pbox)
+	var srv_ubox := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 1.0, true, false
+	)
+	if srv_ubox != null:
+		srv_ubox.position = Vector3(-17.45, 0.0, -7.8)
+		srv_ubox.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		srv_wall_props.add_child(srv_ubox)
+
+	# Office / Cafeteria: Poly Haven metal_office_desk, classic_laptop, SchoolChair_01 & cardboard box
 	var office_props := get_node_or_null("PropPlaceholders/OfficeProps")
 	if office_props != null:
 		var oidx := 0
@@ -397,13 +458,71 @@ func _build_environmental_storytelling() -> void:
 			var om := Node3D.new()
 			om.name = "DecorRoot"
 			desk.add_child(om)
-			_add_decor_box(om, "CrtBody", Vector3(0.52, 0.44, 0.46), Vector3(-0.35, 0.67, -0.18), mat_crt, Vector3(0, -12.0 if oidx % 2 == 0 else 10.0, 0))
-			_add_decor_box(om, "CrtScreen", Vector3(0.40, 0.30, 0.04), Vector3(-0.35, 0.69, 0.05), mat_screen, Vector3(0, -12.0 if oidx % 2 == 0 else 10.0, 0))
-			_add_decor_box(om, "Keyboard", Vector3(0.48, 0.04, 0.18), Vector3(-0.32, 0.47, 0.38), mat_steel)
-			# Low-poly chair tucked cleanly beneath/behind desk side
-			_add_decor_box(om, "ChairSeat", Vector3(0.48, 0.07, 0.46), Vector3(0.55, -0.02, 0.56), mat_steel)
-			_add_decor_box(om, "ChairBack", Vector3(0.48, 0.52, 0.07), Vector3(0.55, 0.28, 0.78), mat_steel)
-			_add_decor_cyl(om, "ChairPost", 0.04, 0.42, Vector3(0.55, -0.24, 0.56), mat_pipe, Vector3.ZERO, 6)
+			var desk_ph := desk.get_node_or_null("Mesh") as Node3D
+			var desk_gltf := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.85, true, false
+			)
+			if desk_gltf != null:
+				if desk_ph:
+					desk_ph.visible = false
+				desk_gltf.position = Vector3(0.0, -0.45, 0.0)
+				om.add_child(desk_gltf)
+			var laptop := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf", 0.42, true, false
+			)
+			if laptop != null:
+				laptop.position = Vector3(-0.32, 0.34, -0.05)
+				laptop.rotation_degrees = Vector3(0.0, -14.0 if oidx % 2 == 0 else 12.0, 0.0)
+				om.add_child(laptop)
+			else:
+				_add_decor_box(om, "CrtBody", Vector3(0.52, 0.44, 0.46), Vector3(-0.35, 0.67, -0.18), mat_crt)
+			if oidx % 2 == 0:
+				var desk_box := LootModelFactory.instantiate_normalized_gltf(
+					"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf", 0.42, true, false
+				)
+				if desk_box != null:
+					desk_box.position = Vector3(0.45, 0.34, -0.08)
+					desk_box.rotation_degrees = Vector3(0.0, 22.0, 0.0)
+					om.add_child(desk_box)
+			var chair := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/SchoolChair_01/SchoolChair_01_1k.gltf", 0.88, true, false
+			)
+			if chair != null:
+				chair.position = Vector3(0.15, -0.45, 0.72)
+				chair.rotation_degrees = Vector3(0.0, 180.0 + (10.0 if oidx % 2 == 0 else -12.0), 0.0)
+				om.add_child(chair)
+
+	# Central Hallway storytelling props (tucked clear of 4m corridors & NavMesh)
+	var hall_props := Node3D.new()
+	hall_props.name = "HallwayProps"
+	model_root.add_child(hall_props)
+	var wet_sign := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/WetFloorSign_01/WetFloorSign_01_1k.gltf", 0.68, true, false
+	)
+	if wet_sign != null:
+		wet_sign.name = "WetFloorSign"
+		wet_sign.position = Vector3(2.05, 0.0, 5.65)
+		wet_sign.rotation_degrees = Vector3(0.0, -24.0, 0.0)
+		hall_props.add_child(wet_sign)
+	var hall_barrel := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.90, true, false
+	)
+	if hall_barrel != null:
+		hall_barrel.position = Vector3(-5.25, 0.0, 11.25)
+		hall_props.add_child(hall_barrel)
+
+	# Dark steel baseboard/plinth trims to ground walls & CentralIsland solidly to floor
+	var base_grp := Node3D.new()
+	base_grp.name = "Baseboards"
+	model_root.add_child(base_grp)
+	var mat_base := _pmat("baseboard_steel", Color(0.08, 0.09, 0.11), 0.55, 0.68)
+	_add_decor_box(base_grp, "CentralIslandPlinth", Vector3(3.72, 0.16, 3.72), Vector3(0.0, 0.08, 4.0), mat_base)
+	_add_decor_box(base_grp, "HallWallBase_W", Vector3(0.08, 0.16, 12.0), Vector3(-5.78, 0.08, 6.0), mat_base)
+	_add_decor_box(base_grp, "HallWallBase_E", Vector3(0.08, 0.16, 12.0), Vector3(5.78, 0.08, 6.0), mat_base)
+	_add_decor_box(base_grp, "ElevWallBase_L_Hall", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 11.78), mat_base)
+	_add_decor_box(base_grp, "ElevWallBase_R_Hall", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 11.78), mat_base)
+	_add_decor_box(base_grp, "ElevWallBase_L_In", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 12.22), mat_base)
+	_add_decor_box(base_grp, "ElevWallBase_R_In", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 12.22), mat_base)
 
 	# Overhead ceiling conduit pipes in Server Room & Central Hallway (zero NavMesh impact)
 	var pipe_grp := Node3D.new()

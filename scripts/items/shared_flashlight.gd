@@ -90,9 +90,39 @@ func _ready() -> void:
 		global_rotation = synced_rotation
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
+	_mount_polyhaven_flashlight()
 	_setup_charge_hum_player()
 	_apply_physics_mode()
 	_update_light_visuals(0.0)
+
+
+func _mount_polyhaven_flashlight() -> void:
+	var mroot := get_node_or_null("VisualPivot/ModelRoot") as Node3D
+	if mroot == null or mroot.get_node_or_null("PolyHavenFlashlight") != null:
+		return
+	const FL_PATH := "res://assets/models/polyhaven/vintage_flashlight/vintage_flashlight_1k.gltf"
+	var fl_model := LootModelFactory.instantiate_normalized_gltf(FL_PATH, 0.34, false, false)
+	if fl_model == null:
+		return
+	fl_model.name = "PolyHavenFlashlight"
+	var bounds := LootModelFactory.get_combined_aabb(fl_model)
+	if bounds.size.x >= bounds.size.y and bounds.size.x >= bounds.size.z:
+		fl_model.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	elif bounds.size.y > bounds.size.z:
+		fl_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	mroot.add_child(fl_model)
+	for hide_name: String in ["BodyMesh", "TailCapMesh", "GripBandMesh", "GripRing1", "GripRing2", "GripRing3", "HeadMesh", "BezelRingMesh"]:
+		var node := mroot.get_node_or_null(hide_name) as CanvasItem
+		if node == null:
+			var n3d := mroot.get_node_or_null(hide_name) as Node3D
+			if n3d != null:
+				n3d.visible = false
+	if lens_mesh:
+		lens_mesh.position = Vector3(0.0, 0.0, -0.172)
+	if thumb_switch:
+		thumb_switch.position = Vector3(0.0, 0.036, -0.042)
+	if battery_led:
+		battery_led.position = Vector3(0.0, 0.036, 0.088)
 
 
 func _setup_charge_hum_player() -> void:

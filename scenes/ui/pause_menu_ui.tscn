@@ -70,7 +70,7 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
 theme_override_font_sizes/font_size = 40
-text = "PAUSED"
+text = "JEDA"
 horizontal_alignment = 1
 
 [node name="HSeparator" type="HSeparator" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
@@ -83,7 +83,7 @@ mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
 theme_override_font_sizes/font_size = 20
-text = "RESUME"
+text = "LANJUTKAN"
 
 [node name="TutorialButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 44)
@@ -91,7 +91,7 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 20
-text = "TUTORIAL"
+text = "PANDUAN"
 
 [node name="OptionsButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 44)
@@ -99,7 +99,7 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 20
-text = "OPTIONS"
+text = "PENGATURAN"
 
 [node name="MainMenuButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 44)
@@ -108,7 +108,7 @@ mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.58, 0.82, 0.98, 1)
 theme_override_font_sizes/font_size = 20
-text = "BACK TO MAIN MENU"
+text = "KEMBALI KE MENU UTAMA"
 
 [node name="ExitButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 44)
@@ -117,7 +117,7 @@ mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_hover_color = Color(1, 0.45, 0.42, 1)
 theme_override_font_sizes/font_size = 20
-text = "EXIT"
+text = "KELUAR"
 
 [node name="TutorialModal" parent="." instance=ExtResource("4_tutorial")]
 visible = false

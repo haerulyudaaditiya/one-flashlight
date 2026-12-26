@@ -73,7 +73,7 @@ theme_override_constants/separation = 12
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94, 0.74, 0.30, 1)
 theme_override_font_sizes/font_size = 13
-text = "SHIFT // SECTOR 04"
+text = "SHIFT MALAM // SEKTOR 04"
 
 [node name="TitleLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
 layout_mode = 2
@@ -98,7 +98,7 @@ mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
 theme_override_font_sizes/font_size = 22
-text = "PLAY"
+text = "MAIN"
 alignment = 0
 
 [node name="TutorialButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
@@ -107,7 +107,7 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 22
-text = "TUTORIAL"
+text = "PANDUAN"
 alignment = 0
 
 [node name="OptionsButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
@@ -116,7 +116,7 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_font_sizes/font_size = 22
-text = "OPTIONS"
+text = "PENGATURAN"
 alignment = 0
 
 [node name="ExitButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
@@ -126,7 +126,7 @@ mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_hover_color = Color(1, 0.45, 0.42, 1)
 theme_override_font_sizes/font_size = 22
-text = "EXIT"
+text = "KELUAR"
 alignment = 0
 
 [node name="PlayPanel" type="PanelContainer" parent="Margin"]
@@ -163,13 +163,13 @@ theme_override_constants/separation = 10
 custom_minimum_size = Vector2(88, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "Nickname"
+text = "Nama"
 
 [node name="NickInput" type="LineEdit" parent="Margin/PlayPanel/Inner/VBox/NickRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-placeholder_text = "YourNick"
+placeholder_text = "NamaPemain"
 max_length = 20
 
 [node name="SkinRow" type="HBoxContainer" parent="Margin/PlayPanel/Inner/VBox"]
@@ -180,7 +180,7 @@ theme_override_constants/separation = 10
 custom_minimum_size = Vector2(88, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "Skin"
+text = "Seragam"
 
 [node name="SkinInput" type="OptionButton" parent="Margin/PlayPanel/Inner/VBox/SkinRow"]
 layout_mode = 2
@@ -193,7 +193,7 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
 theme_override_font_sizes/font_size = 20
-text = "PLAY SOLO"
+text = "MAIN SOLO"
 
 [node name="HSepLan" type="HSeparator" parent="Margin/PlayPanel/Inner/VBox"]
 layout_mode = 2
@@ -210,7 +210,7 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.58, 0.82, 0.98, 1)
 theme_override_font_sizes/font_size = 18
-text = "HOST LAN"
+text = "BUAT ROOM LAN"
 
 [node name="JoinRow" type="HBoxContainer" parent="Margin/PlayPanel/Inner/VBox"]
 layout_mode = 2
@@ -229,7 +229,7 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.58, 0.82, 0.98, 1)
 theme_override_font_sizes/font_size = 17
-text = "JOIN LAN"
+text = "GABUNG LAN"
 
 [node name="HostIpHintLabel" type="Label" parent="Margin/PlayPanel/Inner/VBox"]
 visible = false

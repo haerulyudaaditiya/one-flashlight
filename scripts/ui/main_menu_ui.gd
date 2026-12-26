@@ -6,7 +6,8 @@ signal host_pressed(nickname: String, skin: String)
 signal join_pressed(nickname: String, skin: String, address: String)
 signal quit_pressed
 
-const SKIN_OPTIONS: Array[String] = ["Blue", "Yellow", "Green", "Red"]
+const SKIN_LABELS: Array[String] = ["Biru", "Kuning", "Hijau", "Merah"]
+const SKIN_IDS: Array[String] = ["blue", "yellow", "green", "red"]
 
 @onready var root_menu_panel: PanelContainer = $Margin/RootMenuPanel
 @onready var play_panel: PanelContainer = $Margin/PlayPanel
@@ -24,7 +25,7 @@ const SKIN_OPTIONS: Array[String] = ["Blue", "Yellow", "Green", "Red"]
 
 func _ready() -> void:
 	skin_input.clear()
-	for skin_name in SKIN_OPTIONS:
+	for skin_name in SKIN_LABELS:
 		skin_input.add_item(skin_name)
 	skin_input.select(0)
 	if address_input and address_input.text.strip_edges().is_empty():
@@ -132,7 +133,8 @@ func set_lan_ip_hint(ip: String) -> void:
 
 
 func get_skin() -> String:
-	return skin_input.get_item_text(skin_input.selected).to_lower()
+	var idx := clampi(skin_input.selected, 0, SKIN_IDS.size() - 1)
+	return SKIN_IDS[idx]
 
 
 func _on_play_button_pressed() -> void:
