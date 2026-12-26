@@ -28,3 +28,13 @@ Thumbs.db
 # Editor
 .vscode/
 *.code-workspace
+
+# --- Local AI Agent Skills, MCP & Build Artifacts ---
+.godot/
+.agents/
+skills-lock.json
+.mcp.json
+addons/godot_ai/
+builds/
+*.exe
+*.pck
