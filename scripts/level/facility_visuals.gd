@@ -18,6 +18,10 @@ var _prop_mats: Dictionary = {}
 var _surged_lights: Dictionary = {}
 var _surge_spark_mat: StandardMaterial3D = null
 var _cable_emissive_mat: StandardMaterial3D = null
+var _evacuation_lighting: bool = false
+var _evac_lights: Array[OmniLight3D] = []
+var _evac_orig_colors: Dictionary = {}
+var _evac_orig_energies: Dictionary = {}
 
 
 func _ready() -> void:
@@ -61,6 +65,43 @@ func _cache_emergency_lights() -> void:
 		_base_lab1_energy = _light_lab1.light_energy
 	if _light_tunnel_w:
 		_base_tunnel_w_energy = _light_tunnel_w.light_energy
+	_evac_lights.clear()
+	_evac_orig_colors.clear()
+	_evac_orig_energies.clear()
+	var evac_names: Array[String] = [
+		"HallwayFrontLight",
+		"HallwayEmergencyLight1",
+		"HallwayEmergencyLight2",
+		"LabB04EmergencyLight1",
+		"LabB04EmergencyLight2",
+		"TunnelLightWest",
+		"TunnelLightEast",
+		"StorageWorkLight",
+		"ServerRoomWorkLight",
+		"OfficeWorkLight",
+		"TunnelCrossLight",
+		"CCTVLight1",
+	]
+	for lname in evac_names:
+		var light_node := get_node_or_null("Lighting/" + lname) as OmniLight3D
+		if light_node != null:
+			_evac_lights.append(light_node)
+			_evac_orig_colors[lname] = light_node.light_color
+			_evac_orig_energies[lname] = light_node.light_energy
+
+
+func set_evacuation_lighting(active: bool) -> void:
+	_evacuation_lighting = active
+	if active:
+		return
+	for light_node in _evac_lights:
+		if light_node == null:
+			continue
+		var lname := light_node.name
+		if _evac_orig_colors.has(lname):
+			light_node.light_color = _evac_orig_colors[lname]
+		if _evac_orig_energies.has(lname):
+			light_node.light_energy = float(_evac_orig_energies[lname])
 
 
 func _process(delta: float) -> void:
@@ -72,37 +113,51 @@ func _process(delta: float) -> void:
 		else:
 			_surged_lights[lname_var] = left
 
-	# Slow dual-sine emergency flicker (<= 1.8 Hz, WCAG-safe).
-	if _light_front:
-		if _surged_lights.has("HallwayFrontLight"):
-			_light_front.light_energy = _get_surge_energy("HallwayFrontLight", _base_front_energy)
-		else:
-			var f := 0.86 + 0.14 * sin(_flicker_time * 3.1)
-			_light_front.light_energy = _base_front_energy * f
-	if _light_emg1:
-		if _surged_lights.has("HallwayEmergencyLight1"):
-			_light_emg1.light_energy = _get_surge_energy("HallwayEmergencyLight1", _base_emg1_energy)
-		else:
-			var e1 := 0.82 + 0.18 * sin(_flicker_time * 4.7 + 1.2)
-			_light_emg1.light_energy = _base_emg1_energy * e1
-	if _light_emg2:
-		if _surged_lights.has("HallwayEmergencyLight2"):
-			_light_emg2.light_energy = _get_surge_energy("HallwayEmergencyLight2", _base_emg2_energy)
-		else:
-			var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
-			_light_emg2.light_energy = _base_emg2_energy * e2
-	if _light_lab1:
-		if _surged_lights.has("LabB04EmergencyLight1"):
-			_light_lab1.light_energy = _get_surge_energy("LabB04EmergencyLight1", _base_lab1_energy)
-		else:
-			var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
-			_light_lab1.light_energy = _base_lab1_energy * lb
-	if _light_tunnel_w:
-		if _surged_lights.has("TunnelLightWest"):
-			_light_tunnel_w.light_energy = _get_surge_energy("TunnelLightWest", _base_tunnel_w_energy)
-		else:
-			var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
-			_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
+	# Slow dual-sine emergency flicker (<= 1.8 Hz, WCAG-safe) or evacuation crimson pulse.
+	if _evacuation_lighting:
+		var evac_pulse := 0.65 + 0.65 * (0.5 + 0.5 * sin(_flicker_time * 4.8))
+		var evac_col := Color(1.0, 0.14, 0.10, 1.0)
+		for light_node in _evac_lights:
+			if light_node == null:
+				continue
+			var lname := light_node.name
+			var orig_e := float(_evac_orig_energies.get(lname, light_node.light_energy))
+			light_node.light_color = evac_col
+			if _surged_lights.has(lname):
+				light_node.light_energy = _get_surge_energy(lname, orig_e)
+			else:
+				light_node.light_energy = orig_e * evac_pulse
+	else:
+		if _light_front:
+			if _surged_lights.has("HallwayFrontLight"):
+				_light_front.light_energy = _get_surge_energy("HallwayFrontLight", _base_front_energy)
+			else:
+				var f := 0.86 + 0.14 * sin(_flicker_time * 3.1)
+				_light_front.light_energy = _base_front_energy * f
+		if _light_emg1:
+			if _surged_lights.has("HallwayEmergencyLight1"):
+				_light_emg1.light_energy = _get_surge_energy("HallwayEmergencyLight1", _base_emg1_energy)
+			else:
+				var e1 := 0.82 + 0.18 * sin(_flicker_time * 4.7 + 1.2)
+				_light_emg1.light_energy = _base_emg1_energy * e1
+		if _light_emg2:
+			if _surged_lights.has("HallwayEmergencyLight2"):
+				_light_emg2.light_energy = _get_surge_energy("HallwayEmergencyLight2", _base_emg2_energy)
+			else:
+				var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
+				_light_emg2.light_energy = _base_emg2_energy * e2
+		if _light_lab1:
+			if _surged_lights.has("LabB04EmergencyLight1"):
+				_light_lab1.light_energy = _get_surge_energy("LabB04EmergencyLight1", _base_lab1_energy)
+			else:
+				var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
+				_light_lab1.light_energy = _base_lab1_energy * lb
+		if _light_tunnel_w:
+			if _surged_lights.has("TunnelLightWest"):
+				_light_tunnel_w.light_energy = _get_surge_energy("TunnelLightWest", _base_tunnel_w_energy)
+			else:
+				var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
+				_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
 	if _led_red_mat:
@@ -132,6 +187,7 @@ func trigger_light_surge(light_name: String, duration: float = 6.0) -> bool:
 
 func clear_all_surges() -> void:
 	_surged_lights.clear()
+	set_evacuation_lighting(false)
 	if _light_front:
 		_light_front.light_energy = _base_front_energy
 	if _light_emg1:

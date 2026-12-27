@@ -790,10 +790,10 @@ func _handle_flashlight_and_interact() -> void:
 			locker.request_toggle_hide.rpc_id(1)
 		elif target is PowerBreaker:
 			(target as PowerBreaker).request_activate.rpc_id(1)
-		elif target is Gremlin:
-			(target as Gremlin).request_shoo.rpc_id(1)
-		elif target is Area3D and (target as Area3D).get_parent() is Gremlin:
-			((target as Area3D).get_parent() as Gremlin).request_shoo.rpc_id(1)
+		elif target is StoryFile and round_mgr != null:
+			round_mgr.request_collect_story_file.rpc_id(1, (target as StoryFile).file_id)
+		elif target is TransmissionTerminal and round_mgr != null:
+			round_mgr.request_start_transmission.rpc_id(1)
 		elif target is LootItem and carried_loot_name.is_empty():
 			(target as LootItem).request_pickup.rpc_id(1)
 		elif target is LoreNote and round_mgr != null:
@@ -804,10 +804,8 @@ func _handle_flashlight_and_interact() -> void:
 			round_mgr.request_collect_lore_note.rpc_id(1, note.note_id)
 		elif target is Node and (target as Node).name == &"LootDepositBox" and round_mgr != null:
 			round_mgr.request_deposit_loot.rpc_id(1)
-		elif target is Node and (target as Node).name == &"UpgradeTerminal":
-			var lvl := get_node_or_null("/root/Level")
-			if lvl != null and lvl.has_method("open_upgrade_shop"):
-				lvl.open_upgrade_shop()
+		elif target is Node and (target as Node).name == &"EmergencyLocker" and round_mgr != null:
+			round_mgr.request_claim_emergency_locker.rpc_id(1)
 		elif target is CctvMonitor:
 			(target as CctvMonitor).request_next_channel.rpc_id(1)
 		elif target is Node and (target as Node).name == &"ExtractButton" and round_mgr != null:
@@ -887,8 +885,16 @@ func get_interact_prompt() -> String:
 		if brk.is_activated:
 			return "Power Breaker Aktif (Lab B-04 Terbuka)"
 		return "[E] Nyalakan Power Breaker Lab B-04"
-	if target is Gremlin or (target is Area3D and (target as Area3D).get_parent() is Gremlin):
-		return "[E] Usir Gremlin!"
+	if target is StoryFile:
+		return "[E] Ambil %s (+250)" % (target as StoryFile).display_title
+	if target is TransmissionTerminal and round_mgr != null:
+		if round_mgr.transmission_complete:
+			return "Transmisi Bukti Selesai (100%)"
+		if round_mgr.transmission_active:
+			return "Mengunggah Bukti PROYEK B-04... %d%%" % roundi(round_mgr.transmission_progress * 100.0)
+		if round_mgr.evacuation_active:
+			return "[E] Unggah Bukti PROYEK B-04 (15 detik)"
+		return "Terminal Transmisi Offline (Butuh 3 Berkas B-04)"
 	if target is CctvMonitor:
 		return "[E] Ganti Kamera CCTV (%s)" % (target as CctvMonitor).get_channel_name()
 	if target is Area3D and (target as Area3D).name == &"ReviveArea":
@@ -921,14 +927,16 @@ func get_interact_prompt() -> String:
 			if not carried_loot_name.is_empty():
 				return "[E] Setor %s (+%d)" % [carried_loot_name, carried_loot_value]
 			return "Bawa loot ke sini untuk setor"
-		if tname == &"UpgradeTerminal":
-			return "[E] Buka Terminal Upgrade"
+		if tname == &"EmergencyLocker" and round_mgr != null:
+			return "Loker Darurat Kosong" if round_mgr.emergency_locker_claimed else "[E] Ambil Suplai Darurat (2 Flare)"
 		if tname == &"ExtractButton" and round_mgr != null:
-			if round_mgr.current_score < round_mgr.quota_score:
-				return "Kuota belum tercapai (%d / %d)" % [round_mgr.current_score, round_mgr.quota_score]
+			if not round_mgr.can_extract_now():
+				if round_mgr.current_act <= 1:
+					return "Listrik mati. Nyalakan Power Breaker dahulu"
+				return "Kumpulkan Berkas B-04 (%d / 3) untuk evakuasi" % round_mgr.story_files_collected
 			if not round_mgr.are_all_alive_players_in_safe_zone():
 				return "Tunggu semua rekan masuk Safe Elevator"
-			return "[E] EXTRACT (Selesaikan Shift)"
+			return "[E] EXTRACT (Evakuasi Lift)"
 	return ""
 
 

@@ -73,7 +73,6 @@ func _ready() -> void:
 
 	if round_manager:
 		round_manager.round_state_changed.connect(_on_round_state_changed)
-		round_manager.meta_state_changed.connect(_on_meta_state_changed)
 		round_manager.lore_state_changed.connect(_on_lore_state_changed)
 		round_manager.damage_flash_requested.connect(_on_damage_flash_requested)
 		round_manager.jumpscare_requested.connect(_on_jumpscare_requested)
@@ -81,10 +80,6 @@ func _ready() -> void:
 			round_manager.panic_ping_received.connect(game_hud.add_panic_ping)
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
-		game_hud.next_shift_pressed.connect(_on_next_shift_pressed)
-		game_hud.upgrade_shop_pressed.connect(open_upgrade_shop)
-		game_hud.upgrade_buy_requested.connect(_on_upgrade_buy_requested)
-		game_hud.upgrade_shop_closed.connect(_update_mouse_mode)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
 		game_hud.lore_modal_closed.connect(_update_mouse_mode)
 		game_hud.dossier_closed.connect(_on_dossier_closed)
@@ -271,7 +266,15 @@ func _process(delta: float) -> void:
 				round_manager.flare_count if round_manager else 0,
 				has_radar,
 				radar_dist,
-				fl_overheated
+				fl_overheated,
+				round_manager.current_act if round_manager else 1,
+				round_manager.story_files_collected if round_manager else 0,
+				RoundManager.TOTAL_STORY_FILES,
+				round_manager.evacuation_active if round_manager else false,
+				round_manager.evacuation_timer if round_manager else RoundManager.EVACUATION_DURATION,
+				round_manager.transmission_active if round_manager else false,
+				round_manager.transmission_progress if round_manager else 0.0,
+				round_manager.transmission_complete if round_manager else false
 			)
 			if local_player != null:
 				game_hud.update_panic_pings(delta, local_player.get_camera(), local_player.global_position)
@@ -279,20 +282,38 @@ func _process(delta: float) -> void:
 				_flashlight_claimed_this_shift = true
 			var breaker_node := get_node_or_null("Environment/FacilityMap/Markers/Interactables/PowerBreaker") as PowerBreaker
 			var breaker_active := breaker_node != null and breaker_node.is_activated
-			var cur_score := round_manager.current_score if round_manager else 0
-			var cur_quota := round_manager.quota_score if round_manager else 600
+			var cur_act := round_manager.current_act if round_manager else 1
+			var files_cnt := round_manager.story_files_collected if round_manager else 0
+			var evac_on := round_manager.evacuation_active if round_manager else false
+			var tx_on := round_manager.transmission_active if round_manager else false
+			var tx_done := round_manager.transmission_complete if round_manager else false
 			if _lift_stage_b_active or not _flashlight_claimed_this_shift:
-				game_hud.update_objective("Ambil Senter UV-B04 [E] di dalam lift", false)
-			elif cur_score >= cur_quota:
-				game_hud.update_objective("Kuota terpenuhi. Kembali ke lift dan aktifkan tuas ekstraksi.", true)
-			elif not breaker_active:
-				game_hud.update_objective("Nyalakan Power Breaker (Ikuti lampu merah koridor)", false)
+				game_hud.update_objective("Ambil Senter UV-B04 [E] di dalam lift.", false)
+			elif evac_on:
+				if tx_done:
+					game_hud.update_objective("Transmisi selesai! Lari ke Lift dan tekan EXTRACT.", true)
+				elif tx_on:
+					game_hud.update_objective("Bertahan! Tunggu transmisi 100% lalu lari ke Lift.", false)
+				else:
+					game_hud.update_objective("Kembali ke Lift, atau unggah bukti di Ruang CCTV (TX).", true)
+			elif cur_act <= 1 or not breaker_active:
+				game_hud.update_objective("Babak 1: Ikuti kabel amber ke Power Breaker.", false)
 			else:
-				game_hud.update_objective("Penuhi kuota aset (%d/%d) lalu kembali ke lift." % [cur_score, cur_quota], false)
+				game_hud.update_objective("Babak 2: Amankan berkas B-04 (%d/3) pada Denah [M]." % files_cnt, false)
 			if local_player != null:
 				var nav_cam := local_player.get_camera()
 				var nav_fwd := -nav_cam.global_transform.basis.z if nav_cam != null else -local_player.global_transform.basis.z
-				game_hud.update_navigation(local_player.global_position, nav_fwd, breaker_active)
+				var collected_ids: Array[String] = round_manager.collected_story_file_ids if round_manager != null else []
+				game_hud.update_navigation(
+					local_player.global_position,
+					nav_fwd,
+					breaker_active,
+					cur_act,
+					collected_ids,
+					evac_on,
+					tx_on,
+					tx_done
+				)
 			var is_downed_now := local_player != null and local_player.is_downed and round_manager != null and not round_manager.is_round_ended()
 			game_hud.set_downed_bodycam(is_downed_now)
 			var is_injured_now := local_player != null and local_player.solo_injured and round_manager != null and not round_manager.is_round_ended()
@@ -360,6 +381,8 @@ func _reset_session_ui() -> void:
 			fm_reset.call("set_elevator_doors_closed", false, false)
 		if fm_reset.has_method("set_elevator_descent_flash"):
 			fm_reset.call("set_elevator_descent_flash", false, 0.0)
+		if fm_reset.has_method("set_evacuation_lighting"):
+			fm_reset.call("set_evacuation_lighting", false)
 	if psx_post_fx != null:
 		psx_post_fx.set_terror_intensity(0.0)
 	_hide_player_list()
@@ -375,7 +398,6 @@ func _reset_session_ui() -> void:
 		game_hud.hide_radio_briefing()
 		game_hud.close_lore_note()
 		game_hud.close_dossier()
-		game_hud.close_upgrade_shop()
 		game_hud.set_facility_map_open(false)
 		game_hud.set_solo_injured(false)
 		game_hud.clear_panic_pings()
@@ -564,12 +586,6 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
-	if game_hud != null and game_hud.is_upgrade_shop_open():
-		if event.is_action_pressed("pause"):
-			close_upgrade_shop()
-			get_viewport().set_input_as_handled()
-		return
-
 	if game_hud != null and game_hud.is_dossier_open():
 		var is_tab_close := event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_TAB
 		if event.is_action_pressed("pause") or is_tab_close:
@@ -738,23 +754,24 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 	if game_hud == null:
 		return
 	var intel_count := round_manager.get_intel_count() if round_manager != null else 0
+	var story_cnt := round_manager.story_files_collected if round_manager != null else 0
+	var tx_done := round_manager.transmission_complete if round_manager != null else false
+	var ending_t := round_manager.last_ending_type if round_manager != null else ""
 	var funny_titles: Array = round_manager.compute_funny_titles() if round_manager != null else []
 	if state == RoundManager.RoundState.VICTORY:
 		_was_in_playing_round = false
 		_jumpscare_active = false
 		_pending_gameover_data.clear()
 		game_hud.set_jumpscare_mode(false)
-		var inter_shift := round_manager != null and round_manager.is_inter_shift()
-		var shift_num := round_manager.current_shift if round_manager != null else 1
-		var earned := round_manager.last_shift_credits_earned if round_manager != null else 0
-		var total_cred := round_manager.team_credits if round_manager != null else 0
 		var final_titles := funny_titles
-		if round_manager != null and not inter_shift and not round_manager.cumulative_stats.is_empty():
+		if round_manager != null and not round_manager.cumulative_stats.is_empty():
 			final_titles = round_manager.compute_funny_titles(round_manager.cumulative_stats)
 		game_hud.show_end_round(
 			true, score, quota, round_time, multiplayer.is_server(),
 			intel_count, RoundManager.TOTAL_LORE_NOTES, final_titles,
-			inter_shift, shift_num, RoundManager.MAX_SHIFTS, earned, total_cred
+			false, 1, 1, 0, 0,
+			ending_t if not ending_t.is_empty() else ("transmission" if tx_done else "contract"),
+			story_cnt, RoundManager.TOTAL_STORY_FILES, tx_done
 		)
 	elif state == RoundManager.RoundState.GAME_OVER:
 		_was_in_playing_round = false
@@ -767,10 +784,20 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 				"intel_count": intel_count,
 				"intel_total": RoundManager.TOTAL_LORE_NOTES,
 				"funny_titles": funny_titles,
+				"ending_type": ending_t if not ending_t.is_empty() else "lost_contact",
+				"story_files_collected": story_cnt,
+				"story_files_total": RoundManager.TOTAL_STORY_FILES,
+				"transmission_complete": tx_done,
 			}
 			return
 		game_hud.set_jumpscare_mode(false)
-		game_hud.show_end_round(false, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES, funny_titles)
+		game_hud.show_end_round(
+			false, score, quota, round_time, multiplayer.is_server(),
+			intel_count, RoundManager.TOTAL_LORE_NOTES, funny_titles,
+			false, 1, 1, 0, 0,
+			ending_t if not ending_t.is_empty() else "lost_contact",
+			story_cnt, RoundManager.TOTAL_STORY_FILES, tx_done
+		)
 	else:
 		_jumpscare_active = false
 		_jumpscare_timer = 0.0
@@ -781,13 +808,7 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 			if not _was_in_playing_round:
 				_was_in_playing_round = true
 				_flashlight_claimed_this_shift = false
-				var cur_shift := round_manager.current_shift if round_manager != null else 1
-				if cur_shift == 2:
-					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 02/03]: Kuota dinaikkan ke 1.5x. Entitas sekunder terdeteksi mengambil peralatan yang dilepas. Jaga penguasaan senter.")
-				elif cur_shift >= 3:
-					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 03/03]: Shift terakhir. Kuota 2.0x; gangguan kelistrikan meningkat. Selesaikan kontrak operasional.")
-				else:
-					start_elevator_descent_intro(false)
+				start_elevator_descent_intro(false)
 		else:
 			_was_in_playing_round = false
 			game_hud.hide_radio_briefing()
@@ -826,7 +847,12 @@ func _finish_jumpscare() -> void:
 				bool(_pending_gameover_data.get("can_retry", true)),
 				int(_pending_gameover_data.get("intel_count", 0)),
 				int(_pending_gameover_data.get("intel_total", RoundManager.TOTAL_LORE_NOTES)),
-				_pending_gameover_data.get("funny_titles", [])
+				_pending_gameover_data.get("funny_titles", []),
+				false, 1, 1, 0, 0,
+				str(_pending_gameover_data.get("ending_type", "lost_contact")),
+				int(_pending_gameover_data.get("story_files_collected", 0)),
+				int(_pending_gameover_data.get("story_files_total", RoundManager.TOTAL_STORY_FILES)),
+				bool(_pending_gameover_data.get("transmission_complete", false))
 			)
 	_pending_gameover_data.clear()
 	if AudioManager != null:
@@ -837,36 +863,6 @@ func _finish_jumpscare() -> void:
 func _on_end_play_again_pressed() -> void:
 	if round_manager != null and multiplayer.has_multiplayer_peer():
 		round_manager.request_retry_round.rpc_id(1)
-
-
-func _on_next_shift_pressed() -> void:
-	if game_hud != null:
-		game_hud.close_upgrade_shop()
-	if round_manager != null and multiplayer.has_multiplayer_peer():
-		round_manager.request_next_shift.rpc_id(1)
-
-
-func open_upgrade_shop() -> void:
-	if game_hud == null or round_manager == null:
-		return
-	game_hud.open_upgrade_shop(round_manager.team_credits, round_manager.upgrades, round_manager.flare_count)
-	_update_mouse_mode()
-
-
-func close_upgrade_shop() -> void:
-	if game_hud != null and game_hud.is_upgrade_shop_open():
-		game_hud.close_upgrade_shop()
-		_update_mouse_mode()
-
-
-func _on_upgrade_buy_requested(upgrade_id: String) -> void:
-	if round_manager != null and multiplayer.has_multiplayer_peer():
-		round_manager.request_buy_upgrade.rpc_id(1, upgrade_id)
-
-
-func _on_meta_state_changed(_shift: int, credits: int, _earned: int, upgrades_dict: Dictionary, flares: int) -> void:
-	if game_hud != null and game_hud.is_upgrade_shop_open():
-		game_hud.refresh_upgrade_shop(credits, upgrades_dict, flares)
 
 
 func _get_nearest_heavy_loot_distance(from_pos: Vector3) -> float:
@@ -1016,7 +1012,7 @@ func _open_lift_after_opening() -> void:
 	if AudioManager != null:
 		AudioManager.play_sfx_2d(&"sfx_elevator_ding", 0.0, -1.0)
 	if game_hud != null:
-		game_hud.show_radio_briefing(5.5, "PUSAT: Pintu terbuka. Nyalakan Power Breaker untuk membuka Lab B-04, penuhi kuota aset, lalu kembali ke lift.")
+		game_hud.show_radio_briefing(5.5, "PUSAT: Pintu terbuka. Ikuti kabel amber di lantai ke Power Breaker untuk mengaktifkan daya sektor B-04.")
 
 
 func finish_elevator_descent_intro() -> void:
@@ -1027,8 +1023,7 @@ func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
-	var shopping := game_hud != null and game_hud.is_upgrade_shop_open()
-	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore or reading_dossier or shopping or _elevator_intro_active
+	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore or reading_dossier or _elevator_intro_active
 
 
 func is_camera_input_blocked() -> bool:
@@ -1087,14 +1082,12 @@ func _update_mouse_mode() -> void:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
-	var shopping := game_hud != null and game_hud.is_upgrade_shop_open()
 	var ui_requires_cursor := (
 		main_menu.is_menu_visible()
 		or pause_menu.is_menu_visible()
 		or ended
 		or reading_lore
 		or reading_dossier
-		or shopping
 		or not multiplayer.has_multiplayer_peer()
 	)
 	if ui_requires_cursor:

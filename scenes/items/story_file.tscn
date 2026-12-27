@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/story_file.gd" id="1_story"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_Stand"]
+size = Vector3(0.24, 0.89, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Case"]
+albedo_color = Color(0.18, 0.21, 0.25, 1)
+metallic = 0.55
+roughness = 0.46
+
+[sub_resource type="BoxMesh" id="BoxMesh_Case"]
+material = SubResource("Mat_Case")
+size = Vector3(0.34, 0.12, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_GlowStrip"]
+size = Vector3(0.36, 0.04, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_StoryFile"]
+size = Vector3(0.55, 0.5, 0.55)
+
+[node name="StoryFile" type="StaticBody3D"]
+visible = false
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_story")
+
+[node name="StandMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.505, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Stand")
+
+[node name="CaseMesh" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Case")
+
+[node name="GlowStrip" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0.11)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_GlowStrip")
+
+[node name="BeaconLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, 0)
+light_color = Color(0.22, 0.92, 1, 1)
+light_energy = 0.85
+shadow_enabled = false
+omni_range = 2.6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_StoryFile")
+disabled = true
+
+[node name="WorldLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
+billboard = 1
+modulate = Color(0.22, 0.92, 1, 1)
+text = "DATA // Berkas B-04"
+font_size = 20
+outline_size = 6

@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://scripts/items/power_breaker.gd" id="8_86lr4"]
 [ext_resource type="PackedScene" path="res://scenes/items/cctv_monitor.tscn" id="9_cctv"]
 [ext_resource type="Script" path="res://scripts/level/reverb_zone.gd" id="10_reverb"]
+[ext_resource type="PackedScene" path="res://scenes/items/story_file.tscn" id="11_storyfile"]
+[ext_resource type="PackedScene" path="res://scenes/items/transmission_terminal.tscn" id="12_txterm"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_Elevator"]
 albedo_color = Color(0.45, 0.42, 0.34, 1)
@@ -204,10 +206,10 @@ metallic = 0.72
 roughness = 0.42
 
 [sub_resource type="StandardMaterial3D" id="Mat_UpgradeScreen"]
-albedo_color = Color(0.22, 0.85, 1, 1)
+albedo_color = Color(0.26, 0.88, 0.48, 1)
 emission_enabled = true
-emission = Color(0.22, 0.85, 1, 1)
-emission_energy_multiplier = 1.6
+emission = Color(0.26, 0.88, 0.48, 1)
+emission_energy_multiplier = 1.4
 
 [sub_resource type="BoxMesh" id="BoxMesh_UpgradeCabinet"]
 material = SubResource("Mat_UpgradeCabinet")
@@ -2489,28 +2491,54 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("8_86lr4")
 
-[node name="UpgradeTerminal" type="StaticBody3D" parent="Markers/Interactables"]
+[node name="EmergencyLocker" type="StaticBody3D" parent="Markers/Interactables"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 0.8, 17.2)
 collision_layer = 4
 collision_mask = 0
 
-[node name="Mesh" type="MeshInstance3D" parent="Markers/Interactables/UpgradeTerminal"]
+[node name="Mesh" type="MeshInstance3D" parent="Markers/Interactables/EmergencyLocker"]
 mesh = SubResource("BoxMesh_UpgradeCabinet")
 
-[node name="Screen" type="MeshInstance3D" parent="Markers/Interactables/UpgradeTerminal"]
+[node name="Screen" type="MeshInstance3D" parent="Markers/Interactables/EmergencyLocker"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, -0.23)
 mesh = SubResource("BoxMesh_UpgradeScreen")
 
-[node name="Collision" type="CollisionShape3D" parent="Markers/Interactables/UpgradeTerminal"]
+[node name="Collision" type="CollisionShape3D" parent="Markers/Interactables/EmergencyLocker"]
 shape = SubResource("BoxShape3D_UpgradeTerminal")
 
-[node name="Label" type="Label3D" parent="Markers/Interactables/UpgradeTerminal"]
+[node name="Label" type="Label3D" parent="Markers/Interactables/EmergencyLocker"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, 0)
 billboard = 1
-modulate = Color(0.55, 0.92, 1, 1)
-text = "TERMINAL UPGRADE"
+modulate = Color(0.55, 0.96, 0.65, 1)
+text = "LOKER DARURAT"
 font_size = 22
 outline_size = 6
+
+[node name="TransmissionTerminal" parent="Markers/Interactables" instance=ExtResource("12_txterm")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 32.8, 0.85, -15.2)
+
+[node name="StoryFiles" type="Node3D" parent="Markers"]
+
+[node name="StoryFile_Bio09" parent="Markers/StoryFiles" instance=ExtResource("11_storyfile")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -42)
+file_id = "file_bio_09"
+display_title = "Sampel Biologis #09"
+accent_color = Color(0.22, 0.96, 0.78, 1)
+stand_height = 0.95
+
+[node name="StoryFile_ServerLog" parent="Markers/StoryFiles" instance=ExtResource("11_storyfile")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0.95, -10.5)
+file_id = "file_server_log"
+display_title = "Log Server Karantina"
+accent_color = Color(0.24, 0.86, 1, 1)
+stand_height = 0.95
+
+[node name="StoryFile_DirectorMandate" parent="Markers/StoryFiles" instance=ExtResource("11_storyfile")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.55, -38)
+file_id = "file_director_mandate"
+display_title = "Mandat Direktur Karsa"
+accent_color = Color(1, 0.76, 0.24, 1)
+stand_height = 0.75
 
 [node name="CctvMonitor_Elevator" parent="Markers/Interactables" instance=ExtResource("9_cctv")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.25, 1.65, 15.1)

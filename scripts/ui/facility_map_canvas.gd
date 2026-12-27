@@ -8,6 +8,13 @@ const WORLD_MAX_Z: float = 20.0
 
 const LIFT_POS := Vector3(0.0, 0.0, 15.0)
 const BREAKER_POS := Vector3(-17.72, 1.45, -14.2)
+const TX_TERMINAL_POS := Vector3(32.8, 0.85, -15.2)
+
+const STORY_FILE_POINTS: Array[Dictionary] = [
+	{"id": "file_bio_09", "pos": Vector3(0.0, 0.95, -42.0), "color": Color(0.22, 0.96, 0.78, 1.0)},
+	{"id": "file_server_log", "pos": Vector3(-15.5, 0.95, -10.5), "color": Color(0.24, 0.86, 1.0, 1.0)},
+	{"id": "file_director_mandate", "pos": Vector3(0.0, 4.55, -38.0), "color": Color(1.0, 0.76, 0.24, 1.0)},
+]
 
 const L1_ROOMS: Array[Dictionary] = [
 	{"rect": Vector4(-27.0, 5.0, 18.4, 18.4), "label": "GENERATOR", "fill": Color(0.09, 0.11, 0.13, 0.78), "border": Color(0.45, 0.56, 0.62, 0.8)},
@@ -36,6 +43,11 @@ const L2_RECTS: Array[Dictionary] = [
 var _player_pos: Vector3 = LIFT_POS
 var _player_forward: Vector3 = Vector3(0.0, 0.0, -1.0)
 var _breaker_active: bool = false
+var _current_act: int = 1
+var _collected_story_ids: Array[String] = []
+var _evac_active: bool = false
+var _tx_active: bool = false
+var _tx_complete: bool = false
 var _pulse_time: float = 0.0
 
 
@@ -67,10 +79,24 @@ static func resolve_room_name(world_pos: Vector3) -> String:
 	return "L1 // KORIDOR UTAMA"
 
 
-func update_map_state(player_pos: Vector3, player_forward: Vector3, breaker_active: bool) -> void:
+func update_map_state(
+	player_pos: Vector3,
+	player_forward: Vector3,
+	breaker_active: bool,
+	current_act: int = 1,
+	collected_story_ids: Array[String] = [],
+	evac_active: bool = false,
+	tx_active: bool = false,
+	tx_complete: bool = false
+) -> void:
 	_player_pos = player_pos
 	_player_forward = player_forward
 	_breaker_active = breaker_active
+	_current_act = current_act
+	_collected_story_ids = collected_story_ids.duplicate()
+	_evac_active = evac_active
+	_tx_active = tx_active
+	_tx_complete = tx_complete
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -176,7 +202,43 @@ func _draw() -> void:
 
 	# Lift safe icon dot (shifted below label)
 	var lift_pt := _world_to_canvas(LIFT_POS.x, LIFT_POS.z + 2.1, map_rect)
-	draw_circle(lift_pt, 3.5, Color(0.28, 0.98, 0.52, 0.95))
+	if _evac_active:
+		draw_circle(lift_pt, 7.0 + pulse * 4.5, Color(0.28, 0.98, 0.52, 0.25 + 0.30 * pulse))
+	draw_circle(lift_pt, 3.8 if _evac_active else 3.5, Color(0.28, 0.98, 0.52, 0.95))
+
+	# Babak 2+: uncollected StoryFile DATA beacons
+	if _current_act >= 2:
+		for sf in STORY_FILE_POINTS:
+			var sf_id := str(sf["id"])
+			if _collected_story_ids.has(sf_id):
+				continue
+			var sf_pos: Vector3 = sf["pos"]
+			var sf_col: Color = sf["color"]
+			var sf_pt := _world_to_canvas(sf_pos.x, sf_pos.z, map_rect)
+			var dsz := 5.0 + pulse * 1.4
+			var diamond := PackedVector2Array([
+				sf_pt + Vector2(0.0, -dsz),
+				sf_pt + Vector2(dsz, 0.0),
+				sf_pt + Vector2(0.0, dsz),
+				sf_pt + Vector2(-dsz, 0.0),
+			])
+			draw_circle(sf_pt, 8.0 + pulse * 3.0, Color(sf_col.r, sf_col.g, sf_col.b, 0.20 + 0.18 * pulse))
+			draw_colored_polygon(diamond, sf_col)
+			if font != null:
+				var dtxt := "DATA"
+				draw_string(font, sf_pt + Vector2(7.0, 3.0), dtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, sf_col)
+
+	# Babak 3: TransmissionTerminal TX beacon inside CCTV Room
+	if _evac_active:
+		var tx_pt := _world_to_canvas(TX_TERMINAL_POS.x, TX_TERMINAL_POS.z, map_rect)
+		var tx_col := Color(0.24, 0.96, 0.72, 1.0) if _tx_complete else Color(0.26, 0.72, 1.0, 1.0)
+		if not _tx_complete:
+			draw_circle(tx_pt, 6.5 + pulse * 3.5, Color(tx_col.r, tx_col.g, tx_col.b, 0.26 + 0.28 * pulse))
+		draw_circle(tx_pt, 3.8, tx_col)
+		if font != null:
+			var tx_txt := "TX OK" if _tx_complete else ("TX..." if _tx_active else "TX")
+			var tx_w := font.get_string_size(tx_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+			draw_string(font, tx_pt + Vector2(-tx_w * 0.5, -7.0), tx_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, tx_col)
 
 	# Local player position & direction arrow
 	var p_pt := _world_to_canvas(_player_pos.x, _player_pos.z, map_rect)

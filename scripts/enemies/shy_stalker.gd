@@ -417,13 +417,17 @@ func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 	var rm := _get_round_manager()
 	if rm != null and rm.round_state != RoundManager.RoundState.PLAYING:
 		return
+	var allow_bgm := rm == null or not rm.evacuation_active
 	if new_state == AIState.CHASE:
 		AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 28.0, 0.05, 1.0)
-		AudioManager.play_bgm(&"bgm_chase", 0.6)
+		if allow_bgm:
+			AudioManager.play_bgm(&"bgm_chase", 0.6)
 	elif prev_state == AIState.CHASE and new_state != AIState.BREACHING_DOOR:
-		AudioManager.play_bgm(&"bgm_facility", 0.8)
+		if allow_bgm:
+			AudioManager.play_bgm(&"bgm_facility", 0.8)
 	elif prev_state == AIState.BREACHING_DOOR and new_state != AIState.CHASE and AudioManager.current_bgm == &"bgm_chase":
-		AudioManager.play_bgm(&"bgm_facility", 0.8)
+		if allow_bgm:
+			AudioManager.play_bgm(&"bgm_facility", 0.8)
 	if new_state == AIState.STUNNED_SHY:
 		AudioManager.play_sfx_3d(&"sfx_stalker_shy_screech", global_position, 26.0, 0.06, 1.5)
 

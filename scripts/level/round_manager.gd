@@ -7,13 +7,13 @@ signal noise_emitted(origin: Vector3, radius: float, priority: int)
 signal round_state_changed(state: int, score: int, quota: int, round_time: float)
 signal lore_state_changed(collected_count: int, total_count: int)
 signal meta_state_changed(shift: int, credits: int, earned: int, upgrades_dict: Dictionary, flares: int)
+signal story_state_changed(act: int, files_collected: int, evac_active: bool, evac_timer: float, tx_active: bool, tx_progress: float, tx_complete: bool)
 signal panic_ping_received(peer_id: int, nick: String, world_pos: Vector3, duration: float)
 signal damage_flash_requested
 signal jumpscare_requested(victim_peer_id: int)
 
 const LOOT_SCENE: PackedScene = preload("res://scenes/items/loot_item.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://scenes/enemies/shy_stalker.tscn")
-const GREMLIN_SCENE: PackedScene = preload("res://scenes/enemies/gremlin.tscn")
 const FLARE_SCENE: PackedScene = preload("res://scenes/items/glowstick_flare.tscn")
 const FLASHLIGHT_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 const ELEVATOR_ORIGIN: Vector3 = Vector3(0.0, 0.0, 15.0)
@@ -26,16 +26,22 @@ const PANIC_PING_COOLDOWN: float = 4.0
 const PANIC_PING_DURATION: float = 5.0
 const PANIC_PING_NOISE_RADIUS: float = 22.0
 const PANIC_PING_NOISE_PRIORITY: int = 3
-const MAX_SHIFTS: int = 3
-const SHIFT_QUOTA_MULTIPLIERS: Array[float] = [1.0, 1.5, 2.0]
-const SHIFT_STALKER_SPEED_MULTS: Array[float] = [1.0, 1.10, 1.15]
-const SHIFT_COMPLETION_BASE_CREDITS: int = 200
-const UPGRADE_CATALOG := {
-	"lithium_battery": {"cost": 300, "one_time": true},
-	"silent_boots": {"cost": 250, "one_time": true},
-	"flare_pack": {"cost": 150, "one_time": false, "flares": 3},
-	"loot_radar": {"cost": 350, "one_time": true},
-}
+const MAX_SHIFTS: int = 1
+const TOTAL_STORY_FILES: int = 3
+const STORY_FILE_SCORE_VALUE: int = 250
+const TRANSMISSION_DURATION: float = 15.0
+const TRANSMISSION_BONUS_SCORE: int = 500
+const EVACUATION_DURATION: float = 60.0
+const EVAC_STALKER_SPEED_MULT: float = 1.12
+const EMERGENCY_LOCKER_FLARES: int = 2
+const STORY_FILE_RADIO_MESSAGES: Array[String] = [
+	"ARSIP 1/3: Subjek 09 bukan anomali luar. Ia bekas kepala teknisi shift B-04 yang tidak pernah dievakuasi.",
+	"ARSIP 2/3: Manajemen PT. Karsa sengaja memutus daya lift pukul 04:00 untuk menguji reaksi cahaya UV.",
+	"ARSIP 3/3 LENGKAP: Protokol Karantina Otomatis aktif! Kembali ke Lift dalam 60 detik, atau unggah bukti di Terminal Transmisi Ruang CCTV!",
+]
+const TRANSMISSION_COMPLETE_RADIO: String = "TRANSMISI 100%: Bukti PROYEK B-04 terkirim ke publik! Segera lari ke Lift!"
+const SHIFT_QUOTA_MULTIPLIERS: Array[float] = [1.0]
+const SHIFT_STALKER_SPEED_MULTS: Array[float] = [1.0]
 
 var round_state: int = RoundState.LOBBY
 var current_shift: int = 1
@@ -53,6 +59,17 @@ var quota_score: int = 600
 var round_time: float = 0.0
 var player_stats: Dictionary = {}
 var collected_lore_ids: Array[String] = []
+var current_act: int = 1
+var collected_story_file_ids: Array[String] = []
+var story_files_collected: int = 0
+var evacuation_active: bool = false
+var evacuation_timer: float = EVACUATION_DURATION
+var transmission_active: bool = false
+var transmission_progress: float = 0.0
+var transmission_complete: bool = false
+var emergency_locker_claimed: bool = false
+var last_ending_type: String = ""
+var _evac_sync_accum: float = 0.0
 var _active_revives: Dictionary = {}
 var _panic_cooldowns: Dictionary = {}
 
@@ -91,6 +108,41 @@ func _physics_process(delta: float) -> void:
 		else:
 			_panic_cooldowns[pid_var] = cd
 
+	var story_dirty := false
+	if transmission_active:
+		transmission_progress = minf(1.0, transmission_progress + delta / TRANSMISSION_DURATION)
+		story_dirty = true
+		if transmission_progress >= 1.0:
+			transmission_active = false
+			transmission_complete = true
+			current_score += TRANSMISSION_BONUS_SCORE
+			_broadcast_story_state()
+			_broadcast_round_state()
+			_notify_story_radio.rpc(TRANSMISSION_COMPLETE_RADIO, 6.0, true)
+			story_dirty = false
+	if evacuation_active:
+		evacuation_timer = maxf(0.0, evacuation_timer - delta)
+		story_dirty = true
+		if evacuation_timer <= 0.0:
+			trigger_game_over("lost_contact")
+			return
+	if story_dirty:
+		_evac_sync_accum += delta
+		if _evac_sync_accum >= 0.25:
+			_evac_sync_accum = 0.0
+			_sync_evac_tick.rpc(evacuation_timer, transmission_active, transmission_progress)
+
+
+func _process(delta: float) -> void:
+	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
+		return
+	if round_state != RoundState.PLAYING:
+		return
+	if evacuation_active:
+		evacuation_timer = maxf(0.0, evacuation_timer - delta)
+	if transmission_active:
+		transmission_progress = minf(1.0, transmission_progress + delta / TRANSMISSION_DURATION)
+
 
 func calculate_quota(player_count: int, shift_num: int = -1) -> int:
 	var base := 1600
@@ -109,25 +161,27 @@ func calculate_quota(player_count: int, shift_num: int = -1) -> int:
 
 
 func is_inter_shift() -> bool:
-	return round_state == RoundState.VICTORY and current_shift < MAX_SHIFTS
+	return false
 
 
 func is_contract_complete() -> bool:
-	return round_state == RoundState.VICTORY and current_shift >= MAX_SHIFTS
+	return round_state == RoundState.VICTORY
 
 
-func has_upgrade(upgrade_id: String) -> bool:
-	return bool(upgrades.get(upgrade_id, false))
+func can_extract_now() -> bool:
+	return evacuation_active or current_act >= 3 or current_score >= quota_score
+
+
+func has_upgrade(_upgrade_id: String) -> bool:
+	return false
 
 
 func get_heavy_noise_radius() -> float:
-	if has_upgrade("silent_boots"):
-		return LootItem.HEAVY_NOISE_RADIUS * 0.5
 	return LootItem.HEAVY_NOISE_RADIUS
 
 
 func get_flashlight_drain_multiplier() -> float:
-	return 0.6 if has_upgrade("lithium_battery") else 1.0
+	return 1.0
 
 
 func emit_noise(origin: Vector3, radius: float, priority: int) -> void:
@@ -159,10 +213,21 @@ func register_player(peer_id: int, nick: String) -> void:
 			quota_score = new_quota
 			_broadcast_round_state()
 		elif _is_peer_connected(peer_id):
-			_sync_round_state.rpc_id(peer_id, round_state, current_score, quota_score, round_time, player_stats)
+			_sync_round_state.rpc_id(peer_id, round_state, current_score, quota_score, round_time, player_stats, last_ending_type)
 			_sync_lore_state.rpc_id(peer_id, collected_lore_ids)
 		if _is_peer_connected(peer_id):
 			_sync_meta_state.rpc_id(peer_id, current_shift, team_credits, last_shift_credits_earned, upgrades, flare_count, cumulative_stats)
+			_sync_story_state.rpc_id(
+				peer_id,
+				current_act,
+				collected_story_file_ids,
+				evacuation_active,
+				evacuation_timer,
+				transmission_active,
+				transmission_progress,
+				transmission_complete,
+				emergency_locker_claimed
+			)
 		_sync_facility_interactables_to_peer(peer_id)
 
 
@@ -227,31 +292,231 @@ func _begin_shift(shift_num: int) -> void:
 		director.reset_for_new_round(current_shift)
 
 	round_state = RoundState.PLAYING
+	current_act = 1
+	collected_story_file_ids.clear()
+	story_files_collected = 0
+	evacuation_active = false
+	evacuation_timer = EVACUATION_DURATION
+	transmission_active = false
+	transmission_progress = 0.0
+	transmission_complete = false
+	emergency_locker_claimed = false
+	last_ending_type = ""
+	_evac_sync_accum = 0.0
 	_sync_lore_state.rpc(collected_lore_ids)
+	_broadcast_story_state()
 	_broadcast_meta_state()
 	_broadcast_round_state()
 
 
+func on_power_breaker_activated() -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	if current_act < 2:
+		current_act = 2
+		_broadcast_story_state()
+
+
 @rpc("any_peer", "call_local", "reliable")
-func request_buy_upgrade(upgrade_id: String) -> void:
-	if not multiplayer.is_server():
+func request_claim_emergency_locker() -> void:
+	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
 		return
-	if not UPGRADE_CATALOG.has(upgrade_id):
+	if emergency_locker_claimed:
 		return
-	var entry: Dictionary = UPGRADE_CATALOG[upgrade_id]
-	var cost := int(entry["cost"])
-	var one_time := bool(entry["one_time"])
-	if one_time and bool(upgrades.get(upgrade_id, false)):
+	var sender_id := _resolve_sender_id()
+	var player := _get_player_by_id(sender_id)
+	var locker := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/EmergencyLocker") as Node3D
+	if player == null or locker == null or player.is_downed or player.is_hiding:
 		return
-	if team_credits < cost:
+	if player.global_position.distance_to(locker.global_position) > INTERACT_MAX_DISTANCE:
+		return
+	emergency_locker_claimed = true
+	flare_count += EMERGENCY_LOCKER_FLARES
+	_play_story_sfx.rpc(&"sfx_loot_pickup", locker.global_position, 16.0)
+	_broadcast_meta_state()
+	_broadcast_story_state()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_collect_story_file(file_id: String) -> void:
+	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
+		return
+	if current_act < 2 or file_id.is_empty() or collected_story_file_ids.has(file_id):
+		return
+	var sender_id := _resolve_sender_id()
+	var player := _get_player_by_id(sender_id)
+	var files_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/StoryFiles")
+	if player == null or files_root == null or player.is_downed or player.is_hiding:
+		return
+	var target_file: StoryFile = null
+	for child in files_root.get_children():
+		if child is StoryFile and (child as StoryFile).file_id == file_id:
+			target_file = child as StoryFile
+			break
+	if target_file == null:
+		return
+	if player.global_position.distance_to(target_file.global_position) > INTERACT_MAX_DISTANCE:
 		return
 
-	team_credits -= cost
-	if one_time:
-		upgrades[upgrade_id] = true
-	elif upgrade_id == "flare_pack":
-		flare_count += int(entry.get("flares", 3))
-	_broadcast_meta_state()
+	collected_story_file_ids.append(file_id)
+	story_files_collected = collected_story_file_ids.size()
+	current_score += STORY_FILE_SCORE_VALUE
+	_play_story_sfx.rpc(&"sfx_loot_pickup", target_file.global_position, 18.0)
+
+	var msg_idx := clampi(story_files_collected - 1, 0, STORY_FILE_RADIO_MESSAGES.size() - 1)
+	_notify_story_radio.rpc(STORY_FILE_RADIO_MESSAGES[msg_idx], 6.5, false)
+
+	if story_files_collected >= TOTAL_STORY_FILES and not evacuation_active:
+		_start_evacuation()
+	_broadcast_story_state()
+	_broadcast_round_state()
+
+
+func _start_evacuation() -> void:
+	current_act = 3
+	evacuation_active = true
+	evacuation_timer = EVACUATION_DURATION
+	_evac_sync_accum = 0.0
+	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
+	if stalker != null:
+		stalker.shift_speed_multiplier = EVAC_STALKER_SPEED_MULT
+		stalker.is_dormant = false
+	_notify_evacuation_started.rpc()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_start_transmission() -> void:
+	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
+		return
+	if not evacuation_active or transmission_active or transmission_complete:
+		return
+	var sender_id := _resolve_sender_id()
+	var player := _get_player_by_id(sender_id)
+	var term := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal") as Node3D
+	if player == null or term == null or player.is_downed or player.is_hiding:
+		return
+	if player.global_position.distance_to(term.global_position) > INTERACT_MAX_DISTANCE:
+		return
+
+	transmission_active = true
+	transmission_progress = 0.0
+	_evac_sync_accum = 0.0
+	emit_noise(term.global_position, 16.0, 2)
+	_play_story_sfx.rpc(&"sfx_ui_click", term.global_position, 18.0)
+	_broadcast_story_state()
+
+
+func _broadcast_story_state() -> void:
+	if multiplayer.has_multiplayer_peer():
+		_sync_story_state.rpc(
+			current_act,
+			collected_story_file_ids.duplicate(),
+			evacuation_active,
+			evacuation_timer,
+			transmission_active,
+			transmission_progress,
+			transmission_complete,
+			emergency_locker_claimed
+		)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_story_state(
+	act: int,
+	file_ids: Array,
+	evac_act: bool,
+	evac_time: float,
+	tx_act: bool,
+	tx_prog: float,
+	tx_done: bool,
+	locker_claimed: bool
+) -> void:
+	current_act = act
+	collected_story_file_ids.clear()
+	for v in file_ids:
+		var s := str(v)
+		if not s.is_empty() and not collected_story_file_ids.has(s):
+			collected_story_file_ids.append(s)
+	story_files_collected = collected_story_file_ids.size()
+	evacuation_active = evac_act
+	evacuation_timer = evac_time
+	transmission_active = tx_act
+	transmission_progress = tx_prog
+	transmission_complete = tx_done
+	emergency_locker_claimed = locker_claimed
+	_apply_story_world_visuals()
+	_update_extract_button_visual()
+	story_state_changed.emit(current_act, story_files_collected, evacuation_active, evacuation_timer, transmission_active, transmission_progress, transmission_complete)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_evac_tick(evac_time: float, tx_act: bool, tx_prog: float) -> void:
+	evacuation_timer = evac_time
+	transmission_active = tx_act
+	transmission_progress = tx_prog
+	var term := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal") as TransmissionTerminal
+	if term != null:
+		term.update_terminal_state(evacuation_active, transmission_active, transmission_progress, transmission_complete)
+
+
+@rpc("authority", "call_local", "reliable")
+func _notify_evacuation_started() -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_evac_siren", 0.0, -1.5)
+		AudioManager.play_bgm(&"bgm_evac", 0.5)
+	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
+	if fm != null and fm.has_method("set_evacuation_lighting"):
+		fm.call("set_evacuation_lighting", true)
+
+
+@rpc("authority", "call_local", "reliable")
+func _notify_story_radio(msg: String, duration: float, play_ding: bool) -> void:
+	if play_ding and AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_elevator_ding", 0.0, -1.0)
+	var hud := get_node_or_null("/root/Level/GameHUD") as GameHUD
+	if hud != null:
+		hud.show_radio_briefing(duration, msg)
+
+
+@rpc("authority", "call_local", "reliable")
+func _play_story_sfx(sfx_name: StringName, pos: Vector3, max_dist: float) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(sfx_name, pos, max_dist, 0.04, 0.0)
+
+
+func _apply_story_world_visuals() -> void:
+	var files_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/StoryFiles")
+	if files_root != null:
+		for child in files_root.get_children():
+			if child is StoryFile:
+				var sf := child as StoryFile
+				sf.set_story_state(current_act >= 2, collected_story_file_ids.has(sf.file_id))
+	var term := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal") as TransmissionTerminal
+	if term != null:
+		term.update_terminal_state(evacuation_active, transmission_active, transmission_progress, transmission_complete)
+	var locker := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/EmergencyLocker")
+	if locker != null:
+		var lbl := locker.get_node_or_null("Label") as Label3D
+		if lbl != null:
+			lbl.text = "LOKER DARURAT [KOSONG]" if emergency_locker_claimed else "LOKER DARURAT"
+			lbl.modulate = Color(0.56, 0.60, 0.64, 0.85) if emergency_locker_claimed else Color(0.55, 0.96, 0.65, 1.0)
+		var scr := locker.get_node_or_null("Screen") as MeshInstance3D
+		if scr != null:
+			var sm := StandardMaterial3D.new()
+			var col := Color(0.24, 0.28, 0.30, 1.0) if emergency_locker_claimed else Color(0.26, 0.88, 0.48, 1.0)
+			sm.albedo_color = col
+			sm.emission_enabled = true
+			sm.emission = col
+			sm.emission_energy_multiplier = 0.2 if emergency_locker_claimed else 1.4
+			scr.material_override = sm
+	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
+	if fm != null and fm.has_method("set_evacuation_lighting") and not evacuation_active:
+		fm.call("set_evacuation_lighting", false)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_buy_upgrade(_upgrade_id: String) -> void:
+	return
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -634,15 +899,17 @@ func request_extract() -> void:
 		return
 	if player.global_position.distance_to(btn.global_position) > INTERACT_MAX_DISTANCE:
 		return
-	if current_score < quota_score:
+	if not can_extract_now():
 		return
 	if not are_all_alive_players_in_safe_zone():
 		return
 
 	_accumulate_cumulative_stats()
-	last_shift_credits_earned = SHIFT_COMPLETION_BASE_CREDITS + maxi(0, current_score - quota_score)
-	team_credits += last_shift_credits_earned
+	evacuation_active = false
+	transmission_active = false
+	last_ending_type = "transmission" if transmission_complete else "contract"
 	round_state = RoundState.VICTORY
+	_broadcast_story_state()
 	_broadcast_meta_state()
 	_broadcast_round_state()
 
@@ -708,22 +975,10 @@ func _spawn_or_reset_enemy() -> void:
 		stalker.name = "ShyStalker"
 		stalker.position = spawn_pos
 		enemy_container.add_child(stalker, true)
-	stalker.reset_for_new_round(spawn_pos, stalker_speed_mult, current_shift == 1)
+	stalker.reset_for_new_round(spawn_pos, stalker_speed_mult, true)
 
-	var gremlin := enemy_container.get_node_or_null("Gremlin") as Gremlin
-	if current_shift >= 2:
-		var g_spawn := Vector3(-24.0, 0.1, 6.0)
-		var wp_gen := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/EnemyPatrolWaypoints/WP_Generator_N") as Marker3D
-		if wp_gen != null:
-			g_spawn = wp_gen.global_position if wp_gen.is_inside_tree() else wp_gen.position
-		if gremlin == null:
-			gremlin = GREMLIN_SCENE.instantiate() as Gremlin
-			gremlin.name = "Gremlin"
-			gremlin.position = g_spawn
-			enemy_container.add_child(gremlin, true)
-		gremlin.reset_for_new_shift(g_spawn)
-	elif gremlin != null:
-		gremlin.drop_stolen_item(false)
+	var gremlin := enemy_container.get_node_or_null("Gremlin")
+	if gremlin != null:
 		enemy_container.remove_child(gremlin)
 		gremlin.queue_free()
 
@@ -745,11 +1000,15 @@ func _get_farthest_waypoint_from_elevator() -> Vector3:
 	return best_pos
 
 
-func trigger_game_over() -> void:
+func trigger_game_over(ending_type: String = "lost_contact") -> void:
 	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
 		return
 	_active_revives.clear()
+	evacuation_active = false
+	transmission_active = false
+	last_ending_type = ending_type
 	round_state = RoundState.GAME_OVER
+	_broadcast_story_state()
 	_broadcast_round_state()
 
 
@@ -969,8 +1228,20 @@ func reset_to_lobby() -> void:
 	current_score = 0
 	round_time = 0.0
 	collected_lore_ids.clear()
+	current_act = 1
+	collected_story_file_ids.clear()
+	story_files_collected = 0
+	evacuation_active = false
+	evacuation_timer = EVACUATION_DURATION
+	transmission_active = false
+	transmission_progress = 0.0
+	transmission_complete = false
+	emergency_locker_claimed = false
+	last_ending_type = ""
+	_evac_sync_accum = 0.0
 	_active_revives.clear()
 	_panic_cooldowns.clear()
+	_apply_story_world_visuals()
 	_reset_facility_interactables()
 	var director := get_node_or_null("/root/Level/HorrorDirector") as HorrorDirector
 	if director != null:
@@ -1050,7 +1321,7 @@ func is_round_ended() -> bool:
 
 
 func _broadcast_round_state() -> void:
-	_sync_round_state.rpc(round_state, current_score, quota_score, round_time, player_stats)
+	_sync_round_state.rpc(round_state, current_score, quota_score, round_time, player_stats, last_ending_type)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1059,7 +1330,8 @@ func _sync_round_state(
 	new_score: int,
 	new_quota: int,
 	new_time: float,
-	new_stats: Dictionary
+	new_stats: Dictionary,
+	ending_type: String = ""
 ) -> void:
 	var prev_state := round_state
 	var prev_score := current_score
@@ -1070,12 +1342,14 @@ func _sync_round_state(
 	quota_score = new_quota
 	round_time = new_time
 	player_stats = new_stats.duplicate(true)
+	if not ending_type.is_empty():
+		last_ending_type = ending_type
 	_update_extract_button_visual()
 
 	if AudioManager != null:
 		if new_state == RoundState.PLAYING:
 			if prev_state != RoundState.PLAYING:
-				AudioManager.play_bgm(&"bgm_facility", 0.8)
+				AudioManager.play_bgm(&"bgm_evac" if evacuation_active else &"bgm_facility", 0.8)
 			if new_score > prev_score:
 				var deposit_box := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/LootDepositBox") as Node3D
 				if deposit_box != null:
@@ -1102,7 +1376,7 @@ func _update_extract_button_visual() -> void:
 	var mesh := btn.get_node_or_null("Mesh") as MeshInstance3D
 	var indicator := btn.get_node_or_null("StatusIndicator") as MeshInstance3D
 	var lbl := btn.get_node_or_null("Label") as Label3D
-	var is_ready := current_score >= quota_score
+	var is_ready := can_extract_now()
 	var mat := StandardMaterial3D.new()
 	if is_ready:
 		mat.albedo_color = Color(0.18, 0.9, 0.32, 1.0)

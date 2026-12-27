@@ -3,7 +3,7 @@ extends StaticBody3D
 
 const BREAKER_NOISE_RADIUS: float = 24.0
 const BREAKER_NOISE_PRIORITY: int = 3
-const DISPATCH_MESSAGE: String = "PUSAT: Listrik menyala, pintu Lab B-04 terbuka. Tunggu, ada pergerakan di koridor! Sorot matanya pakai senter UV, dia takut cahaya!"
+const DISPATCH_MESSAGE: String = "PUSAT: Listrik aktif, pintu Lab B-04 terbuka. Pergerakan Subjek 09 terdeteksi! Amankan 3 berkas kunci B-04 pada Denah [M]. Sorot matanya dengan senter UV."
 
 @export var target_door_id: String = "door_lab_b04"
 
@@ -79,6 +79,7 @@ func request_activate() -> void:
 				(child as FacilityDoor).unlock_door()
 	if rm != null:
 		rm.emit_noise(global_position, BREAKER_NOISE_RADIUS, BREAKER_NOISE_PRIORITY)
+		rm.on_power_breaker_activated()
 	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
 	if stalker != null and stalker.is_dormant:
 		stalker.wake_from_breaker(player.global_position)
