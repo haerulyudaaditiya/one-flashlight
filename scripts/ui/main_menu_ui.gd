@@ -19,6 +19,7 @@ const SKIN_IDS: Array[String] = ["blue", "yellow", "green", "red"]
 @onready var solo_button: Button = $Margin/PlayPanel/Inner/VBox/SoloButton
 @onready var address_input: LineEdit = $Margin/PlayPanel/Inner/VBox/JoinRow/AddressInput
 @onready var host_ip_hint_label: Label = $Margin/PlayPanel/Inner/VBox/HostIpHintLabel
+@onready var lan_rooms_list: VBoxContainer = get_node_or_null("Margin/PlayPanel/Inner/VBox/LanRoomsScroll/LanRoomsList") as VBoxContainer
 @onready var tutorial_modal: TutorialModal = $TutorialModal
 @onready var options_modal: OptionsModal = $OptionsModal
 
@@ -35,11 +36,17 @@ func _ready() -> void:
 		tutorial_modal.back_pressed.connect(_on_tutorial_back_pressed)
 	if options_modal:
 		options_modal.back_pressed.connect(_on_options_back_pressed)
+	if not Network.lan_rooms_updated.is_connected(_refresh_lan_rooms):
+		Network.lan_rooms_updated.connect(_refresh_lan_rooms)
 
 	if AudioManager != null:
 		AudioManager.connect_ui_buttons(self)
 
 	show_root_menu(play_button)
+
+
+func _exit_tree() -> void:
+	Network.stop_lan_discovery()
 
 
 func show_menu() -> void:
@@ -48,6 +55,7 @@ func show_menu() -> void:
 
 
 func hide_menu() -> void:
+	Network.stop_lan_discovery()
 	if tutorial_modal:
 		tutorial_modal.close_modal()
 	if options_modal:
@@ -60,6 +68,7 @@ func is_menu_visible() -> bool:
 
 
 func show_root_menu(focus_target: Control = null) -> void:
+	Network.stop_lan_discovery()
 	if play_panel:
 		play_panel.hide()
 	if tutorial_modal:
@@ -82,11 +91,14 @@ func open_play_panel() -> void:
 		options_modal.close_modal()
 	if play_panel:
 		play_panel.show()
+	Network.start_lan_discovery()
+	_refresh_lan_rooms(Network.get_discovered_rooms())
 	if solo_button:
 		solo_button.call_deferred("grab_focus")
 
 
 func open_tutorial() -> void:
+	Network.stop_lan_discovery()
 	if root_menu_panel:
 		root_menu_panel.hide()
 	if play_panel:
@@ -98,6 +110,7 @@ func open_tutorial() -> void:
 
 
 func open_options() -> void:
+	Network.stop_lan_discovery()
 	if root_menu_panel:
 		root_menu_panel.hide()
 	if play_panel:
@@ -130,6 +143,41 @@ func set_lan_ip_hint(ip: String) -> void:
 		return
 	host_ip_hint_label.text = "IP LAN PC ini: %s" % clean_ip
 	host_ip_hint_label.show()
+
+
+func _refresh_lan_rooms(rooms: Array) -> void:
+	if lan_rooms_list == null:
+		return
+	for ch in lan_rooms_list.get_children():
+		lan_rooms_list.remove_child(ch)
+		ch.queue_free()
+	if rooms.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.name = "EmptyLanLabel"
+		empty_lbl.text = "Mencari room LAN di jaringan..."
+		empty_lbl.add_theme_font_size_override("font_size", 12)
+		empty_lbl.add_theme_color_override("font_color", Color(0.62, 0.67, 0.74, 0.85))
+		lan_rooms_list.add_child(empty_lbl)
+		return
+	for room_var in rooms:
+		if not (room_var is Dictionary):
+			continue
+		var r := room_var as Dictionary
+		var room_ip := str(r.get("ip", Network.SERVER_ADDRESS))
+		var room_name := str(r.get("name", "Room LAN"))
+		var cur_p := int(r.get("players", 1))
+		var max_p := int(r.get("max_players", Network.MAX_PLAYERS))
+		var btn := Button.new()
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(0, 30)
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.text = "%s (%d/%d) — %s" % [room_name, cur_p, max_p, room_ip]
+		btn.pressed.connect(func() -> void:
+			address_input.text = room_ip
+			join_pressed.emit(nick_input.text.strip_edges(), get_skin(), room_ip)
+		)
+		lan_rooms_list.add_child(btn)
 
 
 func get_skin() -> String:

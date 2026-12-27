@@ -62,6 +62,8 @@ func _ready() -> void:
 		round_manager.round_state_changed.connect(_on_round_state_changed)
 		round_manager.damage_flash_requested.connect(_on_damage_flash_requested)
 		round_manager.jumpscare_requested.connect(_on_jumpscare_requested)
+		if game_hud != null:
+			round_manager.panic_ping_received.connect(game_hud.add_panic_ping)
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
@@ -137,6 +139,7 @@ func _process(delta: float) -> void:
 			var carry_name := local_player.carried_loot_name if local_player else ""
 			var carry_val := local_player.carried_loot_value if local_player else 0
 			var carry_heavy := local_player.carrying_heavy_loot if local_player else false
+			var fl_needs_slap := flashlight != null and flashlight.needs_slap_warning()
 			game_hud.update_hud(
 				prompt,
 				has_fl,
@@ -150,8 +153,11 @@ func _process(delta: float) -> void:
 				carry_val,
 				carry_heavy,
 				round_manager.get_intel_count() if round_manager else 0,
-				RoundManager.TOTAL_LORE_NOTES
+				RoundManager.TOTAL_LORE_NOTES,
+				fl_needs_slap
 			)
+			if local_player != null:
+				game_hud.update_panic_pings(delta, local_player.get_camera(), local_player.global_position)
 
 
 func after_ready() -> void:
@@ -213,6 +219,7 @@ func _reset_session_ui() -> void:
 		game_hud.set_proximity_terror(0.0)
 		game_hud.hide_radio_briefing()
 		game_hud.close_lore_note()
+		game_hud.clear_panic_pings()
 		game_hud.hide_end_round()
 	main_menu.show_menu()
 	_activate_menu_camera()
@@ -527,12 +534,13 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 	if game_hud == null:
 		return
 	var intel_count := round_manager.get_intel_count() if round_manager != null else 0
+	var funny_titles: Array = round_manager.compute_funny_titles() if round_manager != null else []
 	if state == RoundManager.RoundState.VICTORY:
 		_was_in_playing_round = false
 		_jumpscare_active = false
 		_pending_gameover_data.clear()
 		game_hud.set_jumpscare_mode(false)
-		game_hud.show_end_round(true, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES)
+		game_hud.show_end_round(true, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES, funny_titles)
 	elif state == RoundManager.RoundState.GAME_OVER:
 		_was_in_playing_round = false
 		if _jumpscare_active and DisplayServer.get_name() != "headless":
@@ -543,10 +551,11 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 				"can_retry": multiplayer.is_server(),
 				"intel_count": intel_count,
 				"intel_total": RoundManager.TOTAL_LORE_NOTES,
+				"funny_titles": funny_titles,
 			}
 			return
 		game_hud.set_jumpscare_mode(false)
-		game_hud.show_end_round(false, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES)
+		game_hud.show_end_round(false, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES, funny_titles)
 	else:
 		_jumpscare_active = false
 		_jumpscare_timer = 0.0
@@ -594,7 +603,8 @@ func _finish_jumpscare() -> void:
 				float(_pending_gameover_data.get("round_time", 0.0)),
 				bool(_pending_gameover_data.get("can_retry", true)),
 				int(_pending_gameover_data.get("intel_count", 0)),
-				int(_pending_gameover_data.get("intel_total", RoundManager.TOTAL_LORE_NOTES))
+				int(_pending_gameover_data.get("intel_total", RoundManager.TOTAL_LORE_NOTES)),
+				_pending_gameover_data.get("funny_titles", [])
 			)
 	_pending_gameover_data.clear()
 	if AudioManager != null:

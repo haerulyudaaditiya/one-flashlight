@@ -450,6 +450,11 @@ func set_proximity_terror(intensity: float) -> void:
 		_spring_arm_offset.set_proximity_shake(intensity)
 
 
+func add_camera_trauma(amount: float) -> void:
+	if _spring_arm_offset != null:
+		_spring_arm_offset.add_trauma(amount)
+
+
 func start_jumpscare(stalker: Node3D, duration: float = 0.85) -> void:
 	if _spring_arm_offset != null:
 		_spring_arm_offset.start_jumpscare(stalker, duration)
@@ -565,6 +570,12 @@ func _handle_flashlight_and_interact() -> void:
 
 	if is_holder and Input.is_action_just_pressed("toggle_flashlight"):
 		flashlight.request_toggle.rpc_id(1)
+
+	if is_holder and Input.is_action_just_pressed("slap_flashlight"):
+		flashlight.request_slap.rpc_id(1)
+
+	if Input.is_action_just_pressed("panic_ping") and round_mgr != null:
+		round_mgr.request_panic_ping.rpc_id(1)
 
 	if is_holder and Input.is_action_just_pressed("throw_flashlight"):
 		var cam := get_camera()

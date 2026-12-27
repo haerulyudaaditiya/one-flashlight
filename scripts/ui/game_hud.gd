@@ -33,9 +33,13 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var battery_panel: Control = get_node_or_null("Root/BatteryPanel") as Control
 @onready var crosshair: Control = get_node_or_null("Root/Crosshair") as Control
 @onready var controls_hint: Control = get_node_or_null("Root/ControlsHint") as Control
+@onready var glitch_warning_label: Label = get_node_or_null("Root/GlitchWarningLabel") as Label
+@onready var panic_ping_layer: Control = get_node_or_null("Root/PanicPingLayer") as Control
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
 @onready var end_title_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitleLabel
 @onready var end_summary_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel
+@onready var titles_panel: Control = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel") as Control
+@onready var titles_label: Label = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin/TitlesLabel") as Label
 @onready var play_again_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/PlayAgainButton
 @onready var end_main_menu_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/MainMenuButton
 
@@ -45,7 +49,9 @@ var _radio_tween: Tween = null
 var _battery_fill_style: StyleBoxFlat = null
 var _battery_pulse_time: float = 0.0
 var _terror_pulse_time: float = 0.0
+var _glitch_pulse_time: float = 0.0
 var _jumpscare_mode: bool = false
+var _active_pings: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -80,11 +86,26 @@ func update_hud(
 	carried_value: int = 0,
 	carried_heavy: bool = false,
 	intel_count: int = 0,
-	intel_total: int = 4
+	intel_total: int = 4,
+	needs_slap: bool = false
 ) -> void:
 	if prompt_label:
 		prompt_label.text = prompt_text
 		prompt_label.visible = (not _jumpscare_mode) and not is_lore_modal_open() and not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
+
+	if glitch_warning_label:
+		var show_glitch := (
+			has_flashlight
+			and needs_slap
+			and not _jumpscare_mode
+			and not is_lore_modal_open()
+			and (end_round_overlay == null or not end_round_overlay.visible)
+		)
+		glitch_warning_label.visible = show_glitch
+		if show_glitch:
+			_glitch_pulse_time += get_process_delta_time()
+			var gp := 0.55 + 0.45 * sin(_glitch_pulse_time * 9.5)
+			glitch_warning_label.modulate = Color(1.0, 0.28, 0.20, gp)
 
 	if score_label:
 		score_label.text = "Skor: %d / %d" % [score, quota]
@@ -209,6 +230,88 @@ func is_lore_modal_open() -> bool:
 	return lore_modal != null and lore_modal.visible
 
 
+func add_panic_ping(peer_id: int, nick: String, world_pos: Vector3, duration: float = 5.0) -> void:
+	if panic_ping_layer == null:
+		return
+	for existing in _active_pings:
+		if int(existing["peer_id"]) == peer_id:
+			existing["nick"] = nick
+			existing["world_pos"] = world_pos + Vector3(0.0, 1.85, 0.0)
+			existing["time_left"] = duration
+			return
+	var badge := Label.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_font_size_override("font_size", 15)
+	badge.add_theme_constant_override("outline_size", 5)
+	badge.modulate = Color(1.0, 0.34, 0.22, 1.0)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.text = "[!] TOLONG!\n%s" % nick
+	panic_ping_layer.add_child(badge)
+	_active_pings.append({
+		"peer_id": peer_id,
+		"nick": nick,
+		"world_pos": world_pos + Vector3(0.0, 1.85, 0.0),
+		"time_left": duration,
+		"node": badge,
+	})
+
+
+func update_panic_pings(delta: float, camera: Camera3D, viewer_pos: Vector3) -> void:
+	if panic_ping_layer == null or _active_pings.is_empty():
+		return
+	var vp_size := get_viewport().get_visible_rect().size
+	var pad := 44.0
+	var i := _active_pings.size() - 1
+	while i >= 0:
+		var entry: Dictionary = _active_pings[i]
+		var left := float(entry["time_left"]) - delta
+		entry["time_left"] = left
+		var badge := entry["node"] as Label
+		if left <= 0.0 or badge == null:
+			if badge != null:
+				badge.queue_free()
+			_active_pings.remove_at(i)
+			i -= 1
+			continue
+		var wpos: Vector3 = entry["world_pos"]
+		var dist_m := int(round(viewer_pos.distance_to(wpos)))
+		var pulse := 0.72 + 0.28 * sin(left * 10.0)
+		badge.modulate = Color(1.0, 0.34, 0.22, minf(1.0, left) * pulse)
+		if camera == null:
+			badge.text = "[!] TOLONG!\n%s (%dm)" % [entry["nick"], dist_m]
+			badge.position = Vector2(vp_size.x * 0.5 - 64.0, vp_size.y * 0.25)
+			i -= 1
+			continue
+		var screen_pos := camera.unproject_position(wpos)
+		var is_behind := camera.is_position_behind(wpos)
+		if is_behind:
+			screen_pos = vp_size - screen_pos
+		var offscreen := is_behind or screen_pos.x < pad or screen_pos.x > vp_size.x - pad or screen_pos.y < pad or screen_pos.y > vp_size.y - pad
+		var arrow := ""
+		if offscreen:
+			var center := vp_size * 0.5
+			var dir := (screen_pos - center)
+			if dir.length_squared() < 0.01:
+				dir = Vector2.DOWN
+			if absf(dir.x) > absf(dir.y):
+				arrow = "◄ " if dir.x < 0.0 else "► "
+			else:
+				arrow = "▲ " if dir.y < 0.0 else "▼ "
+			screen_pos.x = clampf(screen_pos.x, pad, vp_size.x - pad)
+			screen_pos.y = clampf(screen_pos.y, pad, vp_size.y - pad)
+		badge.text = "%s[!] TOLONG!\n%s (%dm)" % [arrow, entry["nick"], dist_m]
+		badge.position = screen_pos - Vector2(64.0, 20.0)
+		i -= 1
+
+
+func clear_panic_pings() -> void:
+	for entry in _active_pings:
+		var badge := entry.get("node", null) as Node
+		if badge != null:
+			badge.queue_free()
+	_active_pings.clear()
+
+
 func show_end_round(
 	is_victory: bool,
 	score: int,
@@ -216,17 +319,21 @@ func show_end_round(
 	round_time: float,
 	can_retry: bool,
 	intel_count: int = 0,
-	intel_total: int = 4
+	intel_total: int = 4,
+	funny_titles: Array = []
 ) -> void:
 	if end_round_overlay == null:
 		return
 	hide_radio_briefing()
 	close_lore_note()
+	clear_panic_pings()
 	end_round_overlay.visible = true
 	if prompt_label:
 		prompt_label.visible = false
 	if quota_banner:
 		quota_banner.visible = false
+	if glitch_warning_label:
+		glitch_warning_label.visible = false
 	if end_title_label:
 		end_title_label.text = "SHIFT SELESAI!" if is_victory else "SHIFT GAGAL"
 		end_title_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if is_victory else Color(1.0, 0.35, 0.32, 1.0)
@@ -239,6 +346,23 @@ func show_end_round(
 		end_summary_label.text = "%s\n\nSkor: %d / %d\nLog Insiden: %d / %d\nWaktu Ronde: %s" % [
 			narrative, score, quota, intel_count, intel_total, _format_time(round_time)
 		]
+	if titles_panel and titles_label:
+		if funny_titles.is_empty():
+			titles_panel.visible = false
+			titles_label.text = ""
+		else:
+			var lines: PackedStringArray = ["PENGHARGAAN SHIFT"]
+			for item in funny_titles:
+				if item is Dictionary:
+					var t := str(item.get("title", ""))
+					var n := str(item.get("nick", ""))
+					var d := str(item.get("detail", ""))
+					if d.is_empty():
+						lines.append("%s — %s" % [t, n])
+					else:
+						lines.append("%s: %s (%s)" % [t, n, d])
+			titles_label.text = "\n".join(lines)
+			titles_panel.visible = true
 	if play_again_button:
 		play_again_button.visible = can_retry
 		if can_retry:
@@ -291,6 +415,9 @@ func set_jumpscare_mode(active: bool) -> void:
 	if active:
 		hide_radio_briefing()
 		close_lore_note()
+		clear_panic_pings()
+		if glitch_warning_label:
+			glitch_warning_label.visible = false
 
 
 func _format_time(seconds: float) -> String:

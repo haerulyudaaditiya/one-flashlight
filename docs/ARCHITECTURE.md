@@ -156,4 +156,9 @@ Level (Node3D) [level.gd] — origin (0, 0, 0)
   - `scenes/items/lore_note.tscn` + `scripts/items/lore_note.gd` (layer `3: interactable`): 4 clipboard log insiden (`log_01..log_04`) terhubung ke `RoundManager.request_collect_lore_note()` & `_sync_lore_state(new_ids)` (bonus `+50` intel sekali baca per log, mempertahankan signature 5-arg `_sync_round_state`).
   - `EndRoundOverlay`: laporan radio Victory/Game Over + `Log Insiden: X / 4`.
   - `LootModelFactory.warm_next_cached_scene()`: pre-warm bertahap 1 glTF/frame saat di Main Menu.
-  - Budget UHD 620 live (`52m × 52m`): `60.0 FPS` (`p50` & `p90`, `avg 59.8`, `min 59.0`), `211` draw calls (`p50`), `100.0k` primitives (`p50`), VRAM `368 MB`, `0` orphan nodes, `0` runtime error.
+- **Juice, Comedy & LAN Discovery (`v1.1` / `OVERHAUL STRIKE 3`):**
+  - **Slap-to-Fix (`R`):** `SharedFlashlight.is_glitched` (replicated) aktif saat baterai `<= 25%` atau benturan `> 5.0`. `request_slap()` (cooldown `2.5s`) menstabilkan cahaya `6.0s`, memberi boost darurat `+5%` jika `< 15%` (maks `3x`/siklus charge), memutar `sfx_flashlight_slap` 3D, hentakan `VisualPivot` + trauma kamera, dan memicu `GameHUD/GlitchWarningLabel`.
+  - **Panic Ping (`Q`):** `RoundManager.request_panic_ping()` (cooldown `4.0s`) memancarkan `NoiseEvent(r=22.0, p=3)` yang menarik `ShyStalker`, mencatat `panic_pings_used`, memutar `assets/audio/sfx/sfx_panic_ping.wav` 3D, serta merender badge `[!] TOLONG!` + panah tepi layar `5.0s` di `GameHUD/PanicPingLayer`.
+  - **Funny Titles:** `RoundManager.compute_funny_titles()` menghasilkan gelar otomatis Solo/Multiplayer di `GameHUD/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel`.
+  - **LAN Auto-Discovery:** `Network` menyiarkan JSON room via UDP port `7778` tiap `1.0s` saat Host aktif; `MainMenuUI/PlayPanel` menampilkan daftar room klik-langsung melalui `LanRoomsScroll` (fallback IP manual `127.0.0.1` tetap aktif) dan menutup socket UDP bersih saat keluar panel/sesi.
+- **Budget UHD 620 live (`v1.1`, `52m × 52m`):** `60.0 FPS` (`p50`/`p90`, `avg 56.25`, `min 45.0`), `216` draw calls (`p50`), `100.2k` primitives (`p50`), VRAM `368 MB`, `0` orphan nodes, `0` runtime error.

@@ -6,6 +6,7 @@ enum RoundState { LOBBY, PLAYING, VICTORY, GAME_OVER }
 signal noise_emitted(origin: Vector3, radius: float, priority: int)
 signal round_state_changed(state: int, score: int, quota: int, round_time: float)
 signal lore_state_changed(collected_count: int, total_count: int)
+signal panic_ping_received(peer_id: int, nick: String, world_pos: Vector3, duration: float)
 signal damage_flash_requested
 signal jumpscare_requested(victim_peer_id: int)
 
@@ -18,6 +19,10 @@ const REVIVE_DURATION: float = 3.0
 const REVIVE_MAX_DISTANCE: float = 3.2
 const INTEL_BONUS_VALUE: int = 50
 const TOTAL_LORE_NOTES: int = 4
+const PANIC_PING_COOLDOWN: float = 4.0
+const PANIC_PING_DURATION: float = 5.0
+const PANIC_PING_NOISE_RADIUS: float = 22.0
+const PANIC_PING_NOISE_PRIORITY: int = 3
 
 var round_state: int = RoundState.LOBBY
 var current_score: int = 0
@@ -26,6 +31,7 @@ var round_time: float = 0.0
 var player_stats: Dictionary = {}
 var collected_lore_ids: Array[String] = []
 var _active_revives: Dictionary = {}
+var _panic_cooldowns: Dictionary = {}
 
 
 func _enter_tree() -> void:
@@ -48,6 +54,12 @@ func _physics_process(delta: float) -> void:
 				float(player_stats[fl.holder_peer_id]["flashlight_hold_time"]) + delta
 			)
 	_process_revives(delta)
+	for pid_var in _panic_cooldowns.keys():
+		var cd := float(_panic_cooldowns[pid_var]) - delta
+		if cd <= 0.0:
+			_panic_cooldowns.erase(pid_var)
+		else:
+			_panic_cooldowns[pid_var] = cd
 
 
 func calculate_quota(player_count: int) -> int:
@@ -105,6 +117,7 @@ func start_new_round() -> void:
 	player_stats.clear()
 	collected_lore_ids.clear()
 	_active_revives.clear()
+	_panic_cooldowns.clear()
 	for peer_id in Network.players:
 		var info: Dictionary = Network.players[peer_id]
 		_ensure_stat_entry(int(peer_id), str(info.get("nick", "Player_" + str(peer_id))))
@@ -304,6 +317,126 @@ func is_lore_collected(note_id: String) -> bool:
 
 func get_intel_count() -> int:
 	return collected_lore_ids.size()
+
+
+func record_flashlight_slap(peer_id: int) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	_ensure_stat_entry(peer_id, "")
+	player_stats[peer_id]["slaps_used"] = int(player_stats[peer_id].get("slaps_used", 0)) + 1
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_panic_ping() -> void:
+	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
+		return
+	var sender_id := _resolve_sender_id()
+	var player := _get_player_by_id(sender_id)
+	if player == null or player.is_downed:
+		return
+	if float(_panic_cooldowns.get(sender_id, 0.0)) > 0.0:
+		return
+
+	_panic_cooldowns[sender_id] = PANIC_PING_COOLDOWN
+	var nick := player.nickname.text.trim_prefix("[DOWNED] ")
+	_ensure_stat_entry(sender_id, nick)
+	player_stats[sender_id]["panic_pings_used"] = int(player_stats[sender_id].get("panic_pings_used", 0)) + 1
+	emit_noise(player.global_position, PANIC_PING_NOISE_RADIUS, PANIC_PING_NOISE_PRIORITY)
+	_broadcast_panic_ping.rpc(sender_id, nick, player.global_position, PANIC_PING_DURATION)
+
+
+@rpc("authority", "call_local", "reliable")
+func _broadcast_panic_ping(peer_id: int, nick: String, world_pos: Vector3, duration: float) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_panic_ping", world_pos, 32.0, 0.06, 1.5)
+	panic_ping_received.emit(peer_id, nick, world_pos, duration)
+
+
+func compute_funny_titles(
+	stats_override: Dictionary = {},
+	solo_override: Variant = null,
+	intel_override: int = -1
+) -> Array[Dictionary]:
+	var stats := stats_override if not stats_override.is_empty() else player_stats
+	var out: Array[Dictionary] = []
+	if stats.is_empty():
+		return out
+	var is_solo := bool(solo_override) if solo_override != null else (stats.size() <= 1)
+	var intel := intel_override if intel_override >= 0 else get_intel_count()
+
+	if is_solo:
+		var only_key: Variant = stats.keys()[0]
+		var st: Dictionary = stats[only_key]
+		var nick := str(st.get("nick", "Unit 04"))
+		var loot_val := int(st.get("loot_value_deposited", 0))
+		var heavy_cnt := int(st.get("heavy_loot_count", 0))
+		var slaps := int(st.get("slaps_used", 0))
+		var panics := int(st.get("panic_pings_used", 0))
+		var downed := int(st.get("times_downed", 0))
+		var hold_t := float(st.get("flashlight_hold_time", 0.0))
+
+		if loot_val >= 500 or heavy_cnt >= 1:
+			out.append({"title": "Kuli Panggul Solo", "nick": nick, "detail": "%d skor aset (%d berat)" % [loot_val, heavy_cnt]})
+		if slaps >= 2:
+			out.append({"title": "Tukang Tampar Senter", "nick": nick, "detail": "%dx tampar senter" % slaps})
+		if intel >= 2:
+			out.append({"title": "Pemburu Intel B-04", "nick": nick, "detail": "%d / %d log insiden" % [intel, TOTAL_LORE_NOTES]})
+		if panics >= 1:
+			out.append({"title": "Tukang Teriak", "nick": nick, "detail": "%dx panic ping" % panics})
+		if downed >= 1:
+			out.append({"title": "Langganan Pingsan", "nick": nick, "detail": "%dx tumbang" % downed})
+		if out.is_empty() and hold_t >= 5.0:
+			out.append({"title": "Si Paling Pelit Senter", "nick": nick, "detail": "%.0f dtk pegang senter" % hold_t})
+		if out.is_empty():
+			out.append({"title": "Pekerja Shift Malam", "nick": nick, "detail": "bertahan %.0f dtk" % round_time})
+		if out.size() > 2:
+			out.resize(2)
+		return out
+
+	var best_hold := -1.0
+	var best_hold_nick := ""
+	var best_loot := 0
+	var best_heavy := 0
+	var best_loot_nick := ""
+	var best_down := 0
+	var best_down_nick := ""
+	var best_panic := 0
+	var best_panic_nick := ""
+
+	for pid_var in stats.keys():
+		var st: Dictionary = stats[pid_var]
+		var nick := str(st.get("nick", "Player_" + str(pid_var)))
+		var hold_t := float(st.get("flashlight_hold_time", 0.0))
+		var loot_val := int(st.get("loot_value_deposited", 0))
+		var heavy_cnt := int(st.get("heavy_loot_count", 0))
+		var downed := int(st.get("times_downed", 0))
+		var panics := int(st.get("panic_pings_used", 0))
+
+		if hold_t > best_hold and hold_t > 0.0:
+			best_hold = hold_t
+			best_hold_nick = nick
+		if loot_val > best_loot or (loot_val == best_loot and heavy_cnt > best_heavy and loot_val > 0):
+			best_loot = loot_val
+			best_heavy = heavy_cnt
+			best_loot_nick = nick
+		if downed > best_down:
+			best_down = downed
+			best_down_nick = nick
+		if panics > best_panic:
+			best_panic = panics
+			best_panic_nick = nick
+
+	if not best_hold_nick.is_empty():
+		out.append({"title": "Si Paling Pelit Senter", "nick": best_hold_nick, "detail": "%.0f dtk" % best_hold})
+	if not best_loot_nick.is_empty():
+		out.append({"title": "Kuli Panggul Terbaik", "nick": best_loot_nick, "detail": "+%d (%d berat)" % [best_loot, best_heavy]})
+	if not best_down_nick.is_empty():
+		out.append({"title": "Langganan Pingsan", "nick": best_down_nick, "detail": "%dx tumbang" % best_down})
+	if not best_panic_nick.is_empty():
+		out.append({"title": "Tukang Teriak", "nick": best_panic_nick, "detail": "%dx ping" % best_panic})
+	if out.is_empty():
+		out.append({"title": "Regu Shift Pertama", "nick": "Unit 04", "detail": "selamat tanpa drama"})
+	return out
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -574,6 +707,7 @@ func reset_to_lobby() -> void:
 	round_time = 0.0
 	collected_lore_ids.clear()
 	_active_revives.clear()
+	_panic_cooldowns.clear()
 	var lore_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/LoreNotes")
 	if lore_root != null:
 		for child in lore_root.get_children():
@@ -671,6 +805,7 @@ func _ensure_stat_entry(peer_id: int, nick: String) -> void:
 		"flashlight_hold_time": 0.0,
 		"times_downed": 0,
 		"panic_pings_used": 0,
+		"slaps_used": 0,
 	}
 
 

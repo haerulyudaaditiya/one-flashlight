@@ -23,6 +23,7 @@ const SFX_NAMES: Array[StringName] = [
 	&"sfx_stalker_shy_screech",
 	&"sfx_stalker_jumpscare",
 	&"sfx_elevator_ding",
+	&"sfx_panic_ping",
 	&"sfx_ui_hover",
 	&"sfx_ui_click",
 	&"sfx_victory",

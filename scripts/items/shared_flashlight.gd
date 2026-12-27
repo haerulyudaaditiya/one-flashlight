@@ -11,6 +11,12 @@ const BATTERY_MAX: float = 100.0
 const BATTERY_DRAIN_RATE: float = 2.0
 const BATTERY_CHARGE_RATE: float = 25.0
 const FLICKER_THRESHOLD: float = 25.0
+const SLAP_COOLDOWN: float = 2.5
+const SLAP_STABILIZE_DURATION: float = 6.0
+const SLAP_EMERGENCY_THRESHOLD: float = 15.0
+const SLAP_EMERGENCY_BOOST: float = 5.0
+const SLAP_MAX_EMERGENCY_BOOSTS: int = 3
+const GLITCH_IMPACT_SPEED: float = 5.0
 const DOCK_CHARGE_RADIUS: float = 2.2
 const DOCK_HOLDER_RADIUS: float = 3.2
 const BASE_SPOT_ENERGY: float = 5.2
@@ -32,10 +38,15 @@ const FALLBACK_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 
 @export var battery: float = BATTERY_MAX
 @export var is_charging: bool = false
+@export var is_glitched: bool = false
 @export var synced_position: Vector3 = Vector3.ZERO
 @export var synced_rotation: Vector3 = Vector3.ZERO
 
 var _charging_peer_id: int = 0
+var _stabilize_timer: float = 0.0
+var _slap_cooldown_timer: float = 0.0
+var _emergency_boosts_used: int = 0
+var _slap_tween: Tween = null
 var _pending_throw_transform: Variant = null
 var _pending_throw_impulse: Vector3 = Vector3.ZERO
 var _pending_throw_torque: Vector3 = Vector3.ZERO
@@ -154,8 +165,12 @@ func _on_body_entered(_body: Node) -> void:
 		return
 	if holder_peer_id != 0:
 		return
-	if linear_velocity.length() < 3.5:
+	var speed := linear_velocity.length()
+	if speed < 3.5:
 		return
+	if speed > GLITCH_IMPACT_SPEED and not is_glitched:
+		is_glitched = true
+		_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
 	var now := Time.get_ticks_msec()
 	if now - _last_impact_noise_msec < 500:
 		return
@@ -179,7 +194,11 @@ func reset_for_new_round(spawn_pos: Vector3) -> void:
 	is_on = false
 	battery = BATTERY_MAX
 	is_charging = false
+	is_glitched = false
 	_charging_peer_id = 0
+	_stabilize_timer = 0.0
+	_slap_cooldown_timer = 0.0
+	_emergency_boosts_used = 0
 	_apply_physics_mode()
 	var reset_xform := Transform3D(Basis.IDENTITY, spawn_pos)
 	global_transform = reset_xform
@@ -193,6 +212,7 @@ func reset_for_new_round(spawn_pos: Vector3) -> void:
 	_update_charge_hum_audio()
 	if multiplayer.has_multiplayer_peer():
 		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+		_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -243,17 +263,32 @@ func _physics_process(delta: float) -> void:
 
 	var prev_charging := is_charging
 	var prev_on := is_on
+	var prev_glitched := is_glitched
 	is_charging = should_charge and battery < BATTERY_MAX
+
+	if _slap_cooldown_timer > 0.0:
+		_slap_cooldown_timer = maxf(0.0, _slap_cooldown_timer - delta)
+	if _stabilize_timer > 0.0:
+		_stabilize_timer = maxf(0.0, _stabilize_timer - delta)
 
 	if is_charging:
 		battery = minf(BATTERY_MAX, battery + BATTERY_CHARGE_RATE * delta)
+		if battery >= 30.0:
+			_emergency_boosts_used = 0
+		if battery > FLICKER_THRESHOLD and is_glitched:
+			is_glitched = false
 	elif is_on:
 		battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * delta)
 		if battery <= 0.0:
 			is_on = false
 
+	if not is_charging and battery <= FLICKER_THRESHOLD and _stabilize_timer <= 0.0 and not is_glitched:
+		is_glitched = true
+
 	if prev_charging != is_charging or prev_on != is_on:
 		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	if prev_glitched != is_glitched:
+		_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
 
 
 func _process(delta: float) -> void:
@@ -336,8 +371,19 @@ func _update_light_visuals(delta: float) -> void:
 		return
 
 	var flicker_mult := 1.0
-	if battery <= FLICKER_THRESHOLD and not is_charging:
-		# Slow dual-sine dip (<= 2.5 Hz, WCAG-safe) to telegraph low battery.
+	if _stabilize_timer > 0.0:
+		flicker_mult = 1.0
+	elif is_glitched and not is_charging:
+		# Erratic sputter flicker when glitched from impact or low battery.
+		_flicker_time += delta
+		var wave := sin(_flicker_time * 19.0) * 0.45 + sin(_flicker_time * 7.3) * 0.35 + sin(_flicker_time * 31.0) * 0.20
+		if wave < -0.35:
+			flicker_mult = 0.08
+		elif wave < 0.0:
+			flicker_mult = 0.42
+		else:
+			flicker_mult = clampf(0.75 + wave * 0.30, 0.55, 1.0)
+	elif battery <= FLICKER_THRESHOLD and not is_charging:
 		_flicker_time += delta
 		var wave := sin(_flicker_time * 11.0) * 0.5 + sin(_flicker_time * 4.3) * 0.5
 		flicker_mult = clampf(0.72 + wave * 0.28, 0.45, 1.0)
@@ -453,6 +499,76 @@ func request_set_charging(active: bool) -> void:
 	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
 		return
 	_charging_peer_id = holder_peer_id if active else 0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_slap() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := _resolve_sender_id()
+	if sender_id != holder_peer_id or holder_peer_id == 0:
+		return
+	if _slap_cooldown_timer > 0.0:
+		return
+	var holder := _get_player_by_id(holder_peer_id)
+	if holder == null or holder.is_downed:
+		return
+
+	_slap_cooldown_timer = SLAP_COOLDOWN
+	is_glitched = false
+	_stabilize_timer = SLAP_STABILIZE_DURATION
+
+	if battery < SLAP_EMERGENCY_THRESHOLD and _emergency_boosts_used < SLAP_MAX_EMERGENCY_BOOSTS:
+		battery = minf(BATTERY_MAX, battery + SLAP_EMERGENCY_BOOST)
+		_emergency_boosts_used += 1
+		if not is_on and battery > 0.0:
+			is_on = true
+
+	var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
+	if round_mgr != null:
+		round_mgr.record_flashlight_slap(holder_peer_id)
+		round_mgr.emit_noise(global_position, 8.0, 1)
+
+	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
+	_play_slap_feedback.rpc(holder_peer_id, global_position)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_glitch_state(new_glitched: bool, new_stab: float) -> void:
+	is_glitched = new_glitched
+	_stabilize_timer = new_stab
+	_update_light_visuals(0.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _play_slap_feedback(slapper_id: int, slap_pos: Vector3) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_flashlight_slap", slap_pos, 18.0, 0.07, 1.0)
+	if visual_pivot != null:
+		if _slap_tween != null and _slap_tween.is_valid():
+			_slap_tween.kill()
+		visual_pivot.rotation_degrees = Vector3(18.0, -22.0, 26.0)
+		visual_pivot.position = Vector3(-0.04, -0.03, 0.04)
+		_slap_tween = create_tween().set_parallel(true)
+		_slap_tween.tween_property(visual_pivot, "rotation_degrees", Vector3.ZERO, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_slap_tween.tween_property(visual_pivot, "position", Vector3.ZERO, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == slapper_id:
+		var holder := _get_player_by_id(slapper_id)
+		if holder != null and holder.has_method("add_camera_trauma"):
+			holder.add_camera_trauma(0.32)
+
+
+func needs_slap_warning() -> bool:
+	if is_charging:
+		return false
+	if is_glitched and battery > 0.0:
+		return true
+	if battery <= FLICKER_THRESHOLD and _stabilize_timer <= 0.0 and battery > 0.0:
+		return true
+	if battery <= 0.0 and _emergency_boosts_used < SLAP_MAX_EMERGENCY_BOOSTS:
+		return true
+	return false
 
 
 @rpc("authority", "call_local", "reliable")

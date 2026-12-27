@@ -151,6 +151,9 @@ properties/4/replication_mode = 2
 properties/5/path = NodePath(".:synced_rotation")
 properties/5/spawn = true
 properties/5/replication_mode = 2
+properties/6/path = NodePath(".:is_glitched")
+properties/6/spawn = true
+properties/6/replication_mode = 2
 
 [node name="SharedFlashlight" type="RigidBody3D"]
 collision_layer = 4

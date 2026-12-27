@@ -16,6 +16,18 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_titles_panel"]
+bg_color = Color(0.11, 0.09, 0.05, 0.78)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.92, 0.72, 0.28, 0.65)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [node name="GameHUD" type="CanvasLayer"]
 layer = 5
 visible = false
@@ -241,7 +253,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -310.0
+offset_left = -470.0
 offset_top = -42.0
 offset_right = -20.0
 offset_bottom = -16.0
@@ -249,9 +261,40 @@ grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tampar | Q: Panik | E: Interaksi"
+
+[node name="GlitchWarningLabel" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -124.0
+offset_right = 260.0
+offset_bottom = -90.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+modulate = Color(1, 0.28, 0.22, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+text = "SENTER KEDIP! TEKAN [R] TAMPAR!"
+
+[node name="PanicPingLayer" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="TerrorVignette" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -363,7 +406,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="EndPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center"]
-custom_minimum_size = Vector2(560, 270)
+custom_minimum_size = Vector2(580, 310)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -376,7 +419,7 @@ theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="TitleLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
@@ -388,10 +431,30 @@ text = "SHIFT SELESAI!"
 
 [node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 17
 horizontal_alignment = 1
 autowrap_mode = 3
 text = "Skor: 0 / 600\nLog Insiden: 0 / 4\nWaktu Ronde: 00:00"
+
+[node name="TitlesPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_titles_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="TitlesLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin"]
+layout_mode = 2
+modulate = Color(1, 0.88, 0.56, 1)
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+autowrap_mode = 3
+text = ""
 
 [node name="Buttons" type="HBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2

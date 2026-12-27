@@ -3,9 +3,13 @@ extends Node
 signal player_connected(peer_id, player_info)
 signal player_disconnected(peer_id: int)
 signal server_disconnected
+signal lan_rooms_updated(rooms: Array)
 
 const SERVER_ADDRESS: String = "127.0.0.1"
 const SERVER_PORT: int = 7777
+const DISCOVERY_PORT: int = 7778
+const DISCOVERY_INTERVAL: float = 1.0
+const DISCOVERY_TIMEOUT_MSEC: int = 3500
 const MAX_PLAYERS: int = 4
 const MAX_NICK_LENGTH := 24
 const MAX_ADDRESS_LENGTH := 253
@@ -14,6 +18,10 @@ var players = {}
 var player_info = {"nick": "host", "skin": Character.SkinColor.BLUE}
 var is_solo_mode: bool = false
 var _session_active := false
+var _broadcast_udp: PacketPeerUDP = null
+var _listen_udp: PacketPeerUDP = null
+var _broadcast_timer: float = 0.0
+var _discovered_rooms: Dictionary = {}
 
 
 func _ready() -> void:
@@ -29,7 +37,129 @@ func is_dedicated_headless() -> bool:
 	return DisplayServer.get_name() == "headless" and not ("--host-player" in user_args) and not ("--join" in user_args)
 
 
+func _exit_tree() -> void:
+	stop_lan_broadcast()
+	stop_lan_discovery()
+
+
+func _process(delta: float) -> void:
+	if _broadcast_udp != null:
+		_broadcast_timer -= delta
+		if _broadcast_timer <= 0.0:
+			_broadcast_timer = DISCOVERY_INTERVAL
+			send_lan_broadcast_once()
+	if _listen_udp != null:
+		poll_lan_discovery()
+
+
+func start_lan_broadcast() -> void:
+	stop_lan_broadcast()
+	var udp := PacketPeerUDP.new()
+	udp.set_broadcast_enabled(true)
+	_broadcast_udp = udp
+	_broadcast_timer = DISCOVERY_INTERVAL
+	send_lan_broadcast_once()
+
+
+func stop_lan_broadcast() -> void:
+	if _broadcast_udp != null:
+		_broadcast_udp.close()
+		_broadcast_udp = null
+	_broadcast_timer = 0.0
+
+
+func send_lan_broadcast_once(target_port: int = DISCOVERY_PORT) -> void:
+	if _broadcast_udp == null:
+		return
+	var host_nick := str(player_info.get("nick", "Host"))
+	var payload := JSON.stringify({
+		"game": "one_flashlight",
+		"name": "Room " + host_nick,
+		"host_name": host_nick,
+		"players": maxi(1, players.size()),
+		"max_players": MAX_PLAYERS,
+		"port": SERVER_PORT,
+	}).to_utf8_buffer()
+	_broadcast_udp.set_dest_address("255.255.255.255", target_port)
+	_broadcast_udp.put_packet(payload)
+	_broadcast_udp.set_dest_address("127.0.0.1", target_port)
+	_broadcast_udp.put_packet(payload)
+
+
+func start_lan_discovery(bind_port: int = DISCOVERY_PORT) -> Error:
+	stop_lan_discovery()
+	_discovered_rooms.clear()
+	var udp := PacketPeerUDP.new()
+	var err := udp.bind(bind_port)
+	if err != OK:
+		udp.close()
+		lan_rooms_updated.emit([])
+		return err
+	_listen_udp = udp
+	lan_rooms_updated.emit([])
+	return OK
+
+
+func stop_lan_discovery() -> void:
+	if _listen_udp != null:
+		_listen_udp.close()
+		_listen_udp = null
+	_discovered_rooms.clear()
+
+
+func get_discovered_rooms() -> Array:
+	var list: Array = []
+	for key in _discovered_rooms.keys():
+		list.append(_discovered_rooms[key])
+	return list
+
+
+func poll_lan_discovery() -> void:
+	if _listen_udp == null:
+		return
+	var changed := false
+	var now := Time.get_ticks_msec()
+	while _listen_udp.get_available_packet_count() > 0:
+		var sender_ip := _listen_udp.get_packet_ip()
+		var raw := _listen_udp.get_packet()
+		var txt := raw.get_string_from_utf8()
+		var parsed: Variant = JSON.parse_string(txt)
+		if not (parsed is Dictionary):
+			continue
+		var d := parsed as Dictionary
+		if str(d.get("game", "")) != "one_flashlight":
+			continue
+		if sender_ip.is_empty():
+			sender_ip = SERVER_ADDRESS
+		var port := int(d.get("port", SERVER_PORT))
+		var key := "%s:%d" % [sender_ip, port]
+		_discovered_rooms[key] = {
+			"name": sanitize_nickname(str(d.get("name", "Room LAN")), "Room LAN"),
+			"host_name": sanitize_nickname(str(d.get("host_name", "Host")), "Host"),
+			"players": int(d.get("players", 1)),
+			"max_players": int(d.get("max_players", MAX_PLAYERS)),
+			"port": port,
+			"ip": sender_ip,
+			"last_seen_msec": now,
+		}
+		changed = true
+
+	var stale: Array = []
+	for key in _discovered_rooms.keys():
+		var entry: Dictionary = _discovered_rooms[key]
+		if now - int(entry.get("last_seen_msec", 0)) > DISCOVERY_TIMEOUT_MSEC:
+			stale.append(key)
+	for key in stale:
+		_discovered_rooms.erase(key)
+		changed = true
+
+	if changed:
+		lan_rooms_updated.emit(get_discovered_rooms())
+
+
 func start_solo(nickname: String = "Solo", skin_color_str: String = "blue") -> Error:
+	stop_lan_discovery()
+	stop_lan_broadcast()
 	var peer := OfflineMultiplayerPeer.new()
 	multiplayer.multiplayer_peer = peer
 	_session_active = true
@@ -43,6 +173,7 @@ func start_solo(nickname: String = "Solo", skin_color_str: String = "blue") -> E
 
 
 func start_host(nickname: String, skin_color_str: String) -> Error:
+	stop_lan_discovery()
 	var peer = ENetMultiplayerPeer.new()
 	var error = peer.create_server(SERVER_PORT, MAX_PLAYERS)
 	if error:
@@ -57,14 +188,18 @@ func start_host(nickname: String, skin_color_str: String) -> Error:
 	player_info["skin"] = skin_str_to_e(skin_color_str)
 
 	if is_dedicated_headless():
+		start_lan_broadcast()
 		return OK
 
 	players[1] = player_info
 	player_connected.emit(1, player_info)
+	start_lan_broadcast()
 	return OK
 
 
 func join_game(nickname: String, skin_color_str: String, address: String = SERVER_ADDRESS) -> Error:
+	stop_lan_discovery()
+	stop_lan_broadcast()
 	address = sanitize_address(address)
 	if address.is_empty():
 		return ERR_INVALID_PARAMETER
@@ -136,6 +271,7 @@ func leave_game() -> void:
 
 
 func _finish_session() -> void:
+	stop_lan_broadcast()
 	var had_session := _session_active or multiplayer.multiplayer_peer != null or not players.is_empty()
 	_session_active = false
 	is_solo_mode = false
