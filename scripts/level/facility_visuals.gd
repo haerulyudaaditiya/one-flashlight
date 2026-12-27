@@ -510,9 +510,19 @@ func _build_environmental_storytelling() -> void:
 		if pbox != null:
 			pbox.position = Vector3(0.0, -0.61, 0.0)
 			dm.add_child(pbox)
-		_add_decor_cyl(dm, "CoilL", 0.09, 0.52, Vector3(-0.22, 0.34, 0.48), mat_coil, Vector3.ZERO, 10)
-		_add_decor_cyl(dm, "CoilR", 0.09, 0.52, Vector3(0.22, 0.34, 0.48), mat_coil, Vector3.ZERO, 10)
-		_add_decor_box(dm, "HazardBase", Vector3(0.86, 0.10, 1.06), Vector3(0, -0.56, 0), mat_hazard)
+		# Bolted steel backplate, brackets, caps, and floor struts grounding the induction coils.
+		_add_decor_box(dm, "CoilBackplate", Vector3(0.66, 0.60, 0.08), Vector3(0.0, 0.28, 0.42), mat_steel)
+		_add_decor_box(dm, "CoilBracketLower", Vector3(0.66, 0.07, 0.22), Vector3(0.0, 0.04, 0.51), mat_steel)
+		_add_decor_box(dm, "CoilBracketUpper", Vector3(0.66, 0.06, 0.22), Vector3(0.0, 0.52, 0.51), mat_steel)
+		_add_decor_box(dm, "CoilStrutL", Vector3(0.08, 0.58, 0.08), Vector3(-0.26, -0.25, 0.52), mat_steel)
+		_add_decor_box(dm, "CoilStrutR", Vector3(0.08, 0.58, 0.08), Vector3(0.26, -0.25, 0.52), mat_steel)
+		_add_decor_cyl(dm, "CoilL", 0.075, 0.44, Vector3(-0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
+		_add_decor_cyl(dm, "CoilR", 0.075, 0.44, Vector3(0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
+		_add_decor_cyl(dm, "CoilCapTopL", 0.09, 0.05, Vector3(-0.20, 0.50, 0.52), mat_steel, Vector3.ZERO, 10)
+		_add_decor_cyl(dm, "CoilCapBotL", 0.09, 0.05, Vector3(-0.20, 0.06, 0.52), mat_steel, Vector3.ZERO, 10)
+		_add_decor_cyl(dm, "CoilCapTopR", 0.09, 0.05, Vector3(0.20, 0.50, 0.52), mat_steel, Vector3.ZERO, 10)
+		_add_decor_cyl(dm, "CoilCapBotR", 0.09, 0.05, Vector3(0.20, 0.06, 0.52), mat_steel, Vector3.ZERO, 10)
+		_add_decor_box(dm, "HazardBase", Vector3(0.92, 0.10, 1.30), Vector3(0, -0.56, 0.08), mat_hazard)
 
 	# Upgrade LootDepositBox with Poly Haven utility_box_01 + glowing green intake bar
 	var deposit := get_node_or_null("Markers/Interactables/LootDepositBox")

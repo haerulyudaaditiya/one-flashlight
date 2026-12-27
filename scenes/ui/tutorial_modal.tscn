@@ -184,7 +184,7 @@ text = "[Esc]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Menu Jeda (T Obrolan, Tab Daftar Pemain)"
+text = "Menu Jeda (T Obrolan, Tab Dossier B-04)"
 autowrap_mode = 3
 
 [node name="RulesCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]

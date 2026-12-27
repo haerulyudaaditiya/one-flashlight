@@ -23,6 +23,8 @@ var _was_in_playing_round: bool = false
 var _radar_beep_timer: float = 0.0
 var _elevator_intro_active: bool = false
 var _elevator_intro_timer: float = 0.0
+var _dossier_from_pause: bool = false
+var _flashlight_claimed_this_shift: bool = false
 
 @onready var players_container: Node3D = $PlayersContainer
 @onready var item_container: Node3D = $Environment/ItemContainer
@@ -56,6 +58,7 @@ func _ready() -> void:
 	main_menu.join_pressed.connect(_on_join_pressed)
 	main_menu.quit_pressed.connect(_on_quit_pressed)
 	pause_menu.resume_pressed.connect(_on_pause_resume_pressed)
+	pause_menu.dossier_pressed.connect(func() -> void: open_dossier_modal(true))
 	pause_menu.main_menu_pressed.connect(_on_pause_main_menu_pressed)
 	pause_menu.quit_pressed.connect(_on_pause_quit_pressed)
 
@@ -65,6 +68,7 @@ func _ready() -> void:
 	if round_manager:
 		round_manager.round_state_changed.connect(_on_round_state_changed)
 		round_manager.meta_state_changed.connect(_on_meta_state_changed)
+		round_manager.lore_state_changed.connect(_on_lore_state_changed)
 		round_manager.damage_flash_requested.connect(_on_damage_flash_requested)
 		round_manager.jumpscare_requested.connect(_on_jumpscare_requested)
 		if game_hud != null:
@@ -77,6 +81,7 @@ func _ready() -> void:
 		game_hud.upgrade_shop_closed.connect(_update_mouse_mode)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
 		game_hud.lore_modal_closed.connect(_update_mouse_mode)
+		game_hud.dossier_closed.connect(_on_dossier_closed)
 
 	Network.server_disconnected.connect(_on_server_disconnected)
 	Network.player_connected.connect(_on_player_connected)
@@ -141,10 +146,7 @@ func _process(delta: float) -> void:
 		and not pause_menu.is_menu_visible()
 		and multiplayer.has_multiplayer_peer()
 	)
-	if Input.is_key_pressed(KEY_TAB) and in_game and not _jumpscare_active:
-		if not player_list_visible:
-			_show_player_list()
-	elif player_list_visible:
+	if player_list_visible:
 		_hide_player_list()
 
 	var local_player := _get_local_player() if in_game else null
@@ -227,6 +229,20 @@ func _process(delta: float) -> void:
 			)
 			if local_player != null:
 				game_hud.update_panic_pings(delta, local_player.get_camera(), local_player.global_position)
+			if flashlight != null and (flashlight.holder_peer_id != 0 or flashlight.global_position.distance_to(FLASHLIGHT_SPAWN_POS) > 1.5):
+				_flashlight_claimed_this_shift = true
+			var breaker_node := get_node_or_null("Environment/FacilityMap/Markers/Interactables/PowerBreaker") as PowerBreaker
+			var breaker_active := breaker_node != null and breaker_node.is_activated
+			var cur_score := round_manager.current_score if round_manager else 0
+			var cur_quota := round_manager.quota_score if round_manager else 600
+			if cur_score >= cur_quota:
+				game_hud.update_objective("3. Kuota terpenuhi. Kembali ke Lift Aman dan aktifkan tuas Ekstraksi.", true)
+			elif not _flashlight_claimed_this_shift:
+				game_hud.update_objective("1. Ambil unit senter di Lift Aman dan mulai inspeksi fasilitas.", false)
+			elif not breaker_active:
+				game_hud.update_objective("2. Aktifkan Breaker di Ruang Server untuk membuka akses Lab B-04.", false)
+			else:
+				game_hud.update_objective("3. Penuhi kuota aset (%d/%d) lalu kembali ke Lift Aman." % [cur_score, cur_quota], false)
 			var is_downed_now := local_player != null and local_player.is_downed and round_manager != null and not round_manager.is_round_ended()
 			game_hud.set_downed_bodycam(is_downed_now)
 
@@ -278,6 +294,8 @@ func _reset_session_ui() -> void:
 	_was_in_playing_round = false
 	_elevator_intro_active = false
 	_elevator_intro_timer = 0.0
+	_dossier_from_pause = false
+	_flashlight_claimed_this_shift = false
 	var fm_reset := get_node_or_null("Environment/FacilityMap")
 	if fm_reset != null:
 		if fm_reset.has_method("set_elevator_doors_closed"):
@@ -298,6 +316,7 @@ func _reset_session_ui() -> void:
 		game_hud.set_proximity_terror(0.0)
 		game_hud.hide_radio_briefing()
 		game_hud.close_lore_note()
+		game_hud.close_dossier()
 		game_hud.close_upgrade_shop()
 		game_hud.clear_panic_pings()
 		game_hud.hide_end_round()
@@ -317,6 +336,7 @@ func _on_player_connected(peer_id: int, player_info: Dictionary) -> void:
 			if player != null:
 				player.teleport_to_spawn.rpc_id(peer_id, player.position)
 			call_deferred("_sync_nickname_heights_to_peer", peer_id)
+			call_deferred("_sync_all_profiles_to_peer", peer_id)
 	elif not _nickname_heights_requested:
 		_nickname_heights_requested = true
 		call_deferred("_request_nickname_heights")
@@ -385,14 +405,23 @@ func _add_player(id: int, player_info: Dictionary) -> Character:
 	players_container.add_child(player, true)
 
 	var nick := Network.sanitize_nickname(str(player_info.get("nick", "")), "Player_" + str(id))
-	player.nickname.text = nick
-
-	var skin_enum := Network.sanitize_skin_value(player_info.get("skin", Character.SkinColor.BLUE))
-	player.set_player_skin(skin_enum)
+	var suit_id := clampi(int(player_info.get("suit_color_id", 0)), 0, 5)
+	var hg_id := clampi(int(player_info.get("headgear_id", 0)), 0, 3)
+	var div_id := clampi(int(player_info.get("division_id", 0)), 0, 3)
+	player.apply_character_profile(nick, suit_id, hg_id, div_id)
 	_apply_player_nickname_height(id)
 	if player.is_multiplayer_authority() and menu_camera:
 		menu_camera.current = false
 	return player
+
+
+func _sync_all_profiles_to_peer(peer_id: int) -> void:
+	if not multiplayer.is_server() or peer_id <= 0:
+		return
+	for child in players_container.get_children():
+		var p := child as Character
+		if p != null:
+			p.sync_character_profile.rpc_id(peer_id, p.profile_callsign, p.suit_color_id, p.headgear_id, p.division_id)
 
 
 func get_spawn_point(id: int) -> Vector3:
@@ -474,6 +503,13 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
+	if game_hud != null and game_hud.is_dossier_open():
+		var is_tab_close := event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_TAB
+		if event.is_action_pressed("pause") or is_tab_close:
+			close_dossier_modal()
+			get_viewport().set_input_as_handled()
+		return
+
 	if game_hud != null and game_hud.is_lore_modal_open():
 		if event.is_action_pressed("pause") or event.is_action_pressed("interact"):
 			close_lore_note()
@@ -487,6 +523,12 @@ func _input(event: InputEvent) -> void:
 
 	if is_gameplay_input_blocked():
 		return
+
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_TAB:
+		if not main_menu.is_menu_visible() and multiplayer.has_multiplayer_peer() and not multiplayer_chat.is_chat_visible():
+			open_dossier_modal(false)
+			get_viewport().set_input_as_handled()
+			return
 
 	if event.is_action_pressed("toggle_chat"):
 		toggle_chat()
@@ -664,11 +706,12 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 		if state == RoundManager.RoundState.PLAYING:
 			if not _was_in_playing_round:
 				_was_in_playing_round = true
+				_flashlight_claimed_this_shift = false
 				var cur_shift := round_manager.current_shift if round_manager != null else 1
 				if cur_shift == 2:
-					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 2/3]: Kuota naik 1.5x. Sensor mendeteksi makhluk kecil pencuri senter — JANGAN biarkan senter tergeletak!")
+					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 02/03]: Kuota dinaikkan ke 1.5x. Entitas sekunder terdeteksi mengambil peralatan yang dilepas. Jaga penguasaan senter.")
 				elif cur_shift >= 3:
-					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 3/3]: SHIFT TERAKHIR! Kuota 2.0x & gangguan listrik meningkat. Selesaikan kontrak Unit 04!")
+					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 03/03]: Shift terakhir. Kuota 2.0x; gangguan kelistrikan meningkat. Selesaikan kontrak operasional.")
 				else:
 					start_elevator_descent_intro(false)
 		else:
@@ -788,9 +831,41 @@ func open_lore_note(note: LoreNote) -> void:
 
 
 func close_lore_note() -> void:
-	if game_hud != null and game_hud.is_lore_modal_open():
+	if game_hud == null:
+		return
+	if game_hud.is_lore_modal_open():
 		game_hud.close_lore_note()
 		_update_mouse_mode()
+
+
+func open_dossier_modal(from_pause: bool = false) -> void:
+	if game_hud == null or round_manager == null:
+		return
+	_dossier_from_pause = from_pause
+	if from_pause and pause_menu.is_menu_visible():
+		pause_menu.hide_menu()
+	game_hud.open_dossier(round_manager.get_dossier_entries())
+	game_hud.visible = true
+	_update_mouse_mode()
+
+
+func close_dossier_modal() -> void:
+	if game_hud != null and game_hud.is_dossier_open():
+		game_hud.close_dossier()
+
+
+func _on_dossier_closed() -> void:
+	if _dossier_from_pause:
+		_dossier_from_pause = false
+		pause_menu.show_menu()
+		if pause_menu.dossier_button != null:
+			pause_menu.dossier_button.call_deferred("grab_focus")
+	_update_mouse_mode()
+
+
+func _on_lore_state_changed(_collected_count: int, _total_count: int) -> void:
+	if game_hud != null and game_hud.is_dossier_open() and round_manager != null:
+		game_hud.refresh_dossier(round_manager.get_dossier_entries())
 
 
 func start_elevator_descent_intro(force_run: bool = false) -> void:
@@ -836,8 +911,9 @@ func finish_elevator_descent_intro() -> void:
 func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
+	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
 	var shopping := game_hud != null and game_hud.is_upgrade_shop_open()
-	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore or shopping or _elevator_intro_active
+	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore or reading_dossier or shopping or _elevator_intro_active
 
 
 func is_camera_input_blocked() -> bool:
@@ -895,12 +971,14 @@ func _update_mouse_mode() -> void:
 		return
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
+	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
 	var shopping := game_hud != null and game_hud.is_upgrade_shop_open()
 	var ui_requires_cursor := (
 		main_menu.is_menu_visible()
 		or pause_menu.is_menu_visible()
 		or ended
 		or reading_lore
+		or reading_dossier
 		or shopping
 		or not multiplayer.has_multiplayer_peer()
 	)

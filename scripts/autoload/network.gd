@@ -15,7 +15,13 @@ const MAX_NICK_LENGTH := 24
 const MAX_ADDRESS_LENGTH := 253
 
 var players = {}
-var player_info = {"nick": "host", "skin": Character.SkinColor.BLUE}
+var player_info = {
+	"nick": "KRU-04",
+	"skin": Character.SkinColor.BLUE,
+	"suit_color_id": 0,
+	"headgear_id": 0,
+	"division_id": 0,
+}
 var is_solo_mode: bool = false
 var _session_active := false
 var _broadcast_udp: PacketPeerUDP = null
@@ -165,10 +171,14 @@ func start_solo(nickname: String = "Solo", skin_color_str: String = "blue") -> E
 	_session_active = true
 	is_solo_mode = true
 
-	player_info["nick"] = sanitize_nickname(nickname, "Solo")
+	var fallback_nick := "Solo"
+	if nickname.strip_edges().is_empty() and SettingsManager != null:
+		nickname = SettingsManager.player_callsign
+	player_info["nick"] = sanitize_nickname(nickname, fallback_nick)
 	player_info["skin"] = skin_str_to_e(skin_color_str)
-	players[1] = player_info
-	player_connected.emit(1, player_info)
+	_apply_local_profile_to_player_info()
+	players[1] = player_info.duplicate(true)
+	player_connected.emit(1, players[1])
 	return OK
 
 
@@ -184,15 +194,18 @@ func start_host(nickname: String, skin_color_str: String) -> Error:
 	_session_active = true
 	is_solo_mode = false
 
+	if nickname.strip_edges().is_empty() and SettingsManager != null:
+		nickname = SettingsManager.player_callsign
 	player_info["nick"] = sanitize_nickname(nickname, "Host_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
+	_apply_local_profile_to_player_info()
 
 	if is_dedicated_headless():
 		start_lan_broadcast()
 		return OK
 
-	players[1] = player_info
-	player_connected.emit(1, player_info)
+	players[1] = player_info.duplicate(true)
+	player_connected.emit(1, players[1])
 	start_lan_broadcast()
 	return OK
 
@@ -214,9 +227,23 @@ func join_game(nickname: String, skin_color_str: String, address: String = SERVE
 	_session_active = true
 	is_solo_mode = false
 
+	if nickname.strip_edges().is_empty() and SettingsManager != null:
+		nickname = SettingsManager.player_callsign
 	player_info["nick"] = sanitize_nickname(nickname, "Player_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
+	_apply_local_profile_to_player_info()
 	return OK
+
+
+func _apply_local_profile_to_player_info() -> void:
+	if SettingsManager == null:
+		player_info["suit_color_id"] = clampi(int(player_info.get("suit_color_id", 0)), 0, 5)
+		player_info["headgear_id"] = clampi(int(player_info.get("headgear_id", 0)), 0, 3)
+		player_info["division_id"] = clampi(int(player_info.get("division_id", 0)), 0, 3)
+		return
+	player_info["suit_color_id"] = clampi(SettingsManager.suit_color_id, 0, 5)
+	player_info["headgear_id"] = clampi(SettingsManager.headgear_id, 0, 3)
+	player_info["division_id"] = clampi(SettingsManager.division_id, 0, 3)
 
 
 func _on_connected_ok():
@@ -309,7 +336,10 @@ func _sync_registered_player(peer_id: int, registered_player_info: Dictionary):
 func sanitize_player_info(info: Dictionary, fallback_nick: String) -> Dictionary:
 	return {
 		"nick": sanitize_nickname(str(info.get("nick", "")), fallback_nick),
-		"skin": sanitize_skin_value(info.get("skin", Character.SkinColor.BLUE))
+		"skin": sanitize_skin_value(info.get("skin", Character.SkinColor.BLUE)),
+		"suit_color_id": clampi(int(info.get("suit_color_id", 0)), 0, 5),
+		"headgear_id": clampi(int(info.get("headgear_id", 0)), 0, 3),
+		"division_id": clampi(int(info.get("division_id", 0)), 0, 3),
 	}
 
 

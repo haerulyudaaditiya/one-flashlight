@@ -2,11 +2,13 @@ class_name PauseMenuUI
 extends Control
 
 signal resume_pressed
+signal dossier_pressed
 signal main_menu_pressed
 signal quit_pressed
 
 @onready var menu_panel: PanelContainer = $Overlay/Center/MenuPanel
 @onready var resume_button: Button = $Overlay/Center/MenuPanel/Margin/Buttons/ResumeButton
+@onready var dossier_button: Button = get_node_or_null("Overlay/Center/MenuPanel/Margin/Buttons/DossierButton") as Button
 @onready var tutorial_button: Button = $Overlay/Center/MenuPanel/Margin/Buttons/TutorialButton
 @onready var options_button: Button = $Overlay/Center/MenuPanel/Margin/Buttons/OptionsButton
 @onready var tutorial_modal: TutorialModal = $TutorialModal
@@ -105,6 +107,10 @@ func _on_options_back_pressed() -> void:
 
 func _on_resume_pressed() -> void:
 	resume_pressed.emit()
+
+
+func _on_dossier_pressed() -> void:
+	dossier_pressed.emit()
 
 
 func _on_main_menu_pressed() -> void:

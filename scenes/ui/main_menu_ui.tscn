@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/options_modal.tscn" id="5_options"]
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="6_oswald"]
 [ext_resource type="PackedScene" path="res://scenes/ui/credits_modal.tscn" id="7_credits"]
+[ext_resource type="PackedScene" path="res://scenes/ui/character_custom_modal.tscn" id="8_character"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_panel"]
 bg_color = Color(0.038, 0.046, 0.062, 0.80)
@@ -62,13 +63,13 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_menu_panel")
 [node name="Inner" type="MarginContainer" parent="Margin/RootMenuPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 28
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 26
+theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="Margin/RootMenuPanel/Inner"]
 layout_mode = 2
-theme_override_constants/separation = 9
+theme_override_constants/separation = 7
 
 [node name="TagLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
 layout_mode = 2
@@ -80,62 +81,72 @@ text = "SHIFT MALAM // SEKTOR 04"
 layout_mode = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.96, 0.96, 0.94, 1)
-theme_override_font_sizes/font_size = 48
+theme_override_font_sizes/font_size = 44
 text = "ONE FLASHLIGHT"
 
 [node name="SubtitleLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.77, 0.84, 1)
-theme_override_font_sizes/font_size = 16
-text = "Satu Senter. Satu Tim. Jangan Mati."
+theme_override_font_sizes/font_size = 14
+text = "Protokol Salvage Sub-Level B-04 — PT. Karsa Logistik Malam"
+autowrap_mode = 3
 
 [node name="HSeparator" type="HSeparator" parent="Margin/RootMenuPanel/Inner/VBox"]
 layout_mode = 2
 
 [node name="PlayButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 text = "MAIN"
 alignment = 0
 
-[node name="TutorialButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 40)
+[node name="CharacterButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
+text = "KARAKTER"
+alignment = 0
+
+[node name="TutorialButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_oswald")
+theme_override_font_sizes/font_size = 20
 text = "PANDUAN"
 alignment = 0
 
 [node name="OptionsButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 text = "PENGATURAN"
 alignment = 0
 
 [node name="CreditsButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 text = "CREDITS"
 alignment = 0
 
 [node name="ExitButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_hover_color = Color(1, 0.45, 0.42, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 text = "KELUAR"
 alignment = 0
 
@@ -289,7 +300,12 @@ layout_mode = 1
 visible = false
 layout_mode = 1
 
+[node name="CharacterCustomModal" parent="." instance=ExtResource("8_character")]
+visible = false
+layout_mode = 1
+
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/PlayButton" to="." method="_on_play_button_pressed"]
+[connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/CharacterButton" to="." method="_on_character_button_pressed"]
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/TutorialButton" to="." method="_on_tutorial_button_pressed"]
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/OptionsButton" to="." method="_on_options_button_pressed"]
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/CreditsButton" to="." method="_on_credits_button_pressed"]

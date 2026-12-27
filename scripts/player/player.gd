@@ -80,6 +80,13 @@ var _server_animation_request_tokens: float = SERVER_ANIMATION_REQUEST_BURST
 var _last_server_animation_token_update_msec: int = 0
 
 var _shoulder_strips: Array[MeshInstance3D] = []
+var is_preview_avatar: bool = false
+var profile_callsign: String = "KRU-04"
+var suit_color_id: int = 0
+var headgear_id: int = 0
+var division_id: int = 0
+var _headgear_socket: Node3D = null
+var _fp_suit_mat: StandardMaterial3D = null
 var _fp_right_arm: Node3D = null
 var _fp_left_slap_arm: Node3D = null
 var _fp_throw_anim_timer: float = 0.0
@@ -90,6 +97,7 @@ var _fp_right_arm_base_pos: Vector3 = Vector3(0.05, -0.055, 0.09)
 var _fp_right_arm_base_rot: Vector3 = Vector3(-0.14, 0.16, 0.06)
 
 @onready var nickname: Label3D = $PlayerNick/Nickname
+@onready var division_label: Label3D = get_node_or_null("PlayerNick/DivisionLabel") as Label3D
 @onready var interaction_raycast: RayCast3D = $SpringArmOffset/SpringArm3D/Camera3D/InteractionRayCast
 @onready var hand_pivot: Node3D = $SpringArmOffset/SpringArm3D/Camera3D/HandPivot
 
@@ -102,16 +110,36 @@ var _fp_right_arm_base_rot: Vector3 = Vector3(-0.14, 0.16, 0.06)
 
 
 func _enter_tree() -> void:
-	set_multiplayer_authority(str(name).to_int())
 	var cam := $SpringArmOffset/SpringArm3D/Camera3D as Camera3D
+	if is_preview_avatar:
+		cam.current = false
+		cam.cull_mask = 1
+		return
+	set_multiplayer_authority(str(name).to_int())
 	cam.current = is_multiplayer_authority()
 	cam.cull_mask = 3 if is_multiplayer_authority() else 1
 
 
 func _ready() -> void:
-	set_player_skin(skin_color)
+	_setup_headgear_socket()
+	if is_preview_avatar:
+		_body.play_animation_state(&"Idle")
+		nickname.visible = false
+		if division_label != null:
+			division_label.visible = false
+		_first_person_hud.visible = false
+		set_physics_process(false)
+		set_process(false)
+		if _spring_arm_offset != null:
+			_spring_arm_offset.set_process(false)
+			_spring_arm_offset.set_process_unhandled_input(false)
+		apply_character_profile(profile_callsign, suit_color_id, headgear_id, division_id)
+		return
+	apply_character_profile(profile_callsign, suit_color_id, headgear_id, division_id)
 	_body.play_animation_state(&"Idle")
 	nickname.visible = true
+	if division_label != null:
+		division_label.visible = true
 	_set_nickname_height(BASE_NICKNAME_HEIGHT)
 	_setup_revive_area()
 	_setup_carry_pivots()
@@ -120,6 +148,8 @@ func _ready() -> void:
 	if is_multiplayer_authority() and _spring_arm_offset:
 		_spring_arm_offset.perspective_changed.connect(_on_camera_perspective_changed)
 		_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
+	if is_multiplayer_authority() and multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		call_deferred("_send_local_profile_to_server")
 
 
 func _setup_revive_area() -> void:
@@ -199,6 +229,10 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 	_face_mesh.visible = not first_person
 	_limbs_head_mesh.visible = not first_person
 	nickname.visible = not first_person
+	if division_label != null:
+		division_label.visible = not first_person
+	if _headgear_socket != null:
+		_headgear_socket.visible = not first_person
 	for strip in _shoulder_strips:
 		if strip != null:
 			strip.visible = not first_person
@@ -615,6 +649,10 @@ func sync_hiding_state(locker_id: String, exit_pos: Vector3, cam_anchor: Vector3
 			_body.visible = false
 		if nickname != null:
 			nickname.visible = false
+		if division_label != null:
+			division_label.visible = false
+		if _headgear_socket != null:
+			_headgear_socket.visible = false
 		for strip in _shoulder_strips:
 			if strip != null:
 				strip.visible = false
@@ -639,6 +677,10 @@ func sync_hiding_state(locker_id: String, exit_pos: Vector3, cam_anchor: Vector3
 		else:
 			if nickname != null:
 				nickname.visible = true
+			if division_label != null:
+				division_label.visible = true
+			if _headgear_socket != null:
+				_headgear_socket.visible = true
 			for strip in _shoulder_strips:
 				if strip != null:
 					strip.visible = true
@@ -876,55 +918,262 @@ func _get_texture_from_name(color: SkinColor) -> CompressedTexture2D:
 
 
 func set_player_skin(skin_name: SkinColor) -> void:
-	var chest_col := Color(0.12, 0.16, 0.21, 1.0)
-	var strip_col := Color(0.24, 0.68, 0.96, 1.0)
+	skin_color = skin_name
+	var mapped_suit := 0
 	match skin_name:
 		SkinColor.BLUE:
-			chest_col = Color(0.12, 0.16, 0.21, 1.0)
-			strip_col = Color(0.24, 0.68, 0.96, 1.0)
+			mapped_suit = 3
 		SkinColor.YELLOW:
-			chest_col = Color(0.24, 0.20, 0.11, 1.0)
-			strip_col = Color(0.96, 0.76, 0.18, 1.0)
+			mapped_suit = 0
 		SkinColor.GREEN:
-			chest_col = Color(0.13, 0.19, 0.14, 1.0)
-			strip_col = Color(0.32, 0.88, 0.42, 1.0)
+			mapped_suit = 4
 		SkinColor.RED:
-			chest_col = Color(0.23, 0.12, 0.12, 1.0)
-			strip_col = Color(0.95, 0.30, 0.24, 1.0)
+			mapped_suit = 2
+	suit_color_id = mapped_suit
+	_apply_suit_visuals(suit_color_id)
+
+
+func _send_local_profile_to_server() -> void:
+	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
+		return
+	request_sync_profile.rpc_id(1, profile_callsign, suit_color_id, headgear_id, division_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_sync_profile(callsign: String, suit_id: int, hg_id: int, div_id: int) -> void:
+	if not multiplayer.is_server() or not _is_owner_request():
+		return
+	var clean_cs := Network.sanitize_nickname(callsign, "KRU-04")
+	var clean_suit := clampi(suit_id, 0, 5)
+	var clean_hg := clampi(hg_id, 0, 3)
+	var clean_div := clampi(div_id, 0, 3)
+	var peer_id := str(name).to_int()
+	if Network.players.has(peer_id):
+		Network.players[peer_id]["nick"] = clean_cs
+		Network.players[peer_id]["suit_color_id"] = clean_suit
+		Network.players[peer_id]["headgear_id"] = clean_hg
+		Network.players[peer_id]["division_id"] = clean_div
+	var rm := get_round_manager()
+	if rm != null:
+		rm.register_player(peer_id, clean_cs)
+	sync_character_profile.rpc(clean_cs, clean_suit, clean_hg, clean_div)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sync_character_profile(callsign: String, suit_id: int, hg_id: int, div_id: int) -> void:
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id != 1 and not (sender_id == 0 and multiplayer.is_server()):
+		return
+	apply_character_profile(callsign, suit_id, hg_id, div_id)
+
+
+func apply_character_profile(callsign: String, suit_id: int, hg_id: int, div_id: int) -> void:
+	var clean_cs := callsign.strip_edges()
+	if not clean_cs.is_empty():
+		profile_callsign = clean_cs
+		_base_nickname = clean_cs
+		if nickname != null:
+			nickname.text = ("[DOWNED] " + clean_cs) if is_downed else clean_cs
+	suit_color_id = clampi(suit_id, 0, 5)
+	headgear_id = clampi(hg_id, 0, 3)
+	division_id = clampi(div_id, 0, 3)
+	if division_label != null:
+		if SettingsManager != null:
+			division_label.text = SettingsManager.get_division_name(division_id)
+		else:
+			var fallback_divs := ["DIVISI SALVAGE", "TEKNISI LAPANGAN", "KEAMANAN B-04", "OPERATOR LOGISTIK"]
+			division_label.text = fallback_divs[division_id]
+	_apply_suit_visuals(suit_color_id)
+	_rebuild_headgear(headgear_id)
+	_refresh_profile_visibility()
+
+
+func _refresh_profile_visibility() -> void:
+	var hide_for_fp := (not is_preview_avatar) and _is_local_first_person()
+	if _headgear_socket != null:
+		_headgear_socket.visible = (not hide_for_fp) and (not is_hiding)
+	if nickname != null:
+		nickname.visible = (not is_preview_avatar) and (not hide_for_fp) and (not is_hiding)
+	if division_label != null:
+		division_label.visible = (not is_preview_avatar) and (not hide_for_fp) and (not is_hiding)
+
+
+func _apply_suit_visuals(suit_id: int) -> void:
+	var chest_col := Color(0.68, 0.56, 0.16, 1.0)
+	var strip_col := Color(0.95, 0.78, 0.22, 1.0)
+	var sleeve_col := Color(0.68, 0.56, 0.16, 1.0)
+	var bottom_col := Color(0.14, 0.13, 0.10, 1.0)
+	if SettingsManager != null:
+		var preset := SettingsManager.get_suit_preset(suit_id)
+		chest_col = preset.get("chest", chest_col)
+		strip_col = preset.get("strip", strip_col)
+		sleeve_col = preset.get("sleeve", sleeve_col)
+		bottom_col = preset.get("bottom", bottom_col)
 
 	var mat_bottom := StandardMaterial3D.new()
-	mat_bottom.albedo_color = Color(0.10, 0.115, 0.11, 1.0)
-	mat_bottom.roughness = 0.88
-	mat_bottom.metallic = 0.06
+	mat_bottom.albedo_color = bottom_col
+	mat_bottom.roughness = 0.86
+	mat_bottom.metallic = 0.08
 	if _bottom_mesh:
 		_bottom_mesh.set_surface_override_material(0, mat_bottom)
 
 	var mat_chest := StandardMaterial3D.new()
 	mat_chest.albedo_color = chest_col
 	mat_chest.roughness = 0.78
-	mat_chest.metallic = 0.18
+	mat_chest.metallic = 0.14
 	if _chest_mesh:
 		_chest_mesh.set_surface_override_material(0, mat_chest)
 
 	var mat_limbs := StandardMaterial3D.new()
-	mat_limbs.albedo_color = Color(0.12, 0.13, 0.15, 1.0)
-	mat_limbs.roughness = 0.66
-	mat_limbs.metallic = 0.30
+	mat_limbs.albedo_color = sleeve_col.darkened(0.28)
+	mat_limbs.roughness = 0.68
+	mat_limbs.metallic = 0.24
 	if _limbs_head_mesh:
 		_limbs_head_mesh.set_surface_override_material(0, mat_limbs)
 
-	# Glowing amber/yellow industrial helmet visor
 	var mat_visor := StandardMaterial3D.new()
 	mat_visor.albedo_color = Color(0.95, 0.72, 0.22, 1.0)
 	mat_visor.roughness = 0.20
 	mat_visor.metallic = 0.45
 	mat_visor.emission_enabled = true
 	mat_visor.emission = Color(0.98, 0.72, 0.20, 1.0)
-	mat_visor.emission_energy_multiplier = 1.35
+	mat_visor.emission_energy_multiplier = 1.2
 	if _face_mesh:
 		_face_mesh.set_surface_override_material(0, mat_visor)
 
+	if _fp_suit_mat != null:
+		_fp_suit_mat.albedo_color = sleeve_col
+
 	_ensure_shoulder_strips(strip_col)
+
+
+func _setup_headgear_socket() -> void:
+	if _headgear_socket != null:
+		return
+	var head_attach := get_node_or_null("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach") as Node3D
+	if head_attach != null:
+		_headgear_socket = head_attach.get_node_or_null("HeadgearSocket") as Node3D
+		if _headgear_socket == null:
+			_headgear_socket = Node3D.new()
+			_headgear_socket.name = "HeadgearSocket"
+			head_attach.add_child(_headgear_socket)
+	elif _body != null:
+		_headgear_socket = Node3D.new()
+		_headgear_socket.name = "HeadgearSocket"
+		_headgear_socket.position = Vector3(0.0, 1.0, 0.0)
+		_body.add_child(_headgear_socket)
+
+
+func _add_hg_box(sz: Vector3, pos: Vector3, rot_deg: Vector3, mat: Material, mname: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = mname
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.layers = 1
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_headgear_socket.add_child(mi)
+	return mi
+
+
+func _add_hg_cyl(r: float, h: float, pos: Vector3, rot_deg: Vector3, mat: Material, mname: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = mname
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = 12
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.layers = 1
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_headgear_socket.add_child(mi)
+	return mi
+
+
+func _rebuild_headgear(hg_id: int) -> void:
+	if _headgear_socket == null:
+		_setup_headgear_socket()
+	if _headgear_socket == null:
+		return
+	for ch in _headgear_socket.get_children():
+		_headgear_socket.remove_child(ch)
+		ch.queue_free()
+
+	var mat_dark := StandardMaterial3D.new()
+	mat_dark.albedo_color = Color(0.10, 0.11, 0.13, 1.0)
+	mat_dark.roughness = 0.55
+	mat_dark.metallic = 0.45
+
+	var mat_yellow := StandardMaterial3D.new()
+	mat_yellow.albedo_color = Color(0.90, 0.68, 0.12, 1.0)
+	mat_yellow.roughness = 0.36
+	mat_yellow.metallic = 0.12
+
+	var mat_amber_glass := StandardMaterial3D.new()
+	mat_amber_glass.albedo_color = Color(0.94, 0.66, 0.16, 1.0)
+	mat_amber_glass.roughness = 0.18
+	mat_amber_glass.metallic = 0.60
+	mat_amber_glass.emission_enabled = true
+	mat_amber_glass.emission = Color(0.92, 0.62, 0.14, 1.0)
+	mat_amber_glass.emission_energy_multiplier = 0.55
+
+	var mat_nvg := StandardMaterial3D.new()
+	mat_nvg.albedo_color = Color(0.14, 0.92, 0.36, 1.0)
+	mat_nvg.roughness = 0.15
+	mat_nvg.emission_enabled = true
+	mat_nvg.emission = Color(0.18, 0.95, 0.36, 1.0)
+	mat_nvg.emission_energy_multiplier = 1.65
+
+	match clampi(hg_id, 0, 3):
+		0:
+			# Visor Standar
+			_add_hg_box(Vector3(0.64, 0.20, 0.10), Vector3(0.0, 0.44, 0.35), Vector3(-6, 0, 0), mat_amber_glass, "StandardVisorPlate")
+			_add_hg_box(Vector3(0.08, 0.14, 0.16), Vector3(-0.34, 0.44, 0.28), Vector3.ZERO, mat_dark, "VisorClipL")
+			_add_hg_box(Vector3(0.08, 0.14, 0.16), Vector3(0.34, 0.44, 0.28), Vector3.ZERO, mat_dark, "VisorClipR")
+		1:
+			# Helm Proyek
+			var dome := MeshInstance3D.new()
+			dome.name = "HardHatDome"
+			var sm := SphereMesh.new()
+			sm.radius = 0.44
+			sm.height = 0.56
+			sm.radial_segments = 16
+			sm.rings = 8
+			dome.mesh = sm
+			dome.material_override = mat_yellow
+			dome.position = Vector3(0.0, 0.62, 0.0)
+			dome.scale = Vector3(1.0, 0.85, 1.06)
+			dome.layers = 1
+			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_headgear_socket.add_child(dome)
+			_add_hg_box(Vector3(0.12, 0.12, 0.72), Vector3(0.0, 0.79, 0.0), Vector3.ZERO, mat_yellow, "HardHatRidge")
+			_add_hg_box(Vector3(0.66, 0.05, 0.30), Vector3(0.0, 0.56, 0.36), Vector3(10, 0, 0), mat_yellow, "HardHatBrim")
+			_add_hg_box(Vector3(0.18, 0.10, 0.10), Vector3(0.0, 0.64, 0.44), Vector3.ZERO, mat_dark, "HardHatLampMount")
+		2:
+			# Masker Gas B-04
+			_add_hg_box(Vector3(0.46, 0.26, 0.24), Vector3(0.0, 0.24, 0.36), Vector3(6, 0, 0), mat_dark, "RespiratorBody")
+			_add_hg_cyl(0.10, 0.20, Vector3(-0.22, 0.19, 0.44), Vector3(90, 0, 26), mat_dark, "FilterL")
+			_add_hg_cyl(0.10, 0.20, Vector3(0.22, 0.19, 0.44), Vector3(90, 0, -26), mat_dark, "FilterR")
+			_add_hg_cyl(0.106, 0.045, Vector3(-0.25, 0.19, 0.50), Vector3(90, 0, 26), mat_yellow, "FilterBandL")
+			_add_hg_cyl(0.106, 0.045, Vector3(0.25, 0.19, 0.50), Vector3(90, 0, -26), mat_yellow, "FilterBandR")
+			_add_hg_cyl(0.095, 0.06, Vector3(-0.14, 0.43, 0.36), Vector3(90, 0, 0), mat_amber_glass, "GasLensL")
+			_add_hg_cyl(0.095, 0.06, Vector3(0.14, 0.43, 0.36), Vector3(90, 0, 0), mat_amber_glass, "GasLensR")
+		3:
+			# NVG Goggles
+			_add_hg_box(Vector3(0.76, 0.10, 0.72), Vector3(0.0, 0.54, 0.0), Vector3.ZERO, mat_dark, "NvgStrap")
+			_add_hg_box(Vector3(0.32, 0.14, 0.18), Vector3(0.0, 0.54, 0.35), Vector3.ZERO, mat_dark, "NvgMount")
+			for i in range(4):
+				var ox := -0.21 + float(i) * 0.14
+				var oy := 0.45 if (i == 1 or i == 2) else 0.42
+				_add_hg_cyl(0.055, 0.20, Vector3(ox, oy, 0.44), Vector3(90, 0, 0), mat_dark, "NvgTube_%d" % i)
+				_add_hg_cyl(0.042, 0.03, Vector3(ox, oy, 0.54), Vector3(90, 0, 0), mat_nvg, "NvgLens_%d" % i)
 
 
 func _ensure_shoulder_strips(strip_col: Color) -> void:
@@ -989,12 +1238,19 @@ func _set_nickname_height(height: float) -> void:
 	var nickname_position := nickname.position
 	nickname_position.y = height
 	nickname.position = nickname_position
+	if division_label != null:
+		var div_pos := division_label.position
+		div_pos.y = height - 0.18
+		division_label.position = div_pos
 
 
 func apply_synced_nickname_height(height: float) -> void:
 	if not nickname:
 		return
-	nickname.visible = not _is_local_first_person()
+	var hide_for_fp := (not is_preview_avatar) and _is_local_first_person()
+	nickname.visible = not hide_for_fp and not is_hiding
+	if division_label != null:
+		division_label.visible = not hide_for_fp and not is_hiding
 	if height > -INF and height < INF:
 		_set_nickname_height(maxf(BASE_NICKNAME_HEIGHT, height))
 	else:
@@ -1005,12 +1261,16 @@ func _setup_fp_hazmat_arms() -> void:
 	if _fp_right_arm != null or hand_pivot == null:
 		return
 	var mat_suit := StandardMaterial3D.new()
-	mat_suit.albedo_color = Color(0.68, 0.56, 0.16, 1.0)
+	var sleeve_col := Color(0.68, 0.56, 0.16, 1.0)
+	if SettingsManager != null:
+		sleeve_col = SettingsManager.get_suit_preset(suit_color_id).get("sleeve", sleeve_col)
+	mat_suit.albedo_color = sleeve_col
 	mat_suit.roughness = 0.86
 	mat_suit.metallic = 0.04
 	const ROUGH_PATH := "res://assets/textures/pbr/concrete_walls/roughness.jpg"
 	if ResourceLoader.exists(ROUGH_PATH):
 		mat_suit.roughness_texture = load(ROUGH_PATH) as Texture2D
+	_fp_suit_mat = mat_suit
 
 	var mat_glove := StandardMaterial3D.new()
 	mat_glove.albedo_color = Color(0.08, 0.085, 0.095, 1.0)
@@ -1130,7 +1390,7 @@ func play_fp_throw_animation() -> void:
 
 
 func _is_local_first_person() -> bool:
-	return is_multiplayer_authority() and _spring_arm_offset != null and _spring_arm_offset.is_first_person
+	return (not is_preview_avatar) and multiplayer.has_multiplayer_peer() and is_multiplayer_authority() and _spring_arm_offset != null and _spring_arm_offset.is_first_person
 
 
 func get_current_nickname_height() -> float:

@@ -63,7 +63,7 @@ func _ready() -> void:
 		_jumpscare_light.light_color = Color(1.0, 0.92, 0.88, 1.0)
 		_jumpscare_light.light_energy = 4.0
 		_camera.add_child(_jumpscare_light)
-	if is_multiplayer_authority():
+	if multiplayer.has_multiplayer_peer() and is_multiplayer_authority():
 		_apply_axis_lock()
 		_apply_perspective()
 
@@ -141,7 +141,7 @@ func is_jumpscare_active() -> bool:
 
 
 func _process(delta: float) -> void:
-	if not is_multiplayer_authority():
+	if not multiplayer.has_multiplayer_peer() or not is_multiplayer_authority():
 		return
 
 	_shake_time += delta

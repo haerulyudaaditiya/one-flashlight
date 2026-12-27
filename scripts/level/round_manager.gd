@@ -453,6 +453,48 @@ func get_intel_count() -> int:
 	return collected_lore_ids.size()
 
 
+func is_secret_ending() -> bool:
+	return is_contract_complete() and get_intel_count() >= TOTAL_LORE_NOTES
+
+
+func get_dossier_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var lore_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/LoreNotes")
+	if lore_root != null:
+		for child in lore_root.get_children():
+			if child is LoreNote:
+				var note := child as LoreNote
+				entries.append({
+					"id": note.note_id,
+					"title": note.note_title,
+					"location": note.note_location,
+					"body": note.note_body,
+					"intel_value": note.intel_value,
+					"unlocked": collected_lore_ids.has(note.note_id),
+				})
+	if entries.is_empty():
+		var fallback := [
+			["log_01", "MEMO ANGGARAN #04 — PEMOTONGAN PERALATAN", "GUDANG", "Alokasi peralatan dikurangi menjadi satu unit senter per tim.", 50],
+			["log_02", "LOG AKUSTIK #12 — SENSITIVITAS SUARA", "RUANG SERVER", "Sensor merekam aktivitas merespons benturan pintu dan kargo berat.", 50],
+			["log_03", "CATATAN KEAMANAN #19 — KELEMAHAN CAHAYA", "KANTOR", "Subjek #09 menghentikan pergerakan saat terkena sorotan cahaya langsung.", 50],
+			["log_04", "BERKAS PROYEK B-04 — SUBJEK #09", "LAB B-04", "Sel karantina barat terbuka saat pemadaman listrik pukul 02:14.", 50],
+			["log_05", "ARSIP RAHASIA DIREKTUR — PROTOKOL B-04", "RUANG PENGAWAS", "Subjek #09 dipertahankan secara sengaja untuk menekan biaya operasional shift malam.", 100],
+		]
+		for row in fallback:
+			entries.append({
+				"id": row[0],
+				"title": row[1],
+				"location": row[2],
+				"body": row[3],
+				"intel_value": row[4],
+				"unlocked": collected_lore_ids.has(row[0]),
+			})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a.get("id", "")) < str(b.get("id", ""))
+	)
+	return entries
+
+
 func record_flashlight_slap(peer_id: int) -> void:
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		return
@@ -501,7 +543,7 @@ func compute_funny_titles(
 	if is_solo:
 		var only_key: Variant = stats.keys()[0]
 		var st: Dictionary = stats[only_key]
-		var nick := str(st.get("nick", "Unit 04"))
+		var nick := str(st.get("nick", "KRU-04"))
 		var loot_val := int(st.get("loot_value_deposited", 0))
 		var heavy_cnt := int(st.get("heavy_loot_count", 0))
 		var slaps := int(st.get("slaps_used", 0))
@@ -510,19 +552,19 @@ func compute_funny_titles(
 		var hold_t := float(st.get("flashlight_hold_time", 0.0))
 
 		if loot_val >= 500 or heavy_cnt >= 1:
-			out.append({"title": "Kuli Panggul Solo", "nick": nick, "detail": "%d skor aset (%d berat)" % [loot_val, heavy_cnt]})
-		if slaps >= 2:
-			out.append({"title": "Tukang Tampar Senter", "nick": nick, "detail": "%dx tampar senter" % slaps})
+			out.append({"title": "Karyawan Paling Menguntungkan", "nick": nick, "detail": "%d unit (%d kargo berat)" % [loot_val, heavy_cnt]})
 		if intel >= 2:
-			out.append({"title": "Pemburu Intel B-04", "nick": nick, "detail": "%d / %d log insiden" % [intel, TOTAL_LORE_NOTES]})
+			out.append({"title": "Akses Arsip Tidak Terotorisasi", "nick": nick, "detail": "%d / %d berkas terbuka" % [intel, TOTAL_LORE_NOTES]})
+		if slaps >= 2:
+			out.append({"title": "Penyalahgunaan Peralatan", "nick": nick, "detail": "%dx benturan manual senter" % slaps})
 		if panics >= 1:
-			out.append({"title": "Tukang Teriak", "nick": nick, "detail": "%dx panic ping" % panics})
+			out.append({"title": "Pelanggaran Prosedur Suara", "nick": nick, "detail": "%dx sinyal darurat" % panics})
 		if downed >= 1:
-			out.append({"title": "Langganan Pingsan", "nick": nick, "detail": "%dx tumbang" % downed})
+			out.append({"title": "Risiko Asuransi Tertinggi", "nick": nick, "detail": "%dx insiden medis" % downed})
 		if out.is_empty() and hold_t >= 5.0:
-			out.append({"title": "Si Paling Pelit Senter", "nick": nick, "detail": "%.0f dtk pegang senter" % hold_t})
+			out.append({"title": "Monopoli Inventaris", "nick": nick, "detail": "%.0f dtk penguasaan senter" % hold_t})
 		if out.is_empty():
-			out.append({"title": "Pekerja Shift Malam", "nick": nick, "detail": "bertahan %.0f dtk" % round_time})
+			out.append({"title": "Evaluasi Shift Standar", "nick": nick, "detail": "durasi operasi %.0f dtk" % round_time})
 		if out.size() > 2:
 			out.resize(2)
 		return out
@@ -561,15 +603,15 @@ func compute_funny_titles(
 			best_panic_nick = nick
 
 	if not best_hold_nick.is_empty():
-		out.append({"title": "Si Paling Pelit Senter", "nick": best_hold_nick, "detail": "%.0f dtk" % best_hold})
+		out.append({"title": "Monopoli Inventaris", "nick": best_hold_nick, "detail": "%.0f dtk penguasaan senter" % best_hold})
 	if not best_loot_nick.is_empty():
-		out.append({"title": "Kuli Panggul Terbaik", "nick": best_loot_nick, "detail": "+%d (%d berat)" % [best_loot, best_heavy]})
+		out.append({"title": "Karyawan Paling Menguntungkan", "nick": best_loot_nick, "detail": "+%d unit (%d kargo berat)" % [best_loot, best_heavy]})
 	if not best_down_nick.is_empty():
-		out.append({"title": "Langganan Pingsan", "nick": best_down_nick, "detail": "%dx tumbang" % best_down})
+		out.append({"title": "Risiko Asuransi Tertinggi", "nick": best_down_nick, "detail": "%dx insiden medis" % best_down})
 	if not best_panic_nick.is_empty():
-		out.append({"title": "Tukang Teriak", "nick": best_panic_nick, "detail": "%dx ping" % best_panic})
+		out.append({"title": "Pelanggaran Prosedur Suara", "nick": best_panic_nick, "detail": "%dx sinyal darurat" % best_panic})
 	if out.is_empty():
-		out.append({"title": "Regu Shift Pertama", "nick": "Unit 04", "detail": "selamat tanpa drama"})
+		out.append({"title": "Kepatuhan Operasional Standar", "nick": "Unit 04", "detail": "tanpa deviasi tercatat"})
 	return out
 
 

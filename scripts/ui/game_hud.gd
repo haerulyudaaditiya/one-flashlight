@@ -8,10 +8,11 @@ signal upgrade_buy_requested(upgrade_id: String)
 signal upgrade_shop_closed
 signal end_main_menu_pressed
 signal lore_modal_closed
+signal dossier_closed
 
 const RADIO_BRIEFING_TEXT: String = (
-	"DISPATCH [UNIT 04]: Listrik Sub-Level B-04 padam. Maaf dari gudang cuma kebagian SATU senter. "
-	+ "Penuhi kuota aset, abaikan suara napas di lorong, lalu tarik tuas EXTRACT."
+	"DISPATCH [UNIT 04]: Suplai daya Sub-Level B-04 terputus. Alokasi inventaris terbatas pada satu unit senter. "
+	+ "Amankan aset sesuai kuota dan selesaikan prosedur ekstraksi di lift utama."
 )
 
 @onready var prompt_label: Label = $Root/PromptLabel
@@ -41,6 +42,16 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var bodycam_rec_label: Label = get_node_or_null("Root/BodycamOverlay/RecLabel") as Label
 @onready var bodycam_time_label: Label = get_node_or_null("Root/BodycamOverlay/TimestampLabel") as Label
 @onready var score_panel: Control = get_node_or_null("Root/ScorePanel") as Control
+@onready var objective_panel: Control = get_node_or_null("Root/ObjectivePanel") as Control
+@onready var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/VBox/ObjectiveTextLabel") as Label
+@onready var dossier_modal: ColorRect = get_node_or_null("Root/DossierModal") as ColorRect
+@onready var dossier_counter_label: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Header/CounterLabel") as Label
+@onready var dossier_list: VBoxContainer = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/ListScroll/DossierList") as VBoxContainer
+@onready var dossier_detail_status: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/StatusLabel") as Label
+@onready var dossier_detail_title: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/TitleLabel") as Label
+@onready var dossier_detail_location: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/LocationLabel") as Label
+@onready var dossier_detail_body: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/BodyLabel") as Label
+@onready var dossier_close_button: Button = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Footer/CloseButton") as Button
 @onready var battery_panel: Control = get_node_or_null("Root/BatteryPanel") as Control
 @onready var crosshair: Control = get_node_or_null("Root/Crosshair") as Control
 @onready var controls_hint: Control = get_node_or_null("Root/ControlsHint") as Control
@@ -67,6 +78,8 @@ var _terror_pulse_time: float = 0.0
 var _glitch_pulse_time: float = 0.0
 var _jumpscare_mode: bool = false
 var _active_pings: Array[Dictionary] = []
+var _dossier_entries: Array = []
+var _selected_dossier_index: int = 0
 
 
 func _ready() -> void:
@@ -99,6 +112,8 @@ func _ready() -> void:
 		end_main_menu_button.pressed.connect(func() -> void: end_main_menu_pressed.emit())
 	if lore_close_button:
 		lore_close_button.pressed.connect(close_lore_note)
+	if dossier_close_button:
+		dossier_close_button.pressed.connect(close_dossier)
 	if AudioManager != null:
 		AudioManager.connect_ui_buttons(self)
 
@@ -407,28 +422,31 @@ func show_end_round(
 		glitch_warning_label.visible = false
 	if end_title_label:
 		if is_victory and is_inter_shift:
-			end_title_label.text = "SHIFT %d/%d SELESAI!" % [shift_num, max_shifts]
-			end_title_label.modulate = Color(0.45, 0.92, 1.0, 1.0)
+			end_title_label.text = "SHIFT %02d/%02d SELESAI — EVALUASI SEMENTARA" % [shift_num, max_shifts]
+			end_title_label.modulate = Color(0.55, 0.86, 0.96, 1.0)
+		elif is_victory and intel_count >= intel_total:
+			end_title_label.text = "ARSIP B-04 — TRANSAKSI DIBOCORKAN"
+			end_title_label.modulate = Color(0.95, 0.72, 0.28, 1.0)
 		elif is_victory:
-			end_title_label.text = "KONTRAK PROYEK B-04 SELESAI!"
-			end_title_label.modulate = Color(0.45, 1.0, 0.55, 1.0)
+			end_title_label.text = "SHIFT 03 SELESAI — KONTRAK DIPERPANJANG"
+			end_title_label.modulate = Color(0.58, 0.88, 0.68, 1.0)
 		else:
-			end_title_label.text = "SHIFT GAGAL"
-			end_title_label.modulate = Color(1.0, 0.35, 0.32, 1.0)
+			end_title_label.text = "OPERASI DIHENTIKAN — KEHILANGAN PERSONEL"
+			end_title_label.modulate = Color(0.95, 0.34, 0.30, 1.0)
 	if end_summary_label:
-		var narrative := (
-			"\"DISPATCH: Shift %d tuntas. Siapkan perlengkapan di Terminal Upgrade sebelum Shift %d.\"" % [shift_num, shift_num + 1]
-			if (is_victory and is_inter_shift)
-			else (
-				"\"DISPATCH: Kuota tercapai. Kerja bagus Unit 04 — bonus kalian sedang dipotong biaya baterai.\""
-				if is_victory
-				else "\"SINYAL TERPUTUS — Kontrak Unit 04 dihentikan. Mengirim regu pengganti...\""
-			)
-		)
+		var narrative := ""
+		if is_victory and is_inter_shift:
+			narrative = "Kuota shift %d terpenuhi. Kredit operasional dialokasikan. Lanjutkan pengadaan di Terminal Upgrade sebelum Shift %d." % [shift_num, shift_num + 1]
+		elif is_victory and intel_count >= intel_total:
+			narrative = "Seluruh catatan eksperimen Subjek #09 berhasil dikirim ke jaringan luar sebelum sinyal diputus. Lift utama dikunci dari permukaan."
+		elif is_victory:
+			narrative = "Kuota tercapai. Aset perusahaan diamankan. Evaluasi medis kru ditunda; akses Sub-Level B-04 tetap terbuka untuk jadwal berikutnya."
+		else:
+			narrative = "Sinyal biometrik kru terputus di Sub-Level B-04. Kontrak dibatalkan; unit pengganti dijadwalkan."
 		var credit_line := ""
 		if is_victory:
-			credit_line = "\nKredit Diterima: +%d  (Total: %d)" % [credits_earned, total_credits]
-		end_summary_label.text = "%s\n\nSkor: %d / %d%s\nLog Insiden: %d / %d\nWaktu Ronde: %s" % [
+			credit_line = "\nKredit Dialokasikan: +%d  (Total: %d)" % [credits_earned, total_credits]
+		end_summary_label.text = "%s\n\nSkor Aset: %d / %d%s\nBerkas Dossier: %d / %d\nDurasi Shift: %s" % [
 			narrative, score, quota, credit_line, intel_count, intel_total, _format_time(round_time)
 		]
 	if titles_panel and titles_label:
@@ -436,7 +454,7 @@ func show_end_round(
 			titles_panel.visible = false
 			titles_label.text = ""
 		else:
-			var lines: PackedStringArray = ["PENGHARGAAN SHIFT" if is_inter_shift else "PENGHARGAAN KONTRAK"]
+			var lines: PackedStringArray = ["CATATAN EVALUASI HR // SHIFT" if is_inter_shift else "CATATAN EVALUASI HR // AKHIR KONTRAK"]
 			for item in funny_titles:
 				if item is Dictionary:
 					var t := str(item.get("title", ""))
@@ -445,7 +463,7 @@ func show_end_round(
 					if d.is_empty():
 						lines.append("%s — %s" % [t, n])
 					else:
-						lines.append("%s: %s (%s)" % [t, n, d])
+						lines.append("%s — %s (%s)" % [t, n, d])
 			titles_label.text = "\n".join(lines)
 			titles_panel.visible = true
 	if upgrade_shop_button:
@@ -508,10 +526,100 @@ func set_proximity_terror(intensity: float) -> void:
 	terror_vignette.color = Color(0.45, 0.02, 0.03, clamped * 0.22 * pulse)
 
 
+func update_objective(stage_text: String, is_complete: bool = false) -> void:
+	if objective_panel:
+		objective_panel.visible = (not _jumpscare_mode) and (end_round_overlay == null or not end_round_overlay.visible)
+	if objective_text_label:
+		objective_text_label.text = stage_text
+		objective_text_label.modulate = Color(0.55, 0.94, 0.66, 1.0) if is_complete else Color(0.86, 0.89, 0.92, 1.0)
+
+
+func open_dossier(entries: Array) -> void:
+	if dossier_modal == null:
+		return
+	close_lore_note()
+	refresh_dossier(entries)
+	dossier_modal.visible = true
+	if prompt_label:
+		prompt_label.visible = false
+	if dossier_close_button:
+		dossier_close_button.call_deferred("grab_focus")
+
+
+func refresh_dossier(entries: Array) -> void:
+	_dossier_entries = entries.duplicate(true)
+	var unlocked_count := 0
+	if dossier_list != null:
+		for ch in dossier_list.get_children():
+			dossier_list.remove_child(ch)
+			ch.queue_free()
+		for i in range(_dossier_entries.size()):
+			var e: Dictionary = _dossier_entries[i]
+			var is_unlocked := bool(e.get("unlocked", false))
+			if is_unlocked:
+				unlocked_count += 1
+			var btn := Button.new()
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.custom_minimum_size = Vector2(0, 48)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			btn.add_theme_font_size_override("font_size", 12)
+			var status_txt := "TERBUKA" if is_unlocked else "BELUM DITEMUKAN"
+			var loc_txt := str(e.get("location", "-"))
+			btn.text = "BERKAS %02d — %s\n[%s]" % [i + 1, loc_txt, status_txt]
+			btn.modulate = Color(0.70, 0.96, 0.76, 1.0) if is_unlocked else Color(0.68, 0.72, 0.78, 0.85)
+			btn.pressed.connect(select_dossier_index.bind(i))
+			dossier_list.add_child(btn)
+	else:
+		for e in _dossier_entries:
+			if e is Dictionary and bool(e.get("unlocked", false)):
+				unlocked_count += 1
+
+	if dossier_counter_label != null:
+		dossier_counter_label.text = "BERKAS TERBUKA: %d / %d" % [unlocked_count, maxi(5, _dossier_entries.size())]
+	if not _dossier_entries.is_empty():
+		select_dossier_index(clampi(_selected_dossier_index, 0, _dossier_entries.size() - 1))
+
+
+func select_dossier_index(idx: int) -> void:
+	if _dossier_entries.is_empty():
+		return
+	_selected_dossier_index = clampi(idx, 0, _dossier_entries.size() - 1)
+	var e: Dictionary = _dossier_entries[_selected_dossier_index]
+	var is_unlocked := bool(e.get("unlocked", false))
+	var loc_txt := str(e.get("location", "-"))
+	if dossier_detail_status:
+		dossier_detail_status.text = "STATUS: TERBUKA" if is_unlocked else "STATUS: BELUM DITEMUKAN"
+		dossier_detail_status.modulate = Color(0.55, 0.94, 0.66, 1.0) if is_unlocked else Color(0.92, 0.56, 0.36, 1.0)
+	if dossier_detail_location:
+		dossier_detail_location.text = "SEKTOR: %s" % loc_txt
+	if dossier_detail_title:
+		dossier_detail_title.text = str(e.get("title", "ARSIP RAHASIA")) if is_unlocked else "BERKAS %02d — TERENKRIPSI" % (_selected_dossier_index + 1)
+	if dossier_detail_body:
+		dossier_detail_body.text = (
+			str(e.get("body", ""))
+			if is_unlocked
+			else "[ARSIP BELUM DITEMUKAN]\n\nDokumen fisik belum tercatat pada terminal. Periksa sektor: %s." % loc_txt
+		)
+
+
+func close_dossier() -> void:
+	if dossier_modal == null or not dossier_modal.visible:
+		return
+	dossier_modal.visible = false
+	dossier_closed.emit()
+
+
+func is_dossier_open() -> bool:
+	return dossier_modal != null and dossier_modal.visible
+
+
 func set_jumpscare_mode(active: bool) -> void:
 	_jumpscare_mode = active
 	if score_panel:
 		score_panel.visible = not active
+	if objective_panel:
+		objective_panel.visible = not active
 	if battery_panel:
 		battery_panel.visible = not active
 	if crosshair:
@@ -525,6 +633,7 @@ func set_jumpscare_mode(active: bool) -> void:
 	if active:
 		hide_radio_briefing()
 		close_lore_note()
+		close_dossier()
 		clear_panic_pings()
 		set_downed_bodycam(false)
 		if glitch_warning_label:

@@ -107,16 +107,54 @@ theme_override_font_sizes/font_size = 14
 modulate = Color(1, 0.84, 0.45, 1)
 text = "Log Insiden: 0 / 5"
 
+[node name="ObjectivePanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 156.0
+offset_right = 310.0
+offset_bottom = 228.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/ObjectivePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
+
+[node name="VBox" type="VBoxContainer" parent="Root/ObjectivePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="ObjectiveHeader" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.92, 0.72, 0.30, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 13
+text = "PROTOKOL SHIFT"
+
+[node name="ObjectiveTextLabel" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.86, 0.89, 0.92, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+text = "1. Ambil unit senter di Lift Aman dan mulai inspeksi fasilitas."
+
 [node name="RadioBanner" type="PanelContainer" parent="Root"]
 visible = false
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -280.0
-offset_top = 160.0
-offset_right = 280.0
-offset_bottom = 248.0
+offset_left = -245.0
+offset_top = 64.0
+offset_right = 245.0
+offset_bottom = 148.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
@@ -300,7 +338,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -470.0
+offset_left = -560.0
 offset_top = -42.0
 offset_right = -20.0
 offset_bottom = -16.0
@@ -310,7 +348,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | R: Tampar | F: Flare | Q: Panik | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Flare | Q: Panik | Tab: Dossier | E: Interaksi"
 
 [node name="GlitchWarningLabel" type="Label" parent="Root"]
 visible = false
@@ -608,6 +646,134 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 20
 text = "Menu Utama"
+
+[node name="DossierModal" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.02, 0.03, 0.80)
+
+[node name="Center" type="CenterContainer" parent="Root/DossierModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Root/DossierModal/Center"]
+custom_minimum_size = Vector2(780, 440)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/DossierModal/Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="Root/DossierModal/Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Root/DossierModal/Center/Panel/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+modulate = Color(0.96, 0.78, 0.30, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 24
+text = "DOSSIER B-04 // ARSIP PROYEK"
+
+[node name="CounterLabel" type="Label" parent="Root/DossierModal/Center/Panel/Margin/VBox/Header"]
+layout_mode = 2
+modulate = Color(0.62, 0.90, 0.72, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 18
+text = "BERKAS TERBUKA: 0 / 5"
+
+[node name="HSep" type="HSeparator" parent="Root/DossierModal/Center/Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Body" type="HBoxContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="ListScroll" type="ScrollContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body"]
+custom_minimum_size = Vector2(265, 0)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="DossierList" type="VBoxContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/ListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="DetailPanel" type="PanelContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="Scroll" type="ScrollContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "STATUS: -"
+
+[node name="LocationLabel" type="Label" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox"]
+layout_mode = 2
+modulate = Color(0.68, 0.78, 0.86, 1)
+theme_override_font_sizes/font_size = 13
+text = "SEKTOR: -"
+
+[node name="TitleLabel" type="Label" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox"]
+layout_mode = 2
+modulate = Color(0.96, 0.80, 0.36, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+text = "-"
+
+[node name="BodyLabel" type="Label" parent="Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+autowrap_mode = 3
+text = ""
+
+[node name="Footer" type="HBoxContainer" parent="Root/DossierModal/Center/Panel/Margin/VBox"]
+layout_mode = 2
+alignment = 2
+
+[node name="CloseButton" type="Button" parent="Root/DossierModal/Center/Panel/Margin/VBox/Footer"]
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 15
+text = "[TAB] / [ESC] TUTUP"
 
 [node name="UpgradeShopModal" parent="Root" instance=ExtResource("4_shop")]
 visible = false
