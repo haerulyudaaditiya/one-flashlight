@@ -1,0 +1,12 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/player/hazmat_crew/textures/albedo.jpg" id="1_n80vd"]
+[ext_resource type="Texture2D" path="res://assets/characters/player/hazmat_crew/textures/metallic.jpg" id="2_pxnhs"]
+[ext_resource type="Texture2D" path="res://assets/characters/player/hazmat_crew/textures/roughness.jpg" id="3_j3mrh"]
+
+[resource]
+albedo_texture = ExtResource("1_n80vd")
+metallic = 0.8
+metallic_texture = ExtResource("2_pxnhs")
+roughness = 0.9
+roughness_texture = ExtResource("3_j3mrh")

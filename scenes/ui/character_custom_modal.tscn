@@ -203,7 +203,7 @@ text = "WARNA SERAGAM"
 layout_mode = 2
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
-columns = 3
+columns = 2
 
 [node name="HeadgearHeader" type="Label" parent="Center/Panel/Margin/VBox/Content/FormCol"]
 layout_mode = 2

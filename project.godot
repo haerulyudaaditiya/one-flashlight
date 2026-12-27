@@ -400,7 +400,3 @@ overcharge_flashlight={
 3d_physics/layer_4="enemy"
 3d_physics/layer_5="safe_zone"
 3d_physics/layer_6="audio_zone"
-
-[rendering]
-
-renderer/rendering_method="forward_plus"

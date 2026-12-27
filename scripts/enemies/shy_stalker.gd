@@ -43,6 +43,9 @@ const WAYPOINT_ARRIVE_DISTANCE: float = 1.0
 const ATTACK_COOLDOWN_DURATION: float = 1.0
 const TURN_SPEED: float = 8.0
 
+const SUBJEK_PBR_MAT: StandardMaterial3D = preload("res://assets/characters/enemies/subjek_09/subjek_09_pbr.tres")
+const SUBJEK_ANIM_LIB: AnimationLibrary = preload("res://assets/characters/enemies/subjek_09/subjek_09_anims.res")
+
 @export var synced_position: Vector3 = Vector3.ZERO
 @export var synced_rotation_y: float = 0.0
 @export var current_state: int = AIState.PATROL:
@@ -53,6 +56,13 @@ const TURN_SPEED: float = 8.0
 			_on_state_changed_audio(prev, value)
 @export var is_light_adapted: bool = false
 @export var is_shielding_beam: bool = false
+@export var attack_anim_trigger: int = 0:
+	set(value):
+		var changed := value != attack_anim_trigger
+		attack_anim_trigger = value
+		if is_node_ready() and changed and value > 0:
+			_attack_anim_timer = 0.85
+			_play_stalker_anim(&"attack", 0.12, 1.15, true)
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var shift_speed_multiplier: float = 1.0
@@ -82,10 +92,17 @@ var _attack_cooldown: float = 0.0
 
 var _stuck_timer: float = 0.0
 var _stuck_check_pos: Vector3 = Vector3.ZERO
-var _anim_time: float = 0.0
 var _stun_shudder_time: float = 0.0
 var _idle_audio_timer: float = 3.0
-var _eye_material: StandardMaterial3D = null
+var _attack_anim_timer: float = 0.0
+var _current_anim: StringName = &""
+var _last_remote_pos: Vector3 = Vector3.ZERO
+var _has_last_remote_pos: bool = false
+var _remote_horiz_speed: float = 0.0
+var _anim_player: AnimationPlayer = null
+var _rig_skeleton: Skeleton3D = null
+var _head_bone_marker: Node3D = null
+var _rig_meshes: Array[MeshInstance3D] = []
 var _breach_door: FacilityDoor = null
 var _pre_breach_state: int = AIState.PATROL
 var _pre_breach_state_timer: float = 0.0
@@ -97,16 +114,8 @@ var _breach_bang_timer: float = 0.0
 @onready var hitbox_area: Area3D = $HitboxArea3D
 @onready var visual_pivot: Node3D = $VisualPivot
 @onready var model_root: Node3D = get_node_or_null("VisualPivot/ModelRoot") as Node3D
-@onready var spine_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot") as Node3D
-@onready var left_leg_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/LeftLegPivot") as Node3D
-@onready var right_leg_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/RightLegPivot") as Node3D
-@onready var left_arm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/LeftArmPivot") as Node3D
-@onready var right_arm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/RightArmPivot") as Node3D
-@onready var left_forearm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/LeftArmPivot/ForearmPivot") as Node3D
-@onready var right_forearm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/RightArmPivot/ForearmPivot") as Node3D
-@onready var head_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot") as Node3D
-@onready var eye_left: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot/EyeLeft") as MeshInstance3D
-@onready var eye_right: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot/EyeRight") as MeshInstance3D
+@onready var subjek_rig: Node3D = get_node_or_null("VisualPivot/ModelRoot/Subjek09Rig") as Node3D
+@onready var head_marker: Node3D = get_node_or_null("VisualPivot/ModelRoot/HeadMarker") as Node3D
 
 
 func _enter_tree() -> void:
@@ -114,7 +123,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	_setup_eye_material()
+	_setup_subjek09_rig()
 	_cache_waypoints()
 
 	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
@@ -138,20 +147,60 @@ func _ready() -> void:
 		_apply_visuals(0.0)
 
 
-func _setup_eye_material() -> void:
-	if eye_left == null or eye_right == null:
+func _setup_subjek09_rig() -> void:
+	if subjek_rig == null:
 		return
-	var base_mat := eye_left.get_active_material(0)
-	if base_mat is StandardMaterial3D:
-		_eye_material = base_mat.duplicate() as StandardMaterial3D
-	else:
-		_eye_material = StandardMaterial3D.new()
-		_eye_material.albedo_color = Color(0.95, 0.28, 0.22, 1.0)
-		_eye_material.emission_enabled = true
-		_eye_material.emission = Color(0.95, 0.24, 0.18, 1.0)
-		_eye_material.emission_energy_multiplier = 1.4
-	eye_left.material_override = _eye_material
-	eye_right.material_override = _eye_material
+	_rig_meshes.clear()
+	_collect_rig_nodes(subjek_rig)
+
+	var pbr_mat := SUBJEK_PBR_MAT.duplicate() as StandardMaterial3D
+	for m in _rig_meshes:
+		m.material_override = pbr_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	if _anim_player != null:
+		if _anim_player.has_animation_library(&""):
+			_anim_player.remove_animation_library(&"")
+		_anim_player.add_animation_library(&"", SUBJEK_ANIM_LIB)
+		_play_stalker_anim(&"idle", 0.0, 1.0, true)
+
+	if _rig_skeleton != null:
+		var head_idx := -1
+		for i in range(_rig_skeleton.get_bone_count()):
+			var bname := _rig_skeleton.get_bone_name(i)
+			if bname == "mixamorig_Head" or (bname.ends_with("Head") and not ("End" in bname)):
+				head_idx = i
+				break
+		if head_idx >= 0:
+			var attach := BoneAttachment3D.new()
+			attach.name = "HeadBoneAttach"
+			attach.bone_name = _rig_skeleton.get_bone_name(head_idx)
+			_rig_skeleton.add_child(attach)
+			_head_bone_marker = Marker3D.new()
+			_head_bone_marker.name = "HeadBoneMarker"
+			attach.add_child(_head_bone_marker)
+
+
+func _collect_rig_nodes(node: Node) -> void:
+	if node is MeshInstance3D:
+		_rig_meshes.append(node as MeshInstance3D)
+	elif node is AnimationPlayer and _anim_player == null:
+		_anim_player = node as AnimationPlayer
+	elif node is Skeleton3D and _rig_skeleton == null:
+		_rig_skeleton = node as Skeleton3D
+	for ch in node.get_children():
+		_collect_rig_nodes(ch)
+
+
+func _play_stalker_anim(anim_name: StringName, blend: float = 0.2, speed: float = 1.0, restart: bool = false) -> void:
+	if _anim_player == null or not _anim_player.has_animation(anim_name):
+		return
+	if not restart and _current_anim == anim_name and _anim_player.is_playing():
+		_anim_player.speed_scale = speed
+		return
+	_current_anim = anim_name
+	_anim_player.speed_scale = speed
+	_anim_player.play(anim_name, blend)
 
 
 func _cache_waypoints() -> void:
@@ -167,9 +216,11 @@ func _cache_waypoints() -> void:
 
 
 func get_head_global_position() -> Vector3:
-	if head_pivot != null:
-		return head_pivot.global_position
-	return global_position + Vector3(0.0, 1.95, 0.0)
+	if _head_bone_marker != null and _head_bone_marker.is_inside_tree():
+		return _head_bone_marker.global_position
+	if head_marker != null:
+		return head_marker.global_position
+	return global_position + Vector3(0.0, 1.72, 0.0)
 
 
 func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0) -> void:
@@ -198,6 +249,8 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0) -> void:
 	_perception_timer = 0.0
 	_repath_timer = 0.0
 	_attack_cooldown = 0.0
+	_attack_anim_timer = 0.0
+	attack_anim_trigger = 0
 	_stuck_timer = 0.0
 	_stuck_check_pos = spawn_pos
 	_breach_door = null
@@ -324,6 +377,12 @@ func _process(delta: float) -> void:
 		var t := minf(1.0, delta * 18.0)
 		global_position = global_position.lerp(synced_position, t)
 		rotation.y = lerp_angle(rotation.y, synced_rotation_y, t)
+		if _has_last_remote_pos and delta > 0.0001:
+			_remote_horiz_speed = Vector2(global_position.x - _last_remote_pos.x, global_position.z - _last_remote_pos.z).length() / delta
+		else:
+			_has_last_remote_pos = true
+			_remote_horiz_speed = 0.0
+		_last_remote_pos = global_position
 
 	_apply_visuals(delta)
 	_tick_idle_audio(delta)
@@ -513,6 +572,7 @@ func _tick_breaching_door(delta: float) -> void:
 
 	if _breach_bang_timer <= 0.0:
 		_breach_door.trigger_breach_bang()
+		_play_stalker_anim(&"attack", 0.10, 1.15, true)
 		_breach_bang_timer = DOOR_BREACH_BANG_INTERVAL
 	else:
 		_breach_bang_timer -= delta
@@ -818,6 +878,9 @@ func _try_attack_player(player: Character) -> void:
 		return
 
 	_attack_cooldown = ATTACK_COOLDOWN_DURATION
+	attack_anim_trigger += 1
+	_attack_anim_timer = 0.85
+	_play_stalker_anim(&"attack", 0.12, 1.15, true)
 	var peer_id := str(player.name).to_int()
 	round_mgr.handle_player_hit_by_enemy(peer_id)
 
@@ -865,114 +928,43 @@ func _sync_transform() -> void:
 
 
 func _apply_visuals(delta: float) -> void:
-	var target_l_arm := Vector3.ZERO
-	var target_r_arm := Vector3.ZERO
-	var target_l_forearm := Vector3(12.0, 0.0, 0.0)
-	var target_r_forearm := Vector3(12.0, 0.0, 0.0)
-	var target_l_leg := Vector3.ZERO
-	var target_r_leg := Vector3.ZERO
-	var target_spine_rot := Vector3(12.0, 0.0, 0.0)
-	var target_head_rot := Vector3(-12.0, 0.0, 0.0)
+	if _attack_anim_timer > 0.0:
+		_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
+
 	var target_root_pos := Vector3.ZERO
-	var eyes_visible := true
-	var eye_energy := 1.3
+	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
+	var horiz_speed := Vector2(velocity.x, velocity.z).length() if is_server_side else _remote_horiz_speed
 
-	match current_state:
-		AIState.STUNNED_SHY:
-			_stun_shudder_time += delta
-			var shudder_x := sin(_stun_shudder_time * 42.0) * 0.024
-			target_root_pos = Vector3(shudder_x, -0.05, 0.16)
-			target_spine_rot = Vector3(-10.0, 0.0, 0.0)
-			target_l_arm = Vector3(145.0, 0.0, 24.0)
-			target_r_arm = Vector3(145.0, 0.0, -24.0)
-			target_l_forearm = Vector3(55.0, 0.0, 28.0)
-			target_r_forearm = Vector3(55.0, 0.0, -28.0)
-			target_head_rot = Vector3(-28.0, 0.0, 0.0)
-			eyes_visible = false
-			eye_energy = 0.0
-		AIState.RETREAT:
-			_anim_time += delta * 11.0
-			var stride := sin(_anim_time)
-			target_root_pos = Vector3(0.0, absf(stride) * 0.07, 0.04)
-			target_spine_rot = Vector3(18.0, 0.0, stride * 4.5)
-			target_l_leg = Vector3(stride * 34.0, 0.0, 0.0)
-			target_r_leg = Vector3(-stride * 34.0, 0.0, 0.0)
-			target_l_arm = Vector3(82.0 + stride * 12.0, 0.0, -16.0)
-			target_r_arm = Vector3(82.0 - stride * 12.0, 0.0, 16.0)
-			target_l_forearm = Vector3(38.0, 0.0, 10.0)
-			target_r_forearm = Vector3(38.0, 0.0, -10.0)
-			target_head_rot = Vector3(-20.0, 0.0, 0.0)
-			eye_energy = 0.35
-		AIState.CHASE:
-			_anim_time += delta * 9.0
-			var stride := sin(_anim_time)
-			target_root_pos = Vector3(0.0, absf(stride) * 0.06, 0.0)
-			target_spine_rot = Vector3(19.0, 0.0, stride * 4.0)
-			target_l_leg = Vector3(stride * 28.0, 0.0, 0.0)
-			target_r_leg = Vector3(-stride * 28.0, 0.0, 0.0)
-			target_l_arm = Vector3(48.0 + stride * 18.0, 0.0, -6.0)
-			target_r_arm = Vector3(48.0 - stride * 18.0, 0.0, 6.0)
-			target_l_forearm = Vector3(28.0 + absf(stride) * 10.0, 0.0, 0.0)
-			target_r_forearm = Vector3(28.0 + absf(stride) * 10.0, 0.0, 0.0)
-			target_head_rot = Vector3(-6.0, 0.0, 0.0)
-			eye_energy = 2.0
-		AIState.BREACHING_DOOR:
-			_anim_time += delta * 14.0
-			var slam := absf(sin(_anim_time))
-			target_root_pos = Vector3(0.0, 0.03 * slam, -0.14 * slam)
-			target_spine_rot = Vector3(22.0 + 10.0 * slam, 0.0, sin(_anim_time * 0.5) * 4.0)
-			target_l_arm = Vector3(88.0 + 25.0 * slam, 0.0, -10.0)
-			target_r_arm = Vector3(88.0 + 25.0 * slam, 0.0, 10.0)
-			target_l_forearm = Vector3(32.0, 0.0, 0.0)
-			target_r_forearm = Vector3(32.0, 0.0, 0.0)
-			target_head_rot = Vector3(-14.0, 0.0, 0.0)
-			eye_energy = 2.4
-		_:
-			var speed_mult := 5.8 if current_state == AIState.INVESTIGATE_NOISE else 3.8
-			_anim_time += delta * speed_mult
-			var stride := sin(_anim_time)
-			target_root_pos = Vector3(0.0, absf(stride) * 0.035, 0.0)
-			target_spine_rot = Vector3(12.0, 0.0, stride * 2.5)
-			target_l_leg = Vector3(stride * 18.0, 0.0, 0.0)
-			target_r_leg = Vector3(-stride * 18.0, 0.0, 0.0)
-			target_l_arm = Vector3(stride * 14.0, 0.0, -5.0)
-			target_r_arm = Vector3(-stride * 14.0, 0.0, 5.0)
-			target_l_forearm = Vector3(16.0, 0.0, 0.0)
-			target_r_forearm = Vector3(16.0, 0.0, 0.0)
-			target_head_rot = Vector3(-12.0, 0.0, 0.0)
-			eye_energy = 1.3
-
-	if is_shielding_beam and current_state != AIState.STUNNED_SHY and current_state != AIState.RETREAT:
-		target_l_arm = Vector3(115.0, 0.0, 18.0)
-		target_l_forearm = Vector3(45.0, 0.0, 20.0)
-		eye_energy = 2.6
+	if _attack_anim_timer > 0.0 and current_state != AIState.STUNNED_SHY:
+		_play_stalker_anim(&"attack", 0.12, 1.15)
+	else:
+		match current_state:
+			AIState.STUNNED_SHY:
+				_stun_shudder_time += delta
+				var shudder_x := sin(_stun_shudder_time * 42.0) * 0.022
+				target_root_pos = Vector3(shudder_x, 0.0, 0.08)
+				_play_stalker_anim(&"stun", 0.15, 1.0)
+			AIState.RETREAT:
+				_play_stalker_anim(&"chase", 0.18, 1.25)
+			AIState.CHASE:
+				var chase_spd := 0.62 if (is_light_adapted and is_shielding_beam) else 1.05
+				_play_stalker_anim(&"chase", 0.18, chase_spd)
+			AIState.BREACHING_DOOR:
+				_play_stalker_anim(&"attack", 0.15, 1.1)
+			AIState.INVESTIGATE_NOISE:
+				if horiz_speed > 0.15:
+					_play_stalker_anim(&"walk", 0.22, 1.25)
+				else:
+					_play_stalker_anim(&"idle", 0.25, 1.0)
+			_:
+				if horiz_speed > 0.15:
+					_play_stalker_anim(&"walk", 0.22, 1.0)
+				else:
+					_play_stalker_anim(&"idle", 0.25, 1.0)
 
 	var blend := 1.0 if delta <= 0.0 else minf(1.0, delta * 10.0)
 	if model_root:
 		model_root.position = model_root.position.lerp(target_root_pos, blend)
-	if spine_pivot:
-		spine_pivot.rotation_degrees = spine_pivot.rotation_degrees.lerp(target_spine_rot, blend)
-	if left_leg_pivot:
-		left_leg_pivot.rotation_degrees = left_leg_pivot.rotation_degrees.lerp(target_l_leg, blend)
-	if right_leg_pivot:
-		right_leg_pivot.rotation_degrees = right_leg_pivot.rotation_degrees.lerp(target_r_leg, blend)
-	if left_arm_pivot:
-		left_arm_pivot.rotation_degrees = left_arm_pivot.rotation_degrees.lerp(target_l_arm, blend)
-	if right_arm_pivot:
-		right_arm_pivot.rotation_degrees = right_arm_pivot.rotation_degrees.lerp(target_r_arm, blend)
-	if left_forearm_pivot:
-		left_forearm_pivot.rotation_degrees = left_forearm_pivot.rotation_degrees.lerp(target_l_forearm, blend)
-	if right_forearm_pivot:
-		right_forearm_pivot.rotation_degrees = right_forearm_pivot.rotation_degrees.lerp(target_r_forearm, blend)
-	if head_pivot:
-		head_pivot.rotation_degrees = head_pivot.rotation_degrees.lerp(target_head_rot, blend)
-	if eye_left:
-		eye_left.visible = eyes_visible
-	if eye_right:
-		eye_right.visible = eyes_visible
-	if _eye_material:
-		_eye_material.emission_enabled = eyes_visible and eye_energy > 0.01
-		_eye_material.emission_energy_multiplier = eye_energy
 
 
 func _horizontal_distance(a: Vector3, b: Vector3) -> float:
