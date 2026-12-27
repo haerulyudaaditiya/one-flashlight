@@ -133,7 +133,7 @@ shape = SubResource("CapsuleShape3D_body")
 [node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
 path_desired_distance = 0.75
 target_desired_distance = 0.85
-path_height_offset = -0.35
+path_height_offset = -0.25
 path_max_distance = 1.5
 height = 2.1
 radius = 0.42

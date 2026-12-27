@@ -96,7 +96,7 @@ func update_hud(
 	carried_value: int = 0,
 	carried_heavy: bool = false,
 	intel_count: int = 0,
-	intel_total: int = 4,
+	intel_total: int = 5,
 	needs_slap: bool = false,
 	stamina: float = 100.0,
 	is_exhausted: bool = false
@@ -225,7 +225,7 @@ func hide_radio_briefing() -> void:
 		radio_banner.modulate.a = 1.0
 
 
-func open_lore_note(title: String, loc: String, body: String, awarded_bonus: bool) -> void:
+func open_lore_note(title: String, loc: String, body: String, awarded_bonus: bool, intel_val: int = 50) -> void:
 	if lore_modal == null:
 		return
 	if lore_location_label:
@@ -235,7 +235,7 @@ func open_lore_note(title: String, loc: String, body: String, awarded_bonus: boo
 	if lore_body_label:
 		lore_body_label.text = body
 	if lore_intel_label:
-		lore_intel_label.text = "+50 SKOR INTEL DITERIMA" if awarded_bonus else "LOG SUDAH TERCATAT"
+		lore_intel_label.text = "+%d SKOR INTEL DITERIMA" % intel_val if awarded_bonus else "LOG SUDAH TERCATAT"
 		lore_intel_label.modulate = Color(0.45, 1.0, 0.58, 1.0) if awarded_bonus else Color(0.76, 0.80, 0.84, 1.0)
 	lore_modal.visible = true
 	if prompt_label:
@@ -344,7 +344,7 @@ func show_end_round(
 	round_time: float,
 	can_retry: bool,
 	intel_count: int = 0,
-	intel_total: int = 4,
+	intel_total: int = 5,
 	funny_titles: Array = []
 ) -> void:
 	if end_round_overlay == null:

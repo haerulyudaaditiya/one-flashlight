@@ -793,7 +793,7 @@ func get_interact_prompt() -> String:
 	if target is LoreNote:
 		var note := target as LoreNote
 		if round_mgr != null and not round_mgr.is_lore_collected(note.note_id):
-			return "[E] Baca Log Insiden (+50 Intel)"
+			return "[E] Baca Log Insiden (+%d Intel)" % note.intel_value
 		return "[E] Baca Ulang Log Insiden"
 	if target is Node:
 		var tname := (target as Node).name

@@ -11,6 +11,7 @@ signal back_pressed
 @onready var sfx_value: Label = $Center/Panel/Margin/VBox/SfxRow/SfxValue
 @onready var sensitivity_slider: HSlider = $Center/Panel/Margin/VBox/SensitivityRow/SensitivitySlider
 @onready var sensitivity_value: Label = $Center/Panel/Margin/VBox/SensitivityRow/SensitivityValue
+@onready var graphics_option: OptionButton = $Center/Panel/Margin/VBox/GraphicsRow/GraphicsOption
 @onready var psx_filter_check: CheckBox = $Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck
 @onready var fullscreen_check: CheckBox = $Center/Panel/Margin/VBox/FullscreenRow/FullscreenCheck
 @onready var back_button: Button = $Center/Panel/Margin/VBox/Footer/BackButton
@@ -41,6 +42,8 @@ func sync_from_settings() -> void:
 	bgm_slider.set_value_no_signal(SettingsManager.bgm_volume)
 	sfx_slider.set_value_no_signal(SettingsManager.sfx_volume)
 	sensitivity_slider.set_value_no_signal(SettingsManager.mouse_sensitivity)
+	if graphics_option:
+		graphics_option.select(clampi(SettingsManager.graphics_quality, 0, 2))
 	psx_filter_check.set_pressed_no_signal(SettingsManager.psx_shader_enabled)
 	fullscreen_check.set_pressed_no_signal(SettingsManager.fullscreen)
 	_update_labels()
@@ -75,6 +78,11 @@ func _on_sensitivity_slider_value_changed(value: float) -> void:
 	if SettingsManager != null:
 		SettingsManager.set_mouse_sensitivity(value)
 	sensitivity_value.text = "%.4f" % value
+
+
+func _on_graphics_option_item_selected(index: int) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_graphics_quality(index)
 
 
 func _on_psx_filter_check_toggled(toggled_on: bool) -> void:

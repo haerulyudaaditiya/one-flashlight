@@ -6,7 +6,7 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 
 ## 1. Ringkasan Arsitektur & Prinsip Inti
 - **Engine & Bahasa:** Godot `4.8.stable`, GDScript dengan static typing penuh.
-- **Renderer Wajib:** `gl_compatibility` (target 30–60 FPS di Intel UHD Graphics 620 & PC dosen).
+- **Renderer Aktif:** `Forward+ (Vulkan)` dengan preset `Kualitas Grafis`: `Tinggi` (default), `Sedang`, dan `Rendah` (override user `v1.2` Fase 2 untuk kualitas horor maksimal).
 - **Solo + LAN Parity:**
   - **Solo Mode:** Menjalankan host lokal `ENetMultiplayerPeer` 1-klik (`multiplayer.is_server() == true`) tanpa layar input IP.
   - **LAN Multiplayer:** 2–4 pemain via `ENetMultiplayerPeer` (port `7777`).
@@ -19,8 +19,8 @@ Living document yang memetakan kondisi aktual template (`devmoreir4/godot-3d-mul
 
 | Item | Status Saat Ini | Target (`v0.5 Slice 1` / `Slice 2`) |
 |------|-----------------|-------------------------------------|
-| `rendering/renderer/rendering_method` | `"gl_compatibility"` (**OK**) | Tetap `"gl_compatibility"` |
-| `application/config/features` | `PackedStringArray("4.8", "Forward Plus")` | Ubah ke `PackedStringArray("4.8", "GL Compatibility")` |
+| `rendering/renderer/rendering_method` | `"forward_plus"` (**Aktif `v1.2` Fase 2**) | Preset `Kualitas Grafis`: `Tinggi` (default) / `Sedang` / `Rendah` |
+| `application/config/features` | `PackedStringArray("4.8", "Forward Plus")` | Sesuai renderer `Forward+ (Vulkan)` |
 | `application/config/name` | `"3D Multiplayer Template"` | Ubah ke `"One Flashlight"` (+ perbarui `config/description`) |
 | `rendering/anti_aliasing/quality/msaa_3d` | `2` (4x MSAA) | Ubah ke `0` (matikan demi budget Intel UHD 620) |
 | `3d_physics` Layer Names | Baru `layer_1="player"`, `layer_2="world"` (item template sudah pakai layer 3 / bit `4` tanpa nama) | Definisikan eksplisit: 1:`player`, 2:`world`, 3:`interactable`, 4:`enemy`, 5:`safe_zone` |
@@ -169,3 +169,11 @@ Level (Node3D) [level.gd] — origin (0, 0, 0)
   - **Stamina (`player.gd`, `spring_arm_offset.gd`, `game_hud.tscn/.gd`):** `100.0` max, drain `26/s`, regen `16/s` setelah jeda `0.9s`, `is_exhausted` `2.0s`. `StaminaBar` tampil otomatis saat `< 100%` atau `is_exhausted`.
   - `scripts/level/horror_director.gd` (authority `1`): node `Level/HorrorDirector`, interval `22–38s` saat ada pemain di luar `SafeZone`; memicu `power_surge` (`FacilityVisuals.trigger_light_surge()`, `6s` + percikan), `phantom_slam`, dan `distant_pipes` (ketukan pipa atau 3 langkah berat palsu).
   - **Audio:** 6 SFX baru di `assets/audio/sfx/` (`sfx_door_creak`, `sfx_door_slam`, `sfx_door_bang`, `sfx_breaker_pull`, `sfx_pipe_knock`, `sfx_locker_toggle`). Late-join sync & reset ronde dikelola oleh `RoundManager`.
+- **`Forward+` & 2-Floor Mega-Facility (`v1.2` Fase 2):**
+  - **Renderer & Preset Grafis:** `project.godot` memakai `forward_plus` + `SettingsManager.GraphicsQuality` (`HIGH = 0`, `MEDIUM = 1`, `LOW = 2`, disimpan di `[video]` `user://settings.cfg`) yang mengatur live `VolumetricFog`, `SSAO`, `SSR`, dan multi-shadow `SwingingLight` melalui `level.gd._apply_graphics_quality()`.
+  - **`SwingingLight` (`scripts/level/swinging_light.gd`):** 3 lampu gantung industri berkerangkeng (`SwingingLight_Atrium_S`, `SwingingLight_Atrium_N`, `SwingingLight_Generator`) dengan ayunan pendulum dan `light_volumetric_fog_energy = 2.4`.
+  - **`FacilityVisuals` (`Forward+` Realism):** 18 node `Decal` prosedural (`rust_stain`, `concrete_crack`, `oil_puddle`, `scorch_mark`, `hazard_stencil`), `Floor_Generator` lembap `SSR` (`roughness = 0.16`), dan `set_multi_shadow_enabled(enabled)`.
+  - **Topologi `72m × 72m` (2 Lantai, 9 Area):** Lantai 1 (`y = 0.0`): `LIFT AMAN`, `ATRIUM UTAMA` (`6.5m`), `GUDANG`, `RUANG SERVER`, `KANTOR` + `RUANG CCTV`, `LAB B-04` (diperluas ke `z = -54`), `RUANG GENERATOR & BASEMENT` (`6.5m`). Lantai 2 (`y = 3.8`): `CATWALK LANTAI 2` (2 ramp `25.4°` + `NorthSkybridge`) & `RUANG PENGAWAS DIREKTUR` (`Door_Director`, `Locker_Director`, `LoreNote_Director` `log_05` `intel_value = 100`).
+  - **LoreNote & AI Multi-Lantai:** `LoreNote.intel_value` (`@export`, default `50`, `log_05 = 100`, `TOTAL_LORE_NOTES = 5`). `ShyStalker` memakai `path_height_offset = -0.25`, pengecekan vertikal 3D (`absf(y) <= 1.6` arrival, `<= 1.8` door check), guard `SafeZone` hanya `y < 3.5`, reset `_stuck_timer` saat `_resume_after_breach()`, dan mengabaikan noise saat `BREACHING_DOOR`.
+  - **2-Floor `NavigationMesh`:** `432` verts / `450` polys (ramp `NavCurb_*`, `Nav_Rail_Catwalk_*`, tetap berhenti di luar `SafeZone`).
+  - **Profiler Live `Forward+` (Intel UHD 620, preset `Tinggi`):** `avg 22.4 FPS` (`p50 22 / p90 24`), `gpu_ms avg 43.8 ms`, `cpu_ms avg 2.84 ms`, `238` draw calls, `VRAM 517 MiB`, `0` shader/runtime error.

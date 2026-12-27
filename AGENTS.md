@@ -27,9 +27,9 @@ Panduan operasional wajib untuk semua AI coding agent (Antigravity, subagent, da
 ---
 
 ## 3. Aturan Teknis Tidak Bisa Ditawar (Non-Negotiable Guardrails)
-1. **Renderer Wajib `gl_compatibility`:**
-   - `project.godot` wajib memakai `rendering/renderer/rendering_method="gl_compatibility"`.
-   - **DILARANG** memakai `Forward+`, SDFGI, Volumetric Fog, atau shader Vulkan-only. Game harus lancar 30–60 FPS di Intel UHD 620 maupun PC/laptop Windows dosen saat penilaian.
+1. **Renderer `Forward+ (Vulkan)` + Preset `Kualitas Grafis`:**
+   - `project.godot` memakai `rendering/renderer/rendering_method="forward_plus"` (override user pada `v1.2` Fase 2 untuk kualitas horor maksimal: `VolumetricFog`, `SSAO`, `SSR`, `Decal`, dan multi-shadow swinging lights).
+   - `Options` menyediakan preset `Kualitas Grafis`: `Tinggi` (default), `Sedang`, dan `Rendah` (fallback ringan tanpa VolumetricFog/SSAO/SSR untuk PC spesifikasi rendah).
 2. **Solo + LAN Parity:**
    - Setiap fitur (senter, baterai, loot, musuh, deposit, skor, extract, win/lose) **wajib bekerja mulus di Solo Mode** (1 instance, host lokal tanpa butuh player ke-2) **sekaligus di LAN Multiplayer (2–4 player)**.
    - Solo Mode sangat krusial karena dosen kemungkinan besar menilai game di 1 PC saja.

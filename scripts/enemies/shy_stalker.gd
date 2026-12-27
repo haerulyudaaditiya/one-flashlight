@@ -338,7 +338,7 @@ func _tick_patrol(delta: float) -> void:
 		return
 
 	var goal := _waypoints[_current_waypoint_index % _waypoints.size()]
-	if _horizontal_distance(global_position, goal) <= WAYPOINT_ARRIVE_DISTANCE:
+	if _horizontal_distance(global_position, goal) <= WAYPOINT_ARRIVE_DISTANCE and absf(global_position.y - goal.y) <= 1.6:
 		_pick_next_patrol_waypoint()
 		goal = _waypoints[_current_waypoint_index % _waypoints.size()]
 
@@ -359,7 +359,7 @@ func _tick_investigate_noise(delta: float) -> void:
 			return
 
 	if not _investigate_arrived:
-		if _horizontal_distance(global_position, _active_noise_origin) <= WAYPOINT_ARRIVE_DISTANCE + 0.35:
+		if _horizontal_distance(global_position, _active_noise_origin) <= WAYPOINT_ARRIVE_DISTANCE + 0.35 and absf(global_position.y - _active_noise_origin.y) <= 1.6:
 			_investigate_arrived = true
 			_investigate_wait_timer = 0.0
 			velocity.x = 0.0
@@ -483,6 +483,8 @@ func _tick_breaching_door(delta: float) -> void:
 func _resume_after_breach() -> void:
 	var resume := _pre_breach_state
 	_breach_door = null
+	_stuck_timer = 0.0
+	_stuck_check_pos = global_position
 	if resume == AIState.CHASE and _chase_target_peer_id > 0:
 		current_state = AIState.CHASE
 		_state_timer = 0.0
@@ -519,6 +521,8 @@ func _check_blocking_door() -> bool:
 			continue
 		var door := child as FacilityDoor
 		if door.is_open:
+			continue
+		if absf(door.global_position.y - global_position.y) > 1.8:
 			continue
 		var to_door := Vector3(door.global_position.x - global_position.x, 0.0, door.global_position.z - global_position.z)
 		var dist := to_door.length()
@@ -582,7 +586,7 @@ func _steer_toward_nav(speed: float, delta: float) -> void:
 
 
 func _apply_safe_zone_guard() -> void:
-	if global_position.z > 11.6 and absf(global_position.x) < 4.2:
+	if global_position.y < 3.5 and global_position.z > 11.6 and absf(global_position.x) < 4.2:
 		if velocity.z > 0.0:
 			velocity.z = -SPEED_PATROL
 		global_position.z = minf(global_position.z, 11.6)
@@ -620,7 +624,7 @@ func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
 			return
 		if round_mgr.is_position_in_safe_zone(origin):
 			return
-	if current_state == AIState.CHASE or current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT:
+	if current_state == AIState.CHASE or current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT or current_state == AIState.BREACHING_DOOR:
 		return
 	if global_position.distance_to(origin) > radius:
 		return

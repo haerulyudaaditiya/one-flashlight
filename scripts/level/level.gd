@@ -73,7 +73,38 @@ func _ready() -> void:
 	Network.player_connected.connect(_on_player_connected)
 	Network.player_disconnected.connect(_on_network_player_disconnected)
 	multiplayer.peer_disconnected.connect(_remove_player)
+	if SettingsManager != null:
+		SettingsManager.graphics_quality_changed.connect(_apply_graphics_quality)
+		_apply_graphics_quality(SettingsManager.graphics_quality)
 	_update_mouse_mode()
+
+
+func _apply_graphics_quality(quality: int) -> void:
+	var we := get_node_or_null("Environment/WorldEnvironment") as WorldEnvironment
+	if we != null and we.environment != null:
+		var env := we.environment
+		match quality:
+			SettingsManager.GraphicsQuality.HIGH:
+				env.volumetric_fog_enabled = true
+				env.fog_enabled = false
+				env.ssao_enabled = true
+				env.ssr_enabled = true
+				env.glow_enabled = true
+			SettingsManager.GraphicsQuality.MEDIUM:
+				env.volumetric_fog_enabled = true
+				env.fog_enabled = false
+				env.ssao_enabled = true
+				env.ssr_enabled = false
+				env.glow_enabled = true
+			_:
+				env.volumetric_fog_enabled = false
+				env.fog_enabled = true
+				env.ssao_enabled = false
+				env.ssr_enabled = false
+				env.glow_enabled = false
+	var fm := get_node_or_null("Environment/FacilityMap")
+	if fm != null and fm.has_method("set_multi_shadow_enabled"):
+		fm.call("set_multi_shadow_enabled", quality == SettingsManager.GraphicsQuality.HIGH)
 
 
 func _process(delta: float) -> void:
@@ -634,7 +665,7 @@ func open_lore_note(note: LoreNote) -> void:
 	if game_hud == null or note == null:
 		return
 	var is_first_read := round_manager != null and not round_manager.is_lore_collected(note.note_id)
-	game_hud.open_lore_note(note.note_title, note.note_location, note.note_body, is_first_read)
+	game_hud.open_lore_note(note.note_title, note.note_location, note.note_body, is_first_read, note.intel_value)
 	if AudioManager != null:
 		AudioManager.play_ui(&"sfx_ui_click")
 	_update_mouse_mode()

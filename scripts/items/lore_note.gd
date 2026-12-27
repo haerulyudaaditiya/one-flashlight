@@ -5,6 +5,7 @@ extends StaticBody3D
 @export var note_title: String = ""
 @export var note_location: String = ""
 @export_multiline var note_body: String = ""
+@export var intel_value: int = 50
 
 var is_collected: bool = false
 

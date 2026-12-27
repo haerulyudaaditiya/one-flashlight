@@ -23,6 +23,16 @@ func _ready() -> void:
 	_apply_procedural_materials()
 	_cache_emergency_lights()
 	_build_environmental_storytelling()
+	_build_environmental_decals()
+
+
+func set_multi_shadow_enabled(enabled: bool) -> void:
+	var grp := get_node_or_null("Lighting/SwingingLights")
+	if grp == null:
+		return
+	for child in grp.get_children():
+		if child.has_method("set_shadow_casting"):
+			child.call("set_shadow_casting", enabled)
 
 
 func _cache_emergency_lights() -> void:
@@ -169,6 +179,10 @@ func _apply_procedural_materials() -> void:
 	var floor_office := _make_pbr_material("office_floor", Color(0.78, 0.82, 0.78), 0.68, 0.04, 1.25, 0.45)
 	var floor_lab := _make_pbr_material("office_floor", Color(0.62, 0.74, 0.66), 0.64, 0.08, 1.25, 0.45)
 	var floor_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.74, 0.72, 1.2, 0.46)
+	var floor_generator := _make_pbr_material("industrial_floor", Color(0.46, 0.50, 0.52), 0.16, 0.38, 1.15, 0.42)
+	var floor_cctv := _make_pbr_material("office_floor", Color(0.54, 0.62, 0.68), 0.52, 0.12, 1.15, 0.44)
+	var floor_catwalk := _make_pbr_material("rusty_metal", Color(0.48, 0.52, 0.56), 0.56, 0.82, 1.2, 0.52)
+	var floor_director := _make_pbr_material("office_floor", Color(0.64, 0.56, 0.48), 0.42, 0.10, 1.1, 0.46)
 
 	# Walls (world-triplanar PBR prevents stretching on CSG boxes)
 	var wall_elevator := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.75, 0.72, 1.15, 0.38)
@@ -178,9 +192,16 @@ func _apply_procedural_materials() -> void:
 	var wall_office := _make_pbr_material("concrete_walls", Color(0.70, 0.76, 0.72), 0.88, 0.04, 1.35, 0.34)
 	var wall_lab := _make_pbr_material("concrete_walls", Color(0.56, 0.68, 0.60), 0.84, 0.06, 1.35, 0.36)
 	var wall_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.74, 1.25, 0.42)
+	var wall_generator := _make_pbr_material("concrete_walls", Color(0.52, 0.50, 0.46), 0.74, 0.22, 1.4, 0.32)
+	var wall_director := _make_pbr_material("concrete_walls", Color(0.58, 0.56, 0.52), 0.72, 0.16, 1.2, 0.38)
+	var mat_glass := StandardMaterial3D.new()
+	mat_glass.albedo_color = Color(0.42, 0.72, 0.62, 0.26)
+	mat_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_glass.roughness = 0.08
+	mat_glass.metallic = 0.22
 
-	var mat_ceiling := _make_pbr_material("ceiling_panel", Color(0.52, 0.56, 0.62), 0.76, 0.65, 1.3, 0.40)
-	var mat_tunnel_ceiling := _make_pbr_material("ceiling_panel", Color(0.42, 0.38, 0.36), 0.82, 0.62, 1.3, 0.44)
+	var mat_ceiling := _make_pbr_material("ceiling_panel", Color(0.52, 0.56, 0.62), 0.78, 0.22, 0.72, 0.35)
+	var mat_tunnel_ceiling := _make_pbr_material("ceiling_panel", Color(0.42, 0.38, 0.36), 0.84, 0.22, 0.72, 0.38)
 
 	var floors := geo.get_node_or_null("Floors")
 	if floors:
@@ -191,6 +212,14 @@ func _apply_procedural_materials() -> void:
 			var assigned := floor_hallway
 			if n.contains("Elevator"):
 				assigned = floor_elevator
+			elif n.contains("Generator"):
+				assigned = floor_generator
+			elif n.contains("CCTV"):
+				assigned = floor_cctv
+			elif n.contains("Catwalk") or n.contains("Ramp") or n.contains("Stair"):
+				assigned = floor_catwalk
+			elif n.contains("Director"):
+				assigned = floor_director
 			elif n.contains("LabB04"):
 				assigned = floor_lab
 			elif n.contains("Tunnel"):
@@ -212,8 +241,16 @@ func _apply_procedural_materials() -> void:
 				continue
 			var n := child.name
 			var assigned := wall_hallway
-			if n == "CentralIsland":
+			if n.contains("Glass"):
+				assigned = mat_glass
+			elif n == "CentralIsland":
 				assigned = wall_hallway
+			elif n.contains("Generator"):
+				assigned = wall_generator
+			elif n.contains("Director"):
+				assigned = wall_director
+			elif n.contains("Catwalk") or n.contains("Rail"):
+				assigned = floor_catwalk
 			elif n.contains("LabB04"):
 				assigned = wall_lab
 			elif n.contains("Tunnel"):
@@ -767,3 +804,206 @@ func _build_environmental_storytelling() -> void:
 	model_root.add_child(bracket_grp)
 	_add_decor_box(bracket_grp, "StorageNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(-3.2, 0.92, -5.55), mat_steel)
 	_add_decor_box(bracket_grp, "ServerNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(-9.2, 1.01, -5.85), mat_steel)
+
+	# Mega-Facility v1.2 Fase 2 props: Generator, CCTV Annex, Lab B-04 Deep, Director Room
+	var mega_grp := Node3D.new()
+	mega_grp.name = "MegaFacilityProps"
+	model_root.add_child(mega_grp)
+
+	var gen_props := get_node_or_null("PropPlaceholders/GeneratorProps")
+	if gen_props != null:
+		for gp in gen_props.get_children():
+			var gm := Node3D.new()
+			gm.name = "DecorRoot"
+			gp.add_child(gm)
+			var ph := gp.get_node_or_null("Mesh") as Node3D
+			if ph:
+				ph.visible = false
+			_add_decor_cyl(gm, "TurbineDrum", 1.15, 3.6, Vector3(0.0, 0.15, 0.0), mat_steel, Vector3(90.0, 0.0, 0.0), 14)
+			_add_decor_box(gm, "BasePlinth", Vector3(2.8, 0.45, 4.2), Vector3(0.0, -0.95, 0.0), mat_pipe)
+			_add_decor_box(gm, "HazardBand", Vector3(2.86, 0.14, 4.24), Vector3(0.0, -0.72, 0.0), mat_hazard)
+			_add_decor_cyl(gm, "ExhaustPipe", 0.22, 3.2, Vector3(0.6, 2.1, -1.2), mat_pipe, Vector3.ZERO, 10)
+	_add_decor_cyl(mega_grp, "GenSteamPipe1", 0.18, 17.5, Vector3(-28.0, 4.95, 5.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 10)
+	_add_decor_cyl(mega_grp, "GenSteamPipe2", 0.14, 17.5, Vector3(-31.5, 4.85, 5.0), mat_steel, Vector3(90.0, 0.0, 0.0), 10)
+	var gen_barrel := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.92, true, false
+	)
+	if gen_barrel != null:
+		gen_barrel.position = Vector3(-34.6, 0.0, 12.2)
+		mega_grp.add_child(gen_barrel)
+	var gen_crate := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.88, true, false
+	)
+	if gen_crate != null:
+		gen_crate.position = Vector3(-34.2, 0.0, -2.0)
+		gen_crate.rotation_degrees = Vector3(0.0, 18.0, 0.0)
+		mega_grp.add_child(gen_crate)
+
+	# CCTV Annex monitor wall
+	var cctv_props := get_node_or_null("PropPlaceholders/CCTVProps")
+	if cctv_props != null:
+		for cp in cctv_props.get_children():
+			var cm := Node3D.new()
+			cm.name = "DecorRoot"
+			cp.add_child(cm)
+			var ph_c := cp.get_node_or_null("Mesh") as Node3D
+			var desk_c := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.85, true, false
+			)
+			if desk_c != null:
+				if ph_c:
+					ph_c.visible = false
+				desk_c.position = Vector3(0.0, -0.45, 0.0)
+				cm.add_child(desk_c)
+			_add_decor_box(cm, "CctvMonitor1", Vector3(0.55, 0.42, 0.34), Vector3(-0.42, 0.56, -0.18), mat_crt)
+			_add_decor_box(cm, "CctvScreen1", Vector3(0.46, 0.32, 0.04), Vector3(-0.42, 0.56, 0.01), mat_screen)
+			_add_decor_box(cm, "CctvMonitor2", Vector3(0.55, 0.42, 0.34), Vector3(0.32, 0.56, -0.18), mat_crt)
+			_add_decor_box(cm, "CctvScreen2", Vector3(0.46, 0.32, 0.04), Vector3(0.32, 0.56, 0.01), mat_screen)
+
+	# Director Observation Room (Floor 2)
+	var dir_props := get_node_or_null("PropPlaceholders/DirectorProps")
+	if dir_props != null:
+		for dp in dir_props.get_children():
+			var dm := Node3D.new()
+			dm.name = "DecorRoot"
+			dp.add_child(dm)
+			var ph_d := dp.get_node_or_null("Mesh") as Node3D
+			var desk_d := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.95, true, false
+			)
+			if desk_d != null:
+				if ph_d:
+					ph_d.visible = false
+				desk_d.position = Vector3(0.0, -0.45, 0.0)
+				dm.add_child(desk_d)
+			var d_laptop := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf", 0.44, true, false
+			)
+			if d_laptop != null:
+				d_laptop.position = Vector3(-0.45, 0.34, -0.05)
+				dm.add_child(d_laptop)
+			var d_chair := LootModelFactory.instantiate_normalized_gltf(
+				"res://assets/models/polyhaven/SchoolChair_01/SchoolChair_01_1k.gltf", 0.88, true, false
+			)
+			if d_chair != null:
+				d_chair.position = Vector3(0.0, -0.45, 0.78)
+				d_chair.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+				dm.add_child(d_chair)
+
+	# Lab B-04 Deep Bio-Wing accents
+	var deep_barrel := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.94, true, false
+	)
+	if deep_barrel != null:
+		deep_barrel.position = Vector3(-11.5, 0.0, -50.5)
+		mega_grp.add_child(deep_barrel)
+	var deep_crate := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.90, true, false
+	)
+	if deep_crate != null:
+		deep_crate.position = Vector3(11.2, 0.0, -50.0)
+		deep_crate.rotation_degrees = Vector3(0.0, -20.0, 0.0)
+		mega_grp.add_child(deep_crate)
+
+
+func _build_environmental_decals() -> void:
+	if get_node_or_null("EnvironmentalDecals") != null:
+		return
+	var decal_root := Node3D.new()
+	decal_root.name = "EnvironmentalDecals"
+	add_child(decal_root)
+
+	var tex_rust := _tex_decal_blob(Color(0.28, 0.14, 0.06, 0.78), 701, 0.65)
+	var tex_crack := _tex_decal_crack(702)
+	var tex_oil := _tex_decal_blob(Color(0.03, 0.035, 0.04, 0.88), 703, 0.82)
+	var tex_scorch := _tex_decal_blob(Color(0.04, 0.035, 0.03, 0.92), 704, 0.55)
+	var tex_stencil := _tex_decal_hazard_stencil()
+
+	var defs := [
+		# Atrium Utama (floor + walls + pillars)
+		["Decal_Atrium_Oil1", tex_oil, Vector3(-2.4, 0.02, 7.6), Vector3(0, 0, 0), Vector3(2.4, 0.4, 2.0), 0.9],
+		["Decal_Atrium_Crack1", tex_crack, Vector3(2.2, 0.02, 6.2), Vector3(0, 28, 0), Vector3(2.2, 0.4, 2.2), 0.85],
+		["Decal_Atrium_RustW", tex_rust, Vector3(-5.78, 1.8, 5.4), Vector3(0, 0, -90), Vector3(2.8, 0.5, 2.2), 0.78],
+		["Decal_Atrium_RustE", tex_rust, Vector3(5.78, 2.1, 3.2), Vector3(0, 0, 90), Vector3(2.6, 0.5, 2.4), 0.75],
+		["Decal_Atrium_Stencil", tex_stencil, Vector3(0.0, 0.02, 10.6), Vector3(0, 0, 0), Vector3(2.8, 0.4, 1.1), 0.85],
+		["Decal_Island_Crack", tex_crack, Vector3(0.0, 1.6, 5.82), Vector3(90, 0, 0), Vector3(2.4, 0.5, 2.2), 0.72],
+		# Storage & Office
+		["Decal_Storage_Oil", tex_oil, Vector3(0.4, 0.02, -9.2), Vector3(0, 15, 0), Vector3(2.2, 0.4, 1.8), 0.82],
+		["Decal_Storage_Rust", tex_rust, Vector3(-5.78, 1.5, -13.0), Vector3(0, 0, -90), Vector3(2.2, 0.5, 2.0), 0.76],
+		["Decal_Office_Crack", tex_crack, Vector3(11.8, 0.02, -10.5), Vector3(0, -18, 0), Vector3(2.0, 0.4, 2.0), 0.75],
+		# Server Room (scorch behind PowerBreaker!)
+		["Decal_Breaker_Scorch", tex_scorch, Vector3(-17.78, 1.45, -14.2), Vector3(0, 0, -90), Vector3(1.8, 0.5, 1.8), 0.92],
+		["Decal_Server_Oil", tex_oil, Vector3(-12.0, 0.02, -11.5), Vector3(0, 0, 0), Vector3(2.2, 0.4, 2.2), 0.84],
+		# Lab B-04 & Deep Wing
+		["Decal_Lab_Rust1", tex_rust, Vector3(-8.5, 0.02, -28.0), Vector3(0, 42, 0), Vector3(2.8, 0.4, 2.6), 0.82],
+		["Decal_Lab_Deep_Oil", tex_oil, Vector3(0.0, 0.02, -44.0), Vector3(0, 10, 0), Vector3(4.2, 0.4, 3.6), 0.90],
+		["Decal_Lab_Deep_Stencil", tex_stencil, Vector3(0.0, 0.02, -36.5), Vector3(0, 0, 0), Vector3(3.0, 0.4, 1.2), 0.85],
+		# Generator Room & Director Room
+		["Decal_Gen_Oil1", tex_oil, Vector3(-25.5, 0.02, 5.2), Vector3(0, 22, 0), Vector3(3.8, 0.4, 3.2), 0.92],
+		["Decal_Gen_Oil2", tex_oil, Vector3(-31.0, 0.02, 9.0), Vector3(0, -15, 0), Vector3(3.2, 0.4, 2.8), 0.88],
+		["Decal_Gen_Rust", tex_rust, Vector3(-35.78, 2.2, 5.0), Vector3(0, 0, -90), Vector3(3.6, 0.6, 3.2), 0.80],
+		["Decal_Director_Crack", tex_crack, Vector3(2.4, 3.82, -37.2), Vector3(0, 12, 0), Vector3(2.0, 0.4, 2.0), 0.72],
+	]
+	for d in defs:
+		var dec := Decal.new()
+		dec.name = d[0]
+		dec.texture_albedo = d[1]
+		dec.position = d[2]
+		dec.rotation_degrees = d[3]
+		dec.size = d[4]
+		dec.albedo_mix = float(d[5])
+		dec.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		decal_root.add_child(dec)
+
+
+func _tex_decal_blob(col: Color, seed_val: int, roughness_factor: float) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var center := Vector2(64.0, 64.0)
+	for y in range(128):
+		for x in range(128):
+			var p := Vector2(float(x), float(y))
+			var dist := p.distance_to(center) / 60.0
+			var n := sin(float(x) * 0.14 + float(seed_val)) * cos(float(y) * 0.12 - float(seed_val)) * 0.22
+			var n2 := rng.randf_range(-0.08, 0.08)
+			var alpha := clampf((1.0 - (dist + n + n2)) * 1.45, 0.0, 1.0) * col.a * roughness_factor
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, alpha))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _tex_decal_crack(seed_val: int) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	for _b in range(5):
+		var px := 64.0 + rng.randf_range(-10.0, 10.0)
+		var py := 64.0 + rng.randf_range(-10.0, 10.0)
+		var ang := rng.randf_range(0.0, TAU)
+		for step in range(44):
+			var ix := int(round(px))
+			var iy := int(round(py))
+			if ix >= 1 and ix < 127 and iy >= 1 and iy < 127:
+				var a := clampf(1.0 - float(step) / 48.0, 0.0, 1.0) * 0.85
+				img.set_pixel(ix, iy, Color(0.04, 0.04, 0.045, a))
+				img.set_pixel(ix + 1, iy, Color(0.06, 0.06, 0.065, a * 0.5))
+			ang += rng.randf_range(-0.35, 0.35)
+			px += cos(ang) * 1.35
+			py += sin(ang) * 1.35
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _tex_decal_hazard_stencil() -> ImageTexture:
+	var img := Image.create(256, 64, false, Image.FORMAT_RGBA8)
+	var yellow := Color(0.86, 0.64, 0.12, 0.82)
+	var clear := Color(0.0, 0.0, 0.0, 0.0)
+	for y in range(64):
+		for x in range(256):
+			var border := y < 8 or y >= 56
+			var stripe := ((x + y) % 32) < 16 and y >= 14 and y < 50 and x >= 12 and x < 244
+			img.set_pixel(x, y, yellow if (border or stripe) else clear)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)

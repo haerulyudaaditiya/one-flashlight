@@ -18,7 +18,7 @@ config/name="One Flashlight"
 config/description="3D First-Person Co-op Horror-Comedy where a team shares only ONE flashlight."
 config/tags=PackedStringArray("3d", "network")
 run/main_scene="res://scenes/level/level.tscn"
-config/features=PackedStringArray("4.8", "GL Compatibility")
+config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.png"
 
 [autoload]
@@ -360,4 +360,4 @@ panic_ping={
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
+renderer/rendering_method="forward_plus"

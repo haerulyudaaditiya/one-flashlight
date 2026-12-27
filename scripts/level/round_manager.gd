@@ -18,7 +18,7 @@ const INTERACT_MAX_DISTANCE: float = 3.5
 const REVIVE_DURATION: float = 3.0
 const REVIVE_MAX_DISTANCE: float = 3.2
 const INTEL_BONUS_VALUE: int = 50
-const TOTAL_LORE_NOTES: int = 4
+const TOTAL_LORE_NOTES: int = 5
 const PANIC_PING_COOLDOWN: float = 4.0
 const PANIC_PING_DURATION: float = 5.0
 const PANIC_PING_NOISE_RADIUS: float = 22.0
@@ -294,7 +294,7 @@ func request_collect_lore_note(note_id: String) -> void:
 		return
 
 	collected_lore_ids.append(note_id)
-	current_score += INTEL_BONUS_VALUE
+	current_score += target_note.intel_value
 	_sync_lore_state.rpc(collected_lore_ids.duplicate())
 	_broadcast_round_state()
 

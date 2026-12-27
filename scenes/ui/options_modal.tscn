@@ -40,13 +40,13 @@ layout_mode = 2
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
 layout_mode = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 22
+theme_override_constants/margin_top = 16
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 22
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
@@ -165,6 +165,29 @@ horizontal_alignment = 2
 [node name="HSepMid2" type="HSeparator" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 
+[node name="GraphicsRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Center/Panel/Margin/VBox/GraphicsRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Kualitas Grafis"
+
+[node name="GraphicsOption" type="OptionButton" parent="Center/Panel/Margin/VBox/GraphicsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+selected = 0
+item_count = 3
+popup/item_0/text = "Tinggi"
+popup/item_0/id = 0
+popup/item_1/text = "Sedang"
+popup/item_1/id = 1
+popup/item_2/text = "Rendah"
+popup/item_2/id = 2
+
 [node name="PsxRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 12
@@ -224,6 +247,7 @@ text = "KEMBALI"
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/BgmRow/BgmSlider" to="." method="_on_bgm_slider_value_changed"]
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/SfxRow/SfxSlider" to="." method="_on_sfx_slider_value_changed"]
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/SensitivityRow/SensitivitySlider" to="." method="_on_sensitivity_slider_value_changed"]
+[connection signal="item_selected" from="Center/Panel/Margin/VBox/GraphicsRow/GraphicsOption" to="." method="_on_graphics_option_item_selected"]
 [connection signal="toggled" from="Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck" to="." method="_on_psx_filter_check_toggled"]
 [connection signal="toggled" from="Center/Panel/Margin/VBox/FullscreenRow/FullscreenCheck" to="." method="_on_fullscreen_check_toggled"]
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Footer/ResetButton" to="." method="_on_reset_button_pressed"]
