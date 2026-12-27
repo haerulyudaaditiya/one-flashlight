@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/credits_modal.gd" id="1_credits"]
+[ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
+[ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_credits_panel"]
+bg_color = Color(0.04, 0.05, 0.068, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.90, 0.70, 0.28, 0.78)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="CreditsModal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_credits")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.01, 0.015, 0.025, 0.72)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(560, 360)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_credits_panel")
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.80, 0.34, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+text = "CREDITS // PROYEK B-04"
+
+[node name="Body" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+autowrap_mode = 3
+text = "ONE FLASHLIGHT
+Shift Malam Terakhir — Sub-Level B-04
+
+Pengembang: Tim Proyek B-04
+Mata Kuliah Lingkungan Virtual (Semester 7)
+
+Engine: Godot Engine 4.8 (MIT License)
+Model 3D: Poly Haven (CC0 1.0 Universal)
+Tekstur PBR: AmbientCG (CC0 1.0 Universal)
+Tipografi: Google Fonts — Oswald & Share Tech Mono (OFL)
+Base Template: devmoreir4/godot-3d-multiplayer-template"
+
+[node name="BackButton" type="Button" parent="Center/Panel/Margin/VBox"]
+custom_minimum_size = Vector2(180, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
+text = "KEMBALI"

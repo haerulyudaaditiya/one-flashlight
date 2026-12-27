@@ -37,6 +37,9 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var quota_banner: Label = $Root/QuotaBanner
 @onready var terror_vignette: ColorRect = get_node_or_null("Root/TerrorVignette") as ColorRect
 @onready var damage_flash: ColorRect = $Root/DamageFlash
+@onready var bodycam_overlay: Control = get_node_or_null("Root/BodycamOverlay") as Control
+@onready var bodycam_rec_label: Label = get_node_or_null("Root/BodycamOverlay/RecLabel") as Label
+@onready var bodycam_time_label: Label = get_node_or_null("Root/BodycamOverlay/TimestampLabel") as Label
 @onready var score_panel: Control = get_node_or_null("Root/ScorePanel") as Control
 @onready var battery_panel: Control = get_node_or_null("Root/BatteryPanel") as Control
 @onready var crosshair: Control = get_node_or_null("Root/Crosshair") as Control
@@ -523,8 +526,24 @@ func set_jumpscare_mode(active: bool) -> void:
 		hide_radio_briefing()
 		close_lore_note()
 		clear_panic_pings()
+		set_downed_bodycam(false)
 		if glitch_warning_label:
 			glitch_warning_label.visible = false
+
+
+func set_downed_bodycam(active: bool) -> void:
+	if bodycam_overlay == null:
+		return
+	var show_cam := active and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	bodycam_overlay.visible = show_cam
+	if crosshair and not _jumpscare_mode:
+		crosshair.visible = not show_cam
+	if show_cam:
+		if bodycam_time_label:
+			bodycam_time_label.text = Time.get_datetime_string_from_system(false, true)
+		if bodycam_rec_label:
+			var blink := fmod(Time.get_ticks_msec() * 0.001, 1.0) < 0.6
+			bodycam_rec_label.text = "REC ● BODYCAM B-04" if blink else "REC   BODYCAM B-04"
 
 
 func _format_time(seconds: float) -> String:

@@ -23,6 +23,7 @@ const SFX_NAMES: Array[StringName] = [
 	&"sfx_stalker_shy_screech",
 	&"sfx_stalker_jumpscare",
 	&"sfx_elevator_ding",
+	&"sfx_elevator_descent",
 	&"sfx_panic_ping",
 	&"sfx_door_creak",
 	&"sfx_door_slam",
@@ -133,6 +134,7 @@ func _setup_players() -> void:
 		p3d.unit_size = 4.0
 		p3d.max_distance = 22.0
 		p3d.max_db = 3.0
+		p3d.area_mask = 32
 		add_child(p3d)
 		_spatial_pool.append(p3d)
 

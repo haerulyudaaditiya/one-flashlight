@@ -1007,3 +1007,45 @@ func _tex_decal_hazard_stencil() -> ImageTexture:
 			img.set_pixel(x, y, yellow if (border or stripe) else clear)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+var _elev_door_tween: Tween = null
+
+
+func set_elevator_doors_closed(closed: bool, animate: bool = false) -> void:
+	var rig := get_node_or_null("ElevatorDoorRig")
+	if rig == null:
+		return
+	var left := rig.get_node_or_null("DoorLeft") as StaticBody3D
+	var right := rig.get_node_or_null("DoorRight") as StaticBody3D
+	if left == null or right == null:
+		return
+	var target_l := -0.60 if closed else -1.82
+	var target_r := 0.60 if closed else 1.82
+	var col_l := left.get_node_or_null("Collision") as CollisionShape3D
+	var col_r := right.get_node_or_null("Collision") as CollisionShape3D
+	if col_l != null:
+		col_l.set_deferred("disabled", not closed)
+	if col_r != null:
+		col_r.set_deferred("disabled", not closed)
+	if _elev_door_tween != null and _elev_door_tween.is_valid():
+		_elev_door_tween.kill()
+	if not animate:
+		left.position.x = target_l
+		right.position.x = target_r
+		return
+	_elev_door_tween = create_tween().set_parallel(true)
+	_elev_door_tween.tween_property(left, "position:x", target_l, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_elev_door_tween.tween_property(right, "position:x", target_r, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func set_elevator_descent_flash(active: bool, time_val: float = 0.0) -> void:
+	var red_light := get_node_or_null("ElevatorDoorRig/ElevatorDescentLight") as OmniLight3D
+	var main_light := get_node_or_null("Lighting/ElevatorLight") as OmniLight3D
+	if red_light != null:
+		red_light.visible = active
+		if active:
+			var pulse := 0.45 + 0.55 * absf(sin(time_val * 5.2))
+			red_light.light_energy = 1.2 + pulse * 3.4
+	if main_light != null:
+		main_light.light_energy = 0.75 if active else 2.2

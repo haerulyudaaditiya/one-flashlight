@@ -10,6 +10,8 @@
 [ext_resource type="PackedScene" path="res://scenes/items/power_breaker.tscn" id="6_pbreaker"]
 [ext_resource type="Script" path="res://scripts/items/hiding_locker.gd" id="6_rjcp5"]
 [ext_resource type="Script" path="res://scripts/items/power_breaker.gd" id="8_86lr4"]
+[ext_resource type="PackedScene" path="res://scenes/items/cctv_monitor.tscn" id="9_cctv"]
+[ext_resource type="Script" path="res://scripts/level/reverb_zone.gd" id="10_reverb"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_Elevator"]
 albedo_color = Color(0.45, 0.42, 0.34, 1)
@@ -217,6 +219,24 @@ size = Vector3(0.68, 0.42, 0.05)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_UpgradeTerminal"]
 size = Vector3(1.0, 1.7, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="Mat_ElevDoorSteel"]
+albedo_color = Color(0.16, 0.17, 0.19, 1)
+metallic = 0.78
+roughness = 0.44
+
+[sub_resource type="BoxMesh" id="BoxMesh_ElevDoorLeaf"]
+material = SubResource("Mat_ElevDoorSteel")
+size = Vector3(1.22, 2.6, 0.14)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ElevDoorLeaf"]
+size = Vector3(1.22, 2.6, 0.14)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ReverbAtrium"]
+size = Vector3(12, 6.5, 16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ReverbTunnel"]
+size = Vector3(52, 3.6, 6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ChargingDock"]
 size = Vector3(0.8, 1.2, 1)
@@ -2064,6 +2084,67 @@ collision_mask = 9
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Zones/SafeZone" unique_id=2139172592]
 shape = SubResource("BoxShape3D_SafeZone")
 
+[node name="AtriumReverbZone" type="Area3D" parent="Zones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, 4)
+collision_layer = 32
+collision_mask = 1
+script = ExtResource("10_reverb")
+zone_name = "Atrium"
+target_room_size = 0.85
+target_wet = 0.55
+target_reverb_amount = 0.65
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zones/AtriumReverbZone"]
+shape = SubResource("BoxShape3D_ReverbAtrium")
+
+[node name="TunnelReverbZone" type="Area3D" parent="Zones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -19.5)
+collision_layer = 32
+collision_mask = 1
+script = ExtResource("10_reverb")
+zone_name = "Terowongan"
+target_room_size = 0.35
+target_wet = 0.32
+target_reverb_amount = 0.38
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zones/TunnelReverbZone"]
+shape = SubResource("BoxShape3D_ReverbTunnel")
+
+[node name="ElevatorDoorRig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 12)
+
+[node name="DoorLeft" type="StaticBody3D" parent="ElevatorDoorRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.82, 1.3, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="ElevatorDoorRig/DoorLeft"]
+mesh = SubResource("BoxMesh_ElevDoorLeaf")
+
+[node name="Collision" type="CollisionShape3D" parent="ElevatorDoorRig/DoorLeft"]
+shape = SubResource("BoxShape3D_ElevDoorLeaf")
+disabled = true
+
+[node name="DoorRight" type="StaticBody3D" parent="ElevatorDoorRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.82, 1.3, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="ElevatorDoorRig/DoorRight"]
+mesh = SubResource("BoxMesh_ElevDoorLeaf")
+
+[node name="Collision" type="CollisionShape3D" parent="ElevatorDoorRig/DoorRight"]
+shape = SubResource("BoxShape3D_ElevDoorLeaf")
+disabled = true
+
+[node name="ElevatorDescentLight" type="OmniLight3D" parent="ElevatorDoorRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, 2.5)
+visible = false
+light_color = Color(1, 0.14, 0.1, 1)
+light_energy = 3.2
+shadow_enabled = false
+omni_range = 8.0
+
 [node name="Markers" type="Node3D" parent="." unique_id=1479843855]
 
 [node name="PlayerSpawnPoints" type="Node3D" parent="Markers" unique_id=757317173]
@@ -2382,6 +2463,14 @@ modulate = Color(0.55, 0.92, 1, 1)
 text = "TERMINAL UPGRADE"
 font_size = 22
 outline_size = 6
+
+[node name="CctvMonitor_Elevator" parent="Markers/Interactables" instance=ExtResource("9_cctv")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.25, 1.65, 15.1)
+current_channel = 0
+
+[node name="CctvMonitor_Director" parent="Markers/Interactables" instance=ExtResource("9_cctv")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.35, -41.4)
+current_channel = 1
 
 [node name="LoreNotes" type="Node3D" parent="Markers" unique_id=2066488672]
 

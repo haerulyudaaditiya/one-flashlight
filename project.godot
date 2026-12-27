@@ -378,6 +378,7 @@ throw_flare={
 3d_physics/layer_3="interactable"
 3d_physics/layer_4="enemy"
 3d_physics/layer_5="safe_zone"
+3d_physics/layer_6="audio_zone"
 
 [rendering]
 

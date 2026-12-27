@@ -8,6 +8,7 @@ var _time: float = 0.0
 
 
 func _ready() -> void:
+	cull_mask = 1
 	position = base_position
 	look_at(look_target, Vector3.UP)
 

@@ -14,6 +14,7 @@ const SKIN_IDS: Array[String] = ["blue", "yellow", "green", "red"]
 @onready var play_button: Button = $Margin/RootMenuPanel/Inner/VBox/PlayButton
 @onready var tutorial_button: Button = $Margin/RootMenuPanel/Inner/VBox/TutorialButton
 @onready var options_button: Button = $Margin/RootMenuPanel/Inner/VBox/OptionsButton
+@onready var credits_button: Button = get_node_or_null("Margin/RootMenuPanel/Inner/VBox/CreditsButton") as Button
 @onready var skin_input: OptionButton = $Margin/PlayPanel/Inner/VBox/SkinRow/SkinInput
 @onready var nick_input: LineEdit = $Margin/PlayPanel/Inner/VBox/NickRow/NickInput
 @onready var solo_button: Button = $Margin/PlayPanel/Inner/VBox/SoloButton
@@ -22,6 +23,7 @@ const SKIN_IDS: Array[String] = ["blue", "yellow", "green", "red"]
 @onready var lan_rooms_list: VBoxContainer = get_node_or_null("Margin/PlayPanel/Inner/VBox/LanRoomsScroll/LanRoomsList") as VBoxContainer
 @onready var tutorial_modal: TutorialModal = $TutorialModal
 @onready var options_modal: OptionsModal = $OptionsModal
+@onready var credits_modal: CreditsModal = get_node_or_null("CreditsModal") as CreditsModal
 
 
 func _ready() -> void:
@@ -36,6 +38,8 @@ func _ready() -> void:
 		tutorial_modal.back_pressed.connect(_on_tutorial_back_pressed)
 	if options_modal:
 		options_modal.back_pressed.connect(_on_options_back_pressed)
+	if credits_modal:
+		credits_modal.back_pressed.connect(_on_credits_back_pressed)
 	if not Network.lan_rooms_updated.is_connected(_refresh_lan_rooms):
 		Network.lan_rooms_updated.connect(_refresh_lan_rooms)
 
@@ -60,6 +64,8 @@ func hide_menu() -> void:
 		tutorial_modal.close_modal()
 	if options_modal:
 		options_modal.close_modal()
+	if credits_modal:
+		credits_modal.close_modal()
 	hide()
 
 
@@ -75,6 +81,8 @@ func show_root_menu(focus_target: Control = null) -> void:
 		tutorial_modal.close_modal()
 	if options_modal:
 		options_modal.close_modal()
+	if credits_modal:
+		credits_modal.close_modal()
 	if root_menu_panel:
 		root_menu_panel.show()
 	var target := focus_target if focus_target != null else play_button
@@ -117,8 +125,24 @@ func open_options() -> void:
 		play_panel.hide()
 	if tutorial_modal:
 		tutorial_modal.close_modal()
+	if credits_modal:
+		credits_modal.close_modal()
 	if options_modal:
 		options_modal.open_modal()
+
+
+func open_credits() -> void:
+	Network.stop_lan_discovery()
+	if root_menu_panel:
+		root_menu_panel.hide()
+	if play_panel:
+		play_panel.hide()
+	if tutorial_modal:
+		tutorial_modal.close_modal()
+	if options_modal:
+		options_modal.close_modal()
+	if credits_modal:
+		credits_modal.open_modal()
 
 
 func handle_escape() -> bool:
@@ -127,6 +151,9 @@ func handle_escape() -> bool:
 		return true
 	if options_modal and options_modal.visible:
 		show_root_menu(options_button)
+		return true
+	if credits_modal and credits_modal.visible:
+		show_root_menu(credits_button)
 		return true
 	if play_panel and play_panel.visible:
 		show_root_menu(play_button)
@@ -195,6 +222,14 @@ func _on_tutorial_button_pressed() -> void:
 
 func _on_options_button_pressed() -> void:
 	open_options()
+
+
+func _on_credits_button_pressed() -> void:
+	open_credits()
+
+
+func _on_credits_back_pressed() -> void:
+	show_root_menu(credits_button)
 
 
 func _on_play_back_pressed() -> void:

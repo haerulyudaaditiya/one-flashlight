@@ -80,6 +80,14 @@ var _server_animation_request_tokens: float = SERVER_ANIMATION_REQUEST_BURST
 var _last_server_animation_token_update_msec: int = 0
 
 var _shoulder_strips: Array[MeshInstance3D] = []
+var _fp_right_arm: Node3D = null
+var _fp_left_slap_arm: Node3D = null
+var _fp_throw_anim_timer: float = 0.0
+var _fp_arm_sway_time: float = 0.0
+var _fp_arm_tween: Tween = null
+var _fp_slap_tween: Tween = null
+var _fp_right_arm_base_pos: Vector3 = Vector3(0.05, -0.055, 0.09)
+var _fp_right_arm_base_rot: Vector3 = Vector3(-0.14, 0.16, 0.06)
 
 @onready var nickname: Label3D = $PlayerNick/Nickname
 @onready var interaction_raycast: RayCast3D = $SpringArmOffset/SpringArm3D/Camera3D/InteractionRayCast
@@ -95,7 +103,9 @@ var _shoulder_strips: Array[MeshInstance3D] = []
 
 func _enter_tree() -> void:
 	set_multiplayer_authority(str(name).to_int())
-	$SpringArmOffset/SpringArm3D/Camera3D.current = is_multiplayer_authority()
+	var cam := $SpringArmOffset/SpringArm3D/Camera3D as Camera3D
+	cam.current = is_multiplayer_authority()
+	cam.cull_mask = 3 if is_multiplayer_authority() else 1
 
 
 func _ready() -> void:
@@ -105,6 +115,8 @@ func _ready() -> void:
 	_set_nickname_height(BASE_NICKNAME_HEIGHT)
 	_setup_revive_area()
 	_setup_carry_pivots()
+	if is_multiplayer_authority():
+		_setup_fp_hazmat_arms()
 	if is_multiplayer_authority() and _spring_arm_offset:
 		_spring_arm_offset.perspective_changed.connect(_on_camera_perspective_changed)
 		_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
@@ -185,7 +197,7 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 	_bottom_mesh.visible = not first_person
 	_chest_mesh.visible = not first_person
 	_face_mesh.visible = not first_person
-	_limbs_head_mesh.visible = true
+	_limbs_head_mesh.visible = not first_person
 	nickname.visible = not first_person
 	for strip in _shoulder_strips:
 		if strip != null:
@@ -410,6 +422,7 @@ func _process(delta: float) -> void:
 		var base_pos := Vector3(-0.30, -0.26, -0.52)
 		var bob := Vector3(sin(_carry_bob_time * 0.5) * 0.008 * factor, sin(_carry_bob_time) * 0.012 * factor, 0.0)
 		_carry_pivot.position = _carry_pivot.position.lerp(base_pos + bob, minf(1.0, delta * 12.0))
+	_update_fp_hazmat_arms(delta)
 	_check_out_of_bounds()
 
 
@@ -713,6 +726,8 @@ func _handle_flashlight_and_interact() -> void:
 			var lvl := get_node_or_null("/root/Level")
 			if lvl != null and lvl.has_method("open_upgrade_shop"):
 				lvl.open_upgrade_shop()
+		elif target is CctvMonitor:
+			(target as CctvMonitor).request_next_channel.rpc_id(1)
 		elif target is Node and (target as Node).name == &"ExtractButton" and round_mgr != null:
 			round_mgr.request_extract.rpc_id(1)
 
@@ -736,6 +751,7 @@ func _handle_flashlight_and_interact() -> void:
 			var origin := cam.global_position
 			var dir := -cam.global_transform.basis.z.normalized()
 			flashlight.request_throw.rpc_id(1, origin, dir)
+			play_fp_throw_animation()
 
 	var wants_charge: bool = (
 		is_holder
@@ -788,6 +804,8 @@ func get_interact_prompt() -> String:
 		return "[E] Nyalakan Power Breaker Lab B-04"
 	if target is Gremlin or (target is Area3D and (target as Area3D).get_parent() is Gremlin):
 		return "[E] Usir Gremlin!"
+	if target is CctvMonitor:
+		return "[E] Ganti Kamera CCTV (%s)" % (target as CctvMonitor).get_channel_name()
 	if target is Area3D and (target as Area3D).name == &"ReviveArea":
 		var downed_player := (target as Area3D).get_parent() as Character
 		if downed_player != null and downed_player.is_downed and downed_player != self:
@@ -981,6 +999,134 @@ func apply_synced_nickname_height(height: float) -> void:
 		_set_nickname_height(maxf(BASE_NICKNAME_HEIGHT, height))
 	else:
 		_set_nickname_height(BASE_NICKNAME_HEIGHT)
+
+
+func _setup_fp_hazmat_arms() -> void:
+	if _fp_right_arm != null or hand_pivot == null:
+		return
+	var mat_suit := StandardMaterial3D.new()
+	mat_suit.albedo_color = Color(0.68, 0.56, 0.16, 1.0)
+	mat_suit.roughness = 0.86
+	mat_suit.metallic = 0.04
+	const ROUGH_PATH := "res://assets/textures/pbr/concrete_walls/roughness.jpg"
+	if ResourceLoader.exists(ROUGH_PATH):
+		mat_suit.roughness_texture = load(ROUGH_PATH) as Texture2D
+
+	var mat_glove := StandardMaterial3D.new()
+	mat_glove.albedo_color = Color(0.08, 0.085, 0.095, 1.0)
+	mat_glove.roughness = 0.42
+	mat_glove.metallic = 0.15
+
+	var mat_cuff := StandardMaterial3D.new()
+	mat_cuff.albedo_color = Color(0.14, 0.14, 0.15, 1.0)
+	mat_cuff.roughness = 0.72
+
+	_fp_right_arm = Node3D.new()
+	_fp_right_arm.name = "FpRightArm"
+	_fp_right_arm.position = _fp_right_arm_base_pos
+	_fp_right_arm.rotation = _fp_right_arm_base_rot
+	_fp_right_arm.visible = false
+	hand_pivot.add_child(_fp_right_arm)
+
+	_add_fp_limb_mesh(_fp_right_arm, "RightSleeve", Vector3(0.095, 0.095, 0.42), Vector3(0.03, -0.025, 0.19), Vector3(PI * 0.5, 0.0, 0.0), mat_suit, true)
+	_add_fp_limb_mesh(_fp_right_arm, "RightCuff", Vector3(0.102, 0.102, 0.055), Vector3(0.015, -0.008, -0.025), Vector3(PI * 0.5, 0.0, 0.0), mat_cuff, true)
+	_add_fp_limb_mesh(_fp_right_arm, "RightPalm", Vector3(0.088, 0.082, 0.115), Vector3(-0.02, 0.012, -0.10), Vector3(PI * 0.5, 0.0, 0.0), mat_glove, true)
+	_add_fp_limb_mesh(_fp_right_arm, "RightThumb", Vector3(0.032, 0.032, 0.075), Vector3(-0.048, 0.052, -0.105), Vector3(PI * 0.5 + 0.15, 0.3, 0.0), mat_glove, true)
+	_add_fp_limb_mesh(_fp_right_arm, "RightFingers", Vector3(0.072, 0.052, 0.068), Vector3(-0.025, 0.036, -0.15), Vector3(0.35, 0.0, PI * 0.5), mat_glove, true)
+
+	var cam := get_camera()
+	if cam != null:
+		_fp_left_slap_arm = Node3D.new()
+		_fp_left_slap_arm.name = "FpLeftSlapArm"
+		_fp_left_slap_arm.position = Vector3(-0.55, -0.34, -0.36)
+		_fp_left_slap_arm.rotation = Vector3(0.0, -0.45, 0.45)
+		_fp_left_slap_arm.visible = false
+		cam.add_child(_fp_left_slap_arm)
+		_add_fp_limb_mesh(_fp_left_slap_arm, "LeftSleeve", Vector3(0.095, 0.095, 0.34), Vector3(0.0, 0.0, 0.18), Vector3(PI * 0.5, 0.0, 0.0), mat_suit, true)
+		_add_fp_limb_mesh(_fp_left_slap_arm, "LeftCuff", Vector3(0.10, 0.10, 0.045), Vector3(0.0, 0.0, 0.0), Vector3(PI * 0.5, 0.0, 0.0), mat_cuff, true)
+		_add_fp_limb_mesh(_fp_left_slap_arm, "LeftOpenPalm", Vector3(0.095, 0.032, 0.12), Vector3(0.0, 0.0, -0.07), Vector3(0.1, 0.0, 0.25), mat_glove, false)
+
+
+func _add_fp_limb_mesh(parent: Node3D, m_name: String, sz: Vector3, pos: Vector3, rot: Vector3, mat: Material, rounded: bool = false) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = m_name
+	if rounded:
+		var cap := CapsuleMesh.new()
+		cap.radius = sz.x * 0.5
+		cap.height = maxf(sz.z, cap.radius * 2.0 + 0.005)
+		cap.radial_segments = 12
+		cap.rings = 4
+		mi.mesh = cap
+	else:
+		var box := BoxMesh.new()
+		box.size = sz
+		mi.mesh = box
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	# Visual layer 2 is rendered ONLY by the local player's FP camera (cull_mask=3).
+	mi.layers = 2
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+func _update_fp_hazmat_arms(delta: float) -> void:
+	if _fp_right_arm == null:
+		return
+	if _fp_throw_anim_timer > 0.0:
+		_fp_throw_anim_timer = maxf(0.0, _fp_throw_anim_timer - delta)
+	var fl := get_shared_flashlight()
+	var holding := fl != null and fl.holder_peer_id == multiplayer.get_unique_id()
+	var show_arm := _is_local_first_person() and not is_downed and not is_hiding and (holding or _fp_throw_anim_timer > 0.0)
+	_fp_right_arm.visible = show_arm
+	if not show_arm:
+		return
+	if _fp_throw_anim_timer <= 0.0 and (_fp_arm_tween == null or not _fp_arm_tween.is_valid()):
+		var spd := Vector2(velocity.x, velocity.z).length()
+		var factor := clampf(spd / 5.5, 0.18, 1.4)
+		_fp_arm_sway_time += delta * (2.2 + factor * 5.0)
+		var sway := Vector3(sin(_fp_arm_sway_time * 0.5) * 0.008 * factor, sin(_fp_arm_sway_time) * 0.012 * factor, 0.0)
+		_fp_right_arm.position = _fp_right_arm.position.lerp(_fp_right_arm_base_pos + sway, minf(1.0, delta * 12.0))
+		_fp_right_arm.rotation = _fp_right_arm.rotation.lerp(_fp_right_arm_base_rot, minf(1.0, delta * 10.0))
+
+
+func play_fp_slap_animation() -> void:
+	if _fp_right_arm == null:
+		return
+	if _fp_arm_tween != null and _fp_arm_tween.is_valid():
+		_fp_arm_tween.kill()
+	_fp_right_arm.position = _fp_right_arm_base_pos + Vector3(0.04, -0.025, 0.03)
+	_fp_right_arm.rotation = _fp_right_arm_base_rot + Vector3(0.22, -0.25, 0.35)
+	_fp_arm_tween = create_tween().set_parallel(true)
+	_fp_arm_tween.tween_property(_fp_right_arm, "position", _fp_right_arm_base_pos, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_fp_arm_tween.tween_property(_fp_right_arm, "rotation", _fp_right_arm_base_rot, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	if _fp_left_slap_arm != null:
+		if _fp_slap_tween != null and _fp_slap_tween.is_valid():
+			_fp_slap_tween.kill()
+		_fp_left_slap_arm.visible = true
+		_fp_left_slap_arm.position = Vector3(-0.48, -0.28, -0.32)
+		_fp_left_slap_arm.rotation = Vector3(0.15, -0.5, 0.45)
+		_fp_slap_tween = create_tween()
+		_fp_slap_tween.tween_property(_fp_left_slap_arm, "position", Vector3(0.14, -0.18, -0.44), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_fp_slap_tween.parallel().tween_property(_fp_left_slap_arm, "rotation", Vector3(0.05, 0.35, -0.18), 0.11)
+		_fp_slap_tween.tween_property(_fp_left_slap_arm, "position", Vector3(-0.56, -0.36, -0.34), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_fp_slap_tween.tween_callback(func() -> void:
+			if _fp_left_slap_arm != null:
+				_fp_left_slap_arm.visible = false
+		)
+
+
+func play_fp_throw_animation() -> void:
+	if _fp_right_arm == null:
+		return
+	_fp_throw_anim_timer = 0.28
+	_fp_right_arm.visible = _is_local_first_person() and not is_downed and not is_hiding
+	if _fp_arm_tween != null and _fp_arm_tween.is_valid():
+		_fp_arm_tween.kill()
+	_fp_arm_tween = create_tween().set_parallel(true)
+	_fp_arm_tween.tween_property(_fp_right_arm, "position", _fp_right_arm_base_pos + Vector3(-0.04, -0.10, -0.26), 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_fp_arm_tween.tween_property(_fp_right_arm, "rotation", _fp_right_arm_base_rot + Vector3(-0.65, -0.15, 0.0), 0.14)
 
 
 func _is_local_first_person() -> bool:

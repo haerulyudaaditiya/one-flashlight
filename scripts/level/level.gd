@@ -5,6 +5,7 @@ const MIN_NICKNAME_HEIGHT := 2.0
 const MAX_NICKNAME_HEIGHT := 8.0
 const FLASHLIGHT_SCENE: PackedScene = preload("res://scenes/items/shared_flashlight.tscn")
 const FLASHLIGHT_SPAWN_POS := Vector3(0.0, 0.8, 13.4)
+const ELEVATOR_INTRO_DURATION: float = 3.0
 
 @export var player_scene: PackedScene
 
@@ -20,6 +21,8 @@ var _jumpscare_timer: float = 0.0
 var _pending_gameover_data: Dictionary = {}
 var _was_in_playing_round: bool = false
 var _radar_beep_timer: float = 0.0
+var _elevator_intro_active: bool = false
+var _elevator_intro_timer: float = 0.0
 
 @onready var players_container: Node3D = $PlayersContainer
 @onready var item_container: Node3D = $Environment/ItemContainer
@@ -122,6 +125,17 @@ func _process(delta: float) -> void:
 		if _jumpscare_timer <= 0.0:
 			_finish_jumpscare()
 
+	if _elevator_intro_active:
+		_elevator_intro_timer += delta
+		var fm := get_node_or_null("Environment/FacilityMap")
+		if fm != null and fm.has_method("set_elevator_descent_flash"):
+			fm.call("set_elevator_descent_flash", true, _elevator_intro_timer)
+		var intro_p := _get_local_player()
+		if intro_p != null:
+			intro_p.add_camera_trauma(0.10 * delta * 6.0)
+		if _elevator_intro_timer >= ELEVATOR_INTRO_DURATION:
+			finish_elevator_descent_intro()
+
 	var in_game := (
 		not main_menu.is_menu_visible()
 		and not pause_menu.is_menu_visible()
@@ -213,6 +227,8 @@ func _process(delta: float) -> void:
 			)
 			if local_player != null:
 				game_hud.update_panic_pings(delta, local_player.get_camera(), local_player.global_position)
+			var is_downed_now := local_player != null and local_player.is_downed and round_manager != null and not round_manager.is_round_ended()
+			game_hud.set_downed_bodycam(is_downed_now)
 
 
 func after_ready() -> void:
@@ -260,6 +276,14 @@ func _reset_session_ui() -> void:
 	_jumpscare_timer = 0.0
 	_pending_gameover_data.clear()
 	_was_in_playing_round = false
+	_elevator_intro_active = false
+	_elevator_intro_timer = 0.0
+	var fm_reset := get_node_or_null("Environment/FacilityMap")
+	if fm_reset != null:
+		if fm_reset.has_method("set_elevator_doors_closed"):
+			fm_reset.call("set_elevator_doors_closed", false, false)
+		if fm_reset.has_method("set_elevator_descent_flash"):
+			fm_reset.call("set_elevator_descent_flash", false, 0.0)
 	if psx_post_fx != null:
 		psx_post_fx.set_terror_intensity(0.0)
 	_hide_player_list()
@@ -646,7 +670,7 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 				elif cur_shift >= 3:
 					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 3/3]: SHIFT TERAKHIR! Kuota 2.0x & gangguan listrik meningkat. Selesaikan kontrak Unit 04!")
 				else:
-					game_hud.show_radio_briefing(5.0)
+					start_elevator_descent_intro(false)
 		else:
 			_was_in_playing_round = false
 			game_hud.hide_radio_briefing()
@@ -769,11 +793,51 @@ func close_lore_note() -> void:
 		_update_mouse_mode()
 
 
+func start_elevator_descent_intro(force_run: bool = false) -> void:
+	if not force_run and DisplayServer.get_name() == "headless":
+		_elevator_intro_active = false
+		_elevator_intro_timer = 0.0
+		var fm_h := get_node_or_null("Environment/FacilityMap")
+		if fm_h != null:
+			if fm_h.has_method("set_elevator_doors_closed"):
+				fm_h.call("set_elevator_doors_closed", false, false)
+			if fm_h.has_method("set_elevator_descent_flash"):
+				fm_h.call("set_elevator_descent_flash", false, 0.0)
+		if game_hud != null:
+			game_hud.show_radio_briefing(5.0)
+		return
+	_elevator_intro_active = true
+	_elevator_intro_timer = 0.0
+	var fm := get_node_or_null("Environment/FacilityMap")
+	if fm != null:
+		if fm.has_method("set_elevator_doors_closed"):
+			fm.call("set_elevator_doors_closed", true, false)
+		if fm.has_method("set_elevator_descent_flash"):
+			fm.call("set_elevator_descent_flash", true, 0.0)
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_elevator_descent", 0.0, -2.0)
+
+
+func finish_elevator_descent_intro() -> void:
+	_elevator_intro_active = false
+	_elevator_intro_timer = 0.0
+	var fm := get_node_or_null("Environment/FacilityMap")
+	if fm != null:
+		if fm.has_method("set_elevator_descent_flash"):
+			fm.call("set_elevator_descent_flash", false, 0.0)
+		if fm.has_method("set_elevator_doors_closed"):
+			fm.call("set_elevator_doors_closed", false, true)
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_elevator_ding", 0.0, -1.0)
+	if game_hud != null:
+		game_hud.show_radio_briefing(5.0)
+
+
 func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var shopping := game_hud != null and game_hud.is_upgrade_shop_open()
-	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore or shopping
+	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore or shopping or _elevator_intro_active
 
 
 func is_camera_input_blocked() -> bool:

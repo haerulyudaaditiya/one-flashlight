@@ -1,0 +1,91 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/cctv_monitor.gd" id="1_cctv"]
+[ext_resource type="Shader" path="res://assets/shaders/cctv_scanline.gdshader" id="2_scan"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_monitor"]
+size = Vector3(0.76, 0.62, 0.42)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_casing"]
+albedo_color = Color(0.11, 0.12, 0.14, 1)
+metallic = 0.55
+roughness = 0.58
+
+[sub_resource type="BoxMesh" id="BoxMesh_casing"]
+material = SubResource("StandardMaterial3D_casing")
+size = Vector3(0.74, 0.58, 0.34)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bezel"]
+albedo_color = Color(0.06, 0.065, 0.075, 1)
+metallic = 0.35
+roughness = 0.72
+
+[sub_resource type="BoxMesh" id="BoxMesh_bezel"]
+material = SubResource("StandardMaterial3D_bezel")
+size = Vector3(0.70, 0.52, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_led"]
+albedo_color = Color(0.28, 1, 0.45, 1)
+emission_enabled = true
+emission = Color(0.28, 1, 0.45, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_led"]
+material = SubResource("StandardMaterial3D_led")
+radius = 0.015
+height = 0.03
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_screen"]
+shader = ExtResource("2_scan")
+shader_parameter/tint_color = Color(0.45, 0.95, 0.58, 1)
+shader_parameter/scanline_strength = 0.22
+shader_parameter/noise_strength = 0.07
+
+[sub_resource type="QuadMesh" id="QuadMesh_screen"]
+material = SubResource("ShaderMaterial_screen")
+size = Vector2(0.62, 0.44)
+
+[node name="CctvMonitor" type="StaticBody3D"]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_cctv")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_monitor")
+
+[node name="Casing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.04)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_casing")
+
+[node name="Bezel" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.14)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_bezel")
+
+[node name="StatusLED" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, -0.22, 0.17)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_led")
+
+[node name="ScreenMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0.175)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_screen")
+
+[node name="ChannelLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0.16)
+modulate = Color(0.55, 1, 0.65, 1)
+text = "CAM-01: ATRIUM"
+font_size = 20
+outline_size = 5
+
+[node name="SubViewport" type="SubViewport" parent="."]
+size = Vector2i(320, 240)
+render_target_update_mode = 1
+
+[node name="SecurityCamera" type="Camera3D" parent="SubViewport"]
+cull_mask = 1
+current = true
+fov = 72.0
+far = 48.0

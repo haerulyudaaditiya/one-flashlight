@@ -146,6 +146,7 @@ func _setup_charge_hum_player() -> void:
 	_charge_hum_player.unit_size = 3.0
 	_charge_hum_player.max_distance = 12.0
 	_charge_hum_player.volume_db = -4.0
+	_charge_hum_player.area_mask = 32
 	if AudioManager != null:
 		_charge_hum_player.stream = AudioManager.get_stream(&"sfx_charging_hum")
 	add_child(_charge_hum_player)
@@ -569,8 +570,11 @@ func _play_slap_feedback(slapper_id: int, slap_pos: Vector3) -> void:
 		_slap_tween.tween_property(visual_pivot, "position", Vector3.ZERO, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == slapper_id:
 		var holder := _get_player_by_id(slapper_id)
-		if holder != null and holder.has_method("add_camera_trauma"):
-			holder.add_camera_trauma(0.32)
+		if holder != null:
+			if holder.has_method("add_camera_trauma"):
+				holder.add_camera_trauma(0.32)
+			if holder.has_method("play_fp_slap_animation"):
+				holder.play_fp_slap_animation()
 
 
 func needs_slap_warning() -> bool:
