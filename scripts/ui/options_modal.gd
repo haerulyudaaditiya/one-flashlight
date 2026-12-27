@@ -12,6 +12,8 @@ signal back_pressed
 @onready var sensitivity_slider: HSlider = $Center/Panel/Margin/VBox/SensitivityRow/SensitivitySlider
 @onready var sensitivity_value: Label = $Center/Panel/Margin/VBox/SensitivityRow/SensitivityValue
 @onready var graphics_option: OptionButton = $Center/Panel/Margin/VBox/GraphicsRow/GraphicsOption
+@onready var brightness_slider: HSlider = $Center/Panel/Margin/VBox/BrightnessRow/BrightnessSlider
+@onready var brightness_value: Label = $Center/Panel/Margin/VBox/BrightnessRow/BrightnessValue
 @onready var psx_filter_check: CheckBox = $Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck
 @onready var fullscreen_check: CheckBox = $Center/Panel/Margin/VBox/FullscreenRow/FullscreenCheck
 @onready var back_button: Button = $Center/Panel/Margin/VBox/Footer/BackButton
@@ -44,6 +46,8 @@ func sync_from_settings() -> void:
 	sensitivity_slider.set_value_no_signal(SettingsManager.mouse_sensitivity)
 	if graphics_option:
 		graphics_option.select(clampi(SettingsManager.graphics_quality, 0, 2))
+	if brightness_slider:
+		brightness_slider.set_value_no_signal(SettingsManager.brightness)
 	psx_filter_check.set_pressed_no_signal(SettingsManager.psx_shader_enabled)
 	fullscreen_check.set_pressed_no_signal(SettingsManager.fullscreen)
 	_update_labels()
@@ -54,6 +58,8 @@ func _update_labels() -> void:
 	bgm_value.text = "%d%%" % roundi(bgm_slider.value * 100.0)
 	sfx_value.text = "%d%%" % roundi(sfx_slider.value * 100.0)
 	sensitivity_value.text = "%.4f" % sensitivity_slider.value
+	if brightness_slider and brightness_value:
+		brightness_value.text = "%.2f" % brightness_slider.value
 
 
 func _on_master_slider_value_changed(value: float) -> void:
@@ -83,6 +89,13 @@ func _on_sensitivity_slider_value_changed(value: float) -> void:
 func _on_graphics_option_item_selected(index: int) -> void:
 	if SettingsManager != null:
 		SettingsManager.set_graphics_quality(index)
+
+
+func _on_brightness_slider_value_changed(value: float) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_brightness(value)
+	if brightness_value:
+		brightness_value.text = "%.2f" % value
 
 
 func _on_psx_filter_check_toggled(toggled_on: bool) -> void:

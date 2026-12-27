@@ -140,7 +140,8 @@ func update_hud(
 	credits: int = 0,
 	flares: int = 0,
 	has_radar: bool = false,
-	radar_dist: float = -1.0
+	radar_dist: float = -1.0,
+	is_overheated: bool = false
 ) -> void:
 	if shift_credits_label:
 		shift_credits_label.text = "SHIFT %d/%d  |  KREDIT: %d" % [shift_num, max_shifts, credits]
@@ -184,6 +185,7 @@ func update_hud(
 		)
 		glitch_warning_label.visible = show_glitch
 		if show_glitch:
+			glitch_warning_label.text = "SENTER OVERHEAT! TEKAN [R] DINGINKAN!" if is_overheated else "SENTER KEDIP! TEKAN [R] TAMPAR!"
 			_glitch_pulse_time += get_process_delta_time()
 			var gp := 0.55 + 0.45 * sin(_glitch_pulse_time * 9.5)
 			glitch_warning_label.modulate = Color(1.0, 0.28, 0.20, gp)
@@ -238,6 +240,9 @@ func update_hud(
 	elif is_charging:
 		status_label.text = "MENGISI BATERAI..."
 		status_label.modulate = Color(0.45, 0.9, 1.0, 1.0)
+	elif is_overheated:
+		status_label.text = "SENTER OVERHEAT — [R] DINGINKAN"
+		status_label.modulate = Color(1.0, 0.42, 0.18, 1.0)
 	elif clamped_bat <= 0.0:
 		status_label.text = "BATERAI HABIS"
 		status_label.modulate = Color(1.0, 0.32, 0.28, 1.0)

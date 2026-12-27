@@ -3,14 +3,17 @@ extends CharacterBody3D
 
 enum SkinColor { BLUE, YELLOW, GREEN, RED }
 
-const NORMAL_SPEED: float = 6.0
-const SPRINT_SPEED: float = 10.0
+const NORMAL_SPEED: float = 3.6
+const SPRINT_SPEED: float = 6.2
+const GROUND_ACCEL: float = 11.0
+const GROUND_DECEL: float = 14.0
+const AIR_ACCEL: float = 3.5
 const STAMINA_MAX: float = 100.0
 const STAMINA_DRAIN_RATE: float = 26.0
 const STAMINA_REGEN_RATE: float = 16.0
 const STAMINA_REGEN_DELAY: float = 0.9
 const STAMINA_EXHAUSTED_DURATION: float = 2.0
-const JUMP_VELOCITY: float = 7.5
+const JUMP_VELOCITY: float = 4.2
 const FALL_GRAVITY_MULTIPLIER: float = 1.6
 const BASE_NICKNAME_HEIGHT: float = 2.0
 const SERVER_ANIMATION_REQUESTS_PER_SECOND: float = 10.0
@@ -290,7 +293,7 @@ func _physics_process(delta: float) -> void:
 		_apply_gravity(delta)
 
 	_update_stamina(delta)
-	_move()
+	_move(delta)
 	var collided := move_and_slide()
 	if collided:
 		_push_collided_items()
@@ -430,7 +433,7 @@ func _process(delta: float) -> void:
 		if delta > 0.0001:
 			var r_speed := Vector2(disp.x, disp.z).length() / delta
 			if r_speed > 0.8 and r_speed < 15.0 and not is_downed:
-				var interval := 0.65 if carrying_heavy_loot else (0.33 if r_speed > 7.0 else 0.48)
+				var interval := 0.65 if carrying_heavy_loot else (0.33 if r_speed > 4.6 else 0.48)
 				_remote_step_timer += delta
 				if _remote_step_timer >= interval:
 					_remote_step_timer = 0.0
@@ -467,9 +470,11 @@ func _freeze() -> void:
 	_request_animation(&"Idle")
 
 
-func _move() -> void:
+func _move(delta: float, override_input: Vector2 = Vector2.INF) -> void:
 	var input_direction := Vector2.ZERO
-	if is_multiplayer_authority():
+	if override_input != Vector2.INF:
+		input_direction = override_input
+	elif is_multiplayer_authority():
 		input_direction = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 
 	var direction: Vector3 = transform.basis * Vector3(input_direction.x, 0, input_direction.y).normalized()
@@ -477,14 +482,15 @@ func _move() -> void:
 	_is_running()
 	direction = direction.rotated(Vector3.UP, _spring_arm_offset.rotation.y)
 
-	if direction:
-		velocity.x = direction.x * _current_speed
-		velocity.z = direction.z * _current_speed
-		_body.apply_rotation(velocity)
-		return
+	var has_input := direction.length_squared() > 0.001
+	var target_horiz := Vector2(direction.x * _current_speed, direction.z * _current_speed) if has_input else Vector2.ZERO
+	var rate := (GROUND_ACCEL if has_input else GROUND_DECEL) if is_on_floor() else AIR_ACCEL
+	var cur_horiz := Vector2(velocity.x, velocity.z).move_toward(target_horiz, rate * delta)
+	velocity.x = cur_horiz.x
+	velocity.z = cur_horiz.y
 
-	velocity.x = move_toward(velocity.x, 0, _current_speed)
-	velocity.z = move_toward(velocity.z, 0, _current_speed)
+	if has_input:
+		_body.apply_rotation(velocity)
 
 
 func _is_running() -> bool:
@@ -526,7 +532,8 @@ func _recover_stamina(delta: float) -> void:
 	if _stamina_regen_delay_timer > 0.0:
 		_stamina_regen_delay_timer = maxf(0.0, _stamina_regen_delay_timer - delta)
 		return
-	stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN_RATE * delta)
+	var regen_mult := 0.5 if carrying_heavy_loot else 1.0
+	stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN_RATE * regen_mult * delta)
 
 
 func _handle_hiding_input() -> void:
@@ -778,6 +785,9 @@ func _handle_flashlight_and_interact() -> void:
 
 	if is_holder and Input.is_action_just_pressed("slap_flashlight"):
 		flashlight.request_slap.rpc_id(1)
+
+	if is_holder and Input.is_action_just_pressed("overcharge_flashlight"):
+		flashlight.request_overcharge.rpc_id(1)
 
 	if Input.is_action_just_pressed("panic_ping") and round_mgr != null:
 		round_mgr.request_panic_ping.rpc_id(1)

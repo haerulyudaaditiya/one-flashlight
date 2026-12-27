@@ -166,6 +166,9 @@ properties/5/replication_mode = 2
 properties/6/path = NodePath(".:is_glitched")
 properties/6/spawn = true
 properties/6/replication_mode = 2
+properties/7/path = NodePath(".:is_overheated")
+properties/7/spawn = true
+properties/7/replication_mode = 2
 
 [node name="SharedFlashlight" type="RigidBody3D"]
 collision_layer = 4
@@ -237,6 +240,14 @@ mesh = SubResource("BoxMesh_switch")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.034, 0.095)
 cast_shadow = 0
 mesh = SubResource("BoxMesh_bat_led")
+
+[node name="BatteryLedLight" type="OmniLight3D" parent="VisualPivot/ModelRoot/BatteryLedMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+light_color = Color(0.22, 0.9, 0.42, 1)
+light_energy = 0.25
+shadow_enabled = false
+omni_range = 0.9
+omni_attenuation = 1.4
 
 [node name="SpotLight3D" type="SpotLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.21)

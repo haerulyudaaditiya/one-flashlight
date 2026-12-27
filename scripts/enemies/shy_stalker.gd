@@ -10,15 +10,20 @@ enum AIState {
 	BREACHING_DOOR,
 }
 
-const SPEED_PATROL: float = 2.8
-const SPEED_INVESTIGATE: float = 4.2
-const SPEED_CHASE: float = 5.0
-const SPEED_RETREAT: float = 6.5
+const SPEED_PATROL: float = 2.6
+const SPEED_INVESTIGATE: float = 4.0
+const SPEED_CHASE: float = 6.5
+const SPEED_RETREAT: float = 6.2
 
-const BEAM_EXPOSURE_TRIGGER: float = 0.25
+const BEAM_EXPOSURE_TRIGGER: float = 0.65
 const STUN_DURATION: float = 0.6
 const RETREAT_DURATION: float = 3.0
 const INVESTIGATE_WAIT_DURATION: float = 2.5
+const LAST_KNOWN_SEARCH_DURATION: float = 3.5
+const LIGHT_ADAPT_WINDOW: float = 35.0
+const LIGHT_ADAPT_STUN_THRESHOLD: int = 2
+const LIGHT_ADAPT_DURATION: float = 14.0
+const LIGHT_ADAPT_BEAM_SPEED_MULT: float = 0.55
 const DOOR_BREACH_DURATION_CHASE: float = 2.5
 const DOOR_BREACH_DURATION_PATROL: float = 0.85
 const DOOR_BREACH_BANG_INTERVAL: float = 0.62
@@ -27,7 +32,7 @@ const DOOR_DETECT_RADIUS: float = 2.25
 const DETECT_RANGE_DARK: float = 10.0
 const DETECT_RANGE_LIT: float = 16.0
 const CHASE_GIVEUP_RANGE: float = 19.0
-const CHASE_LOST_LOS_TIMEOUT: float = 3.0
+const CHASE_LOST_LOS_TIMEOUT: float = 2.5
 const FLASHLIGHT_NEAR_PLAYER_RADIUS: float = 4.5
 
 const PERCEPTION_INTERVAL: float = 0.15
@@ -46,6 +51,8 @@ const TURN_SPEED: float = 8.0
 		current_state = value
 		if is_node_ready() and prev != value:
 			_on_state_changed_audio(prev, value)
+@export var is_light_adapted: bool = false
+@export var is_shielding_beam: bool = false
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var shift_speed_multiplier: float = 1.0
@@ -56,11 +63,16 @@ var _active_noise_priority: int = -1
 var _active_noise_origin: Vector3 = Vector3.ZERO
 var _investigate_arrived: bool = false
 var _investigate_wait_timer: float = 0.0
+var _investigate_target_duration: float = INVESTIGATE_WAIT_DURATION
 
 var _chase_target_peer_id: int = 0
 var _lost_los_timer: float = 0.0
+var _last_seen_player_pos: Vector3 = Vector3.ZERO
 
 var _beam_exposure_time: float = 0.0
+var _recent_stun_times: Array[float] = []
+var _light_adapt_timer: float = 0.0
+var _elapsed_time: float = 0.0
 var _state_timer: float = 0.0
 var _retreat_source_pos: Vector3 = Vector3.ZERO
 
@@ -172,9 +184,16 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0) -> void:
 	_active_noise_origin = Vector3.ZERO
 	_investigate_arrived = false
 	_investigate_wait_timer = 0.0
+	_investigate_target_duration = INVESTIGATE_WAIT_DURATION
 	_chase_target_peer_id = 0
 	_lost_los_timer = 0.0
+	_last_seen_player_pos = spawn_pos
 	_beam_exposure_time = 0.0
+	is_light_adapted = false
+	is_shielding_beam = false
+	_recent_stun_times.clear()
+	_light_adapt_timer = 0.0
+	_elapsed_time = 0.0
 	_state_timer = 0.0
 	_perception_timer = 0.0
 	_repath_timer = 0.0
@@ -213,6 +232,9 @@ func change_state(new_state: int) -> void:
 		AIState.CHASE:
 			_lost_los_timer = 0.0
 			_active_noise_priority = -1
+			var chase_target := _get_player_by_id(_chase_target_peer_id)
+			if chase_target != null:
+				_last_seen_player_pos = chase_target.global_position
 		AIState.STUNNED_SHY:
 			velocity.x = 0.0
 			velocity.z = 0.0
@@ -248,18 +270,32 @@ func _physics_process(delta: float) -> void:
 
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_state_timer += delta
+	_elapsed_time += delta
+
+	if is_light_adapted and current_state != AIState.STUNNED_SHY and current_state != AIState.RETREAT:
+		_light_adapt_timer = maxf(0.0, _light_adapt_timer - delta)
+		if _light_adapt_timer <= 0.0:
+			is_light_adapted = false
+			is_shielding_beam = false
 
 	# Light counterplay checked every physics tick while vulnerable.
 	if current_state != AIState.STUNNED_SHY and current_state != AIState.RETREAT:
 		if _is_exposed_to_flashlight():
-			_beam_exposure_time += delta
-			if _beam_exposure_time >= BEAM_EXPOSURE_TRIGGER:
-				var fl := _get_shared_flashlight()
-				_retreat_source_pos = fl.global_position if fl != null else global_position
-				change_state(AIState.STUNNED_SHY)
-				_sync_transform()
-				return
+			if is_light_adapted:
+				is_shielding_beam = true
+				_beam_exposure_time = 0.0
+			else:
+				is_shielding_beam = false
+				_beam_exposure_time += delta
+				if _beam_exposure_time >= BEAM_EXPOSURE_TRIGGER:
+					_record_normal_stun()
+					var fl := _get_shared_flashlight()
+					_retreat_source_pos = fl.global_position if fl != null else global_position
+					change_state(AIState.STUNNED_SHY)
+					_sync_transform()
+					return
 		else:
+			is_shielding_beam = false
 			_beam_exposure_time = 0.0
 
 	match current_state:
@@ -380,7 +416,7 @@ func _tick_investigate_noise(delta: float) -> void:
 		velocity.z = 0.0
 		_investigate_wait_timer += delta
 		rotation.y += sin(_investigate_wait_timer * 2.8) * delta * 1.4
-		if _investigate_wait_timer >= INVESTIGATE_WAIT_DURATION:
+		if _investigate_wait_timer >= _investigate_target_duration:
 			change_state(AIState.PATROL)
 
 
@@ -423,10 +459,15 @@ func _tick_chase(delta: float) -> void:
 
 	if _has_line_of_sight(target):
 		_lost_los_timer = 0.0
+		_last_seen_player_pos = target.global_position
 	else:
 		_lost_los_timer += delta
 		if _lost_los_timer >= CHASE_LOST_LOS_TIMEOUT:
-			change_state(AIState.PATROL)
+			_active_noise_origin = _last_seen_player_pos if _last_seen_player_pos != Vector3.ZERO else target.global_position
+			_active_noise_priority = 2
+			_investigate_target_duration = LAST_KNOWN_SEARCH_DURATION
+			_chase_target_peer_id = 0
+			change_state(AIState.INVESTIGATE_NOISE)
 			return
 
 	_repath_timer -= delta
@@ -580,9 +621,10 @@ func _steer_toward_nav(speed: float, delta: float) -> void:
 		velocity.z = 0.0
 		return
 
+	var eff_speed := speed * (LIGHT_ADAPT_BEAM_SPEED_MULT if (is_light_adapted and is_shielding_beam) else 1.0)
 	var norm_dir := dir.normalized()
-	velocity.x = norm_dir.x * speed
-	velocity.z = norm_dir.z * speed
+	velocity.x = norm_dir.x * eff_speed
+	velocity.z = norm_dir.z * eff_speed
 	var target_yaw := atan2(-norm_dir.x, -norm_dir.z)
 	rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * TURN_SPEED))
 
@@ -635,7 +677,32 @@ func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
 
 	_active_noise_priority = priority
 	_active_noise_origin = origin
+	_investigate_target_duration = INVESTIGATE_WAIT_DURATION
 	change_state(AIState.INVESTIGATE_NOISE)
+
+
+func _record_normal_stun() -> void:
+	var cutoff := _elapsed_time - LIGHT_ADAPT_WINDOW
+	var kept: Array[float] = []
+	for t in _recent_stun_times:
+		if t >= cutoff:
+			kept.append(t)
+	kept.append(_elapsed_time)
+	_recent_stun_times = kept
+	if _recent_stun_times.size() >= LIGHT_ADAPT_STUN_THRESHOLD:
+		is_light_adapted = true
+		_light_adapt_timer = LIGHT_ADAPT_DURATION
+		_recent_stun_times.clear()
+
+
+func force_overcharge_stun(source_pos: Vector3) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	_retreat_source_pos = source_pos
+	is_shielding_beam = false
+	_breach_door = null
+	change_state(AIState.STUNNED_SHY)
+	_sync_transform()
 
 
 func _is_exposed_to_flashlight() -> bool:
@@ -874,6 +941,11 @@ func _apply_visuals(delta: float) -> void:
 			target_r_forearm = Vector3(16.0, 0.0, 0.0)
 			target_head_rot = Vector3(-12.0, 0.0, 0.0)
 			eye_energy = 1.3
+
+	if is_shielding_beam and current_state != AIState.STUNNED_SHY and current_state != AIState.RETREAT:
+		target_l_arm = Vector3(115.0, 0.0, 18.0)
+		target_l_forearm = Vector3(45.0, 0.0, 20.0)
+		eye_energy = 2.6
 
 	var blend := 1.0 if delta <= 0.0 else minf(1.0, delta * 10.0)
 	if model_root:

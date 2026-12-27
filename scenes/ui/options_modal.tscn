@@ -40,13 +40,13 @@ layout_mode = 2
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
 layout_mode = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 16
+theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_bottom = 12
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 7
 
 [node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
@@ -188,6 +188,32 @@ popup/item_1/id = 1
 popup/item_2/text = "Rendah"
 popup/item_2/id = 2
 
+[node name="BrightnessRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Center/Panel/Margin/VBox/BrightnessRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Kecerahan / Gamma"
+
+[node name="BrightnessSlider" type="HSlider" parent="Center/Panel/Margin/VBox/BrightnessRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.75
+max_value = 1.6
+step = 0.05
+value = 1.2
+
+[node name="BrightnessValue" type="Label" parent="Center/Panel/Margin/VBox/BrightnessRow"]
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "1.20"
+horizontal_alignment = 2
+
 [node name="PsxRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 12
@@ -230,14 +256,14 @@ theme_override_constants/separation = 12
 alignment = 2
 
 [node name="ResetButton" type="Button" parent="Center/Panel/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(160, 42)
+custom_minimum_size = Vector2(160, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 16
 text = "ATUR ULANG"
 
 [node name="BackButton" type="Button" parent="Center/Panel/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(150, 42)
+custom_minimum_size = Vector2(150, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
@@ -248,6 +274,7 @@ text = "KEMBALI"
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/SfxRow/SfxSlider" to="." method="_on_sfx_slider_value_changed"]
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/SensitivityRow/SensitivitySlider" to="." method="_on_sensitivity_slider_value_changed"]
 [connection signal="item_selected" from="Center/Panel/Margin/VBox/GraphicsRow/GraphicsOption" to="." method="_on_graphics_option_item_selected"]
+[connection signal="value_changed" from="Center/Panel/Margin/VBox/BrightnessRow/BrightnessSlider" to="." method="_on_brightness_slider_value_changed"]
 [connection signal="toggled" from="Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck" to="." method="_on_psx_filter_check_toggled"]
 [connection signal="toggled" from="Center/Panel/Margin/VBox/FullscreenRow/FullscreenCheck" to="." method="_on_fullscreen_check_toggled"]
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Footer/ResetButton" to="." method="_on_reset_button_pressed"]

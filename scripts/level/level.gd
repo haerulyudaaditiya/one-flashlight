@@ -89,8 +89,16 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_remove_player)
 	if SettingsManager != null:
 		SettingsManager.graphics_quality_changed.connect(_apply_graphics_quality)
+		SettingsManager.brightness_changed.connect(_apply_brightness)
 		_apply_graphics_quality(SettingsManager.graphics_quality)
+		_apply_brightness(SettingsManager.brightness)
 	_update_mouse_mode()
+
+
+func _apply_brightness(value: float) -> void:
+	var we := get_node_or_null("Environment/WorldEnvironment") as WorldEnvironment
+	if we != null and we.environment != null:
+		we.environment.tonemap_exposure = clampf(value, 0.75, 1.60)
 
 
 func _apply_graphics_quality(quality: int) -> void:
@@ -193,6 +201,7 @@ func _process(delta: float) -> void:
 			var carry_val := local_player.carried_loot_value if local_player else 0
 			var carry_heavy := local_player.carrying_heavy_loot if local_player else false
 			var fl_needs_slap := flashlight != null and flashlight.needs_slap_warning()
+			var fl_overheated := flashlight != null and flashlight.is_overheated
 			var has_radar := round_manager != null and round_manager.has_upgrade("loot_radar")
 			var radar_dist := _get_nearest_heavy_loot_distance(local_player.global_position) if (has_radar and local_player != null) else -1.0
 			if has_radar and radar_dist >= 0.0 and not _jumpscare_active and round_manager.round_state == RoundManager.RoundState.PLAYING:
@@ -225,7 +234,8 @@ func _process(delta: float) -> void:
 				round_manager.team_credits if round_manager else 0,
 				round_manager.flare_count if round_manager else 0,
 				has_radar,
-				radar_dist
+				radar_dist,
+				fl_overheated
 			)
 			if local_player != null:
 				game_hud.update_panic_pings(delta, local_player.get_camera(), local_player.global_position)

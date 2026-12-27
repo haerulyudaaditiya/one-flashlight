@@ -8,9 +8,19 @@ const PICKUP_MAX_DISTANCE: float = 3.2
 const THROW_IMPULSE: float = 9.0
 const THROW_UP_IMPULSE: float = 2.2
 const BATTERY_MAX: float = 100.0
-const BATTERY_DRAIN_RATE: float = 2.0
-const BATTERY_CHARGE_RATE: float = 25.0
+const BATTERY_DRAIN_RATE: float = 2.6
+const BATTERY_CHARGE_RATE: float = 10.0
 const FLICKER_THRESHOLD: float = 25.0
+const OVERCHARGE_MIN_BATTERY: float = 25.0
+const OVERCHARGE_BATTERY_COST: float = 35.0
+const OVERCHARGE_FLASH_DURATION: float = 0.35
+const OVERCHARGE_ENERGY_MULT: float = 2.8
+const OVERHEAT_DURATION: float = 4.0
+const OVERHEAT_SLAP_REDUCTION: float = 1.5
+const CHARGE_NOISE_INTERVAL: float = 2.0
+const CHARGE_NOISE_ORIGIN: Vector3 = Vector3(0.0, 0.5, 11.2)
+const CHARGE_NOISE_RADIUS: float = 24.0
+const CHARGE_NOISE_PRIORITY: int = 2
 const SLAP_COOLDOWN: float = 2.5
 const SLAP_STABILIZE_DURATION: float = 6.0
 const SLAP_EMERGENCY_THRESHOLD: float = 15.0
@@ -39,12 +49,17 @@ const FALLBACK_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 @export var battery: float = BATTERY_MAX
 @export var is_charging: bool = false
 @export var is_glitched: bool = false
+@export var is_overheated: bool = false
 @export var synced_position: Vector3 = Vector3.ZERO
 @export var synced_rotation: Vector3 = Vector3.ZERO
 
 var _charging_peer_id: int = 0
 var _stabilize_timer: float = 0.0
 var _slap_cooldown_timer: float = 0.0
+var _overheat_timer: float = 0.0
+var _overcharge_flash_timer: float = 0.0
+var _charge_noise_timer: float = 0.0
+var _led_beacon_time: float = 0.0
 var _emergency_boosts_used: int = 0
 var _slap_tween: Tween = null
 var _pending_throw_transform: Variant = null
@@ -62,6 +77,7 @@ var _charge_hum_player: AudioStreamPlayer3D = null
 @onready var lens_mesh: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/LensMesh") as MeshInstance3D
 @onready var thumb_switch: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/ThumbSwitchMesh") as MeshInstance3D
 @onready var battery_led: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh") as MeshInstance3D
+@onready var battery_led_light: OmniLight3D = get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh/BatteryLedLight") as OmniLight3D
 @onready var spot_light: SpotLight3D = $SpotLight3D
 @onready var hotspot_light: SpotLight3D = get_node_or_null("HotspotLight") as SpotLight3D
 @onready var beam_cone_mesh: MeshInstance3D = get_node_or_null("BeamConeMesh") as MeshInstance3D
@@ -196,9 +212,13 @@ func reset_for_new_round(spawn_pos: Vector3) -> void:
 	battery = BATTERY_MAX
 	is_charging = false
 	is_glitched = false
+	is_overheated = false
 	_charging_peer_id = 0
 	_stabilize_timer = 0.0
 	_slap_cooldown_timer = 0.0
+	_overheat_timer = 0.0
+	_overcharge_flash_timer = 0.0
+	_charge_noise_timer = 0.0
 	_emergency_boosts_used = 0
 	_apply_physics_mode()
 	var reset_xform := Transform3D(Basis.IDENTITY, spawn_pos)
@@ -214,6 +234,7 @@ func reset_for_new_round(spawn_pos: Vector3) -> void:
 	if multiplayer.has_multiplayer_peer():
 		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
 		_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
+		_sync_overcharge_state.rpc(is_overheated, _overheat_timer, _overcharge_flash_timer)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -277,6 +298,11 @@ func _physics_process(delta: float) -> void:
 		_slap_cooldown_timer = maxf(0.0, _slap_cooldown_timer - delta)
 	if _stabilize_timer > 0.0:
 		_stabilize_timer = maxf(0.0, _stabilize_timer - delta)
+	if is_overheated:
+		_overheat_timer = maxf(0.0, _overheat_timer - delta)
+		if _overheat_timer <= 0.0:
+			is_overheated = false
+			_sync_overcharge_state.rpc(false, 0.0, _overcharge_flash_timer)
 
 	if is_charging:
 		battery = minf(BATTERY_MAX, battery + BATTERY_CHARGE_RATE * delta)
@@ -284,14 +310,22 @@ func _physics_process(delta: float) -> void:
 			_emergency_boosts_used = 0
 		if battery > FLICKER_THRESHOLD and is_glitched:
 			is_glitched = false
-	elif is_on:
-		var drain_mult := 1.0
-		var rm := get_node_or_null("/root/Level/RoundManager") as RoundManager
-		if rm != null:
-			drain_mult = rm.get_flashlight_drain_multiplier()
-		battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * drain_mult * delta)
-		if battery <= 0.0:
-			is_on = false
+		_charge_noise_timer += delta
+		if _charge_noise_timer >= CHARGE_NOISE_INTERVAL:
+			_charge_noise_timer -= CHARGE_NOISE_INTERVAL
+			var rm_charge := get_node_or_null("/root/Level/RoundManager") as RoundManager
+			if rm_charge != null:
+				rm_charge.emit_noise(CHARGE_NOISE_ORIGIN, CHARGE_NOISE_RADIUS, CHARGE_NOISE_PRIORITY)
+	else:
+		_charge_noise_timer = 0.0
+		if is_on:
+			var drain_mult := 1.0
+			var rm := get_node_or_null("/root/Level/RoundManager") as RoundManager
+			if rm != null:
+				drain_mult = rm.get_flashlight_drain_multiplier()
+			battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * drain_mult * delta)
+			if battery <= 0.0:
+				is_on = false
 
 	if not is_charging and battery <= FLICKER_THRESHOLD and _stabilize_timer <= 0.0 and not is_glitched:
 		is_glitched = true
@@ -348,11 +382,16 @@ func _apply_physics_mode() -> void:
 
 
 func _update_light_visuals(delta: float) -> void:
-	var active := is_on and battery > 0.0
+	if _overcharge_flash_timer > 0.0:
+		_overcharge_flash_timer = maxf(0.0, _overcharge_flash_timer - delta)
+	var flash_active := _overcharge_flash_timer > 0.0
+	var active := (is_on and battery > 0.0 and not is_overheated) or flash_active
 	if spot_light:
 		spot_light.visible = active
+		spot_light.light_color = Color(0.66, 0.78, 1.0, 1.0) if flash_active else Color(1.0, 0.96, 0.88, 1.0)
 	if hotspot_light:
 		hotspot_light.visible = active
+		hotspot_light.light_color = Color(0.72, 0.86, 1.0, 1.0) if flash_active else Color(1.0, 0.98, 0.9, 1.0)
 	if beam_cone_mesh:
 		beam_cone_mesh.visible = active
 	if beam_dust_particles:
@@ -362,27 +401,51 @@ func _update_light_visuals(delta: float) -> void:
 
 	if thumb_switch:
 		thumb_switch.position.z = -0.058 if active else -0.042
+
+	_led_beacon_time += delta
+	var beacon_pulse := 0.35 + 0.65 * (0.5 + 0.5 * sin(_led_beacon_time * (7.5 if is_overheated else 3.2)))
+	var led_col := Color(0.22, 0.9, 0.42, 1.0)
+	if is_overheated:
+		led_col = Color(1.0, 0.30, 0.14, 1.0)
+	elif battery <= 0.0:
+		led_col = Color(0.95, 0.18, 0.16, 1.0)
+		beacon_pulse = 0.20 + 0.80 * (0.5 + 0.5 * sin(_led_beacon_time * 4.5))
+	elif battery <= FLICKER_THRESHOLD:
+		led_col = Color(0.95, 0.22, 0.2, 1.0)
+	elif battery <= 50.0:
+		led_col = Color(0.95, 0.72, 0.18, 1.0)
 	if _battery_led_material:
-		if battery <= 0.0:
-			_battery_led_material.albedo_color = Color(0.18, 0.18, 0.2, 1.0)
-			_battery_led_material.emission_enabled = false
-		else:
-			var led_col := Color(0.22, 0.9, 0.42, 1.0)
-			if battery <= FLICKER_THRESHOLD:
-				led_col = Color(0.95, 0.22, 0.2, 1.0)
-			elif battery <= 50.0:
-				led_col = Color(0.95, 0.72, 0.18, 1.0)
-			_battery_led_material.albedo_color = led_col
-			_battery_led_material.emission_enabled = true
-			_battery_led_material.emission = led_col
-			_battery_led_material.emission_energy_multiplier = 1.25 if is_charging else 0.95
+		_battery_led_material.albedo_color = led_col
+		_battery_led_material.emission_enabled = true
+		_battery_led_material.emission = led_col
+		_battery_led_material.emission_energy_multiplier = (1.35 if is_charging else 1.0) * beacon_pulse
+	if battery_led_light:
+		battery_led_light.visible = true
+		battery_led_light.light_color = led_col
+		battery_led_light.omni_range = 0.9
+		battery_led_light.light_energy = 0.25 * beacon_pulse
 
 	if not active:
 		if _lens_material:
 			# Subtle standby amber glow so dropped flashlight stays readable in dark hallways.
 			_lens_material.emission_enabled = battery > 0.0
-			_lens_material.emission = Color(0.95, 0.65, 0.2, 1.0)
+			_lens_material.emission = Color(1.0, 0.32, 0.14, 1.0) if is_overheated else Color(0.95, 0.65, 0.2, 1.0)
 			_lens_material.emission_energy_multiplier = 0.35
+		return
+
+	if flash_active:
+		if spot_light:
+			spot_light.light_energy = BASE_SPOT_ENERGY * OVERCHARGE_ENERGY_MULT
+		if hotspot_light:
+			hotspot_light.light_energy = BASE_HOTSPOT_ENERGY * OVERCHARGE_ENERGY_MULT
+		if beam_cone_mesh and beam_cone_mesh.material_override is ShaderMaterial:
+			(beam_cone_mesh.material_override as ShaderMaterial).set_shader_parameter("beam_intensity", 2.2)
+		if fill_light:
+			fill_light.light_energy = BASE_FILL_ENERGY * 2.2
+		if _lens_material:
+			_lens_material.emission_enabled = true
+			_lens_material.emission = Color(0.70, 0.84, 1.0, 1.0)
+			_lens_material.emission_energy_multiplier = 4.2
 		return
 
 	var flicker_mult := 1.0
@@ -443,7 +506,7 @@ func request_toggle() -> void:
 		return
 	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
 		return
-	if not is_on and battery <= 0.0:
+	if not is_on and (battery <= 0.0 or is_overheated):
 		return
 
 	is_on = not is_on
@@ -533,10 +596,16 @@ func request_slap() -> void:
 	is_glitched = false
 	_stabilize_timer = SLAP_STABILIZE_DURATION
 
+	if is_overheated:
+		_overheat_timer = maxf(0.0, _overheat_timer - OVERHEAT_SLAP_REDUCTION)
+		if _overheat_timer <= 0.0:
+			is_overheated = false
+		_sync_overcharge_state.rpc(is_overheated, _overheat_timer, _overcharge_flash_timer)
+
 	if battery < SLAP_EMERGENCY_THRESHOLD and _emergency_boosts_used < SLAP_MAX_EMERGENCY_BOOSTS:
 		battery = minf(BATTERY_MAX, battery + SLAP_EMERGENCY_BOOST)
 		_emergency_boosts_used += 1
-		if not is_on and battery > 0.0:
+		if not is_on and not is_overheated and battery > 0.0:
 			is_on = true
 
 	var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
@@ -547,6 +616,57 @@ func request_slap() -> void:
 	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
 	_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
 	_play_slap_feedback.rpc(holder_peer_id, global_position)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_overcharge() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := _resolve_sender_id()
+	if sender_id != holder_peer_id or holder_peer_id == 0:
+		return
+	if not is_on or is_overheated or battery < OVERCHARGE_MIN_BATTERY:
+		return
+	var holder := _get_player_by_id(holder_peer_id)
+	if holder == null or holder.is_downed:
+		return
+
+	# Check beam hit before turning off the flashlight for overheat.
+	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
+	if stalker != null and is_point_in_beam(stalker.get_head_global_position(), [stalker.get_rid()]):
+		stalker.force_overcharge_stun(global_position)
+
+	battery = maxf(0.0, battery - OVERCHARGE_BATTERY_COST)
+	is_on = false
+	is_overheated = true
+	_overheat_timer = OVERHEAT_DURATION
+	_overcharge_flash_timer = OVERCHARGE_FLASH_DURATION
+
+	var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
+	if round_mgr != null:
+		round_mgr.emit_noise(global_position, 16.0, 2)
+
+	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	_sync_overcharge_state.rpc(is_overheated, _overheat_timer, _overcharge_flash_timer)
+	_play_overcharge_feedback.rpc(holder_peer_id, global_position)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_overcharge_state(new_overheated: bool, new_overheat_timer: float, new_flash_timer: float) -> void:
+	is_overheated = new_overheated
+	_overheat_timer = new_overheat_timer
+	_overcharge_flash_timer = new_flash_timer
+	_update_light_visuals(0.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _play_overcharge_feedback(user_id: int, fx_pos: Vector3) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_flashlight_slap", fx_pos, 22.0, 0.04, 2.5)
+	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == user_id:
+		var holder := _get_player_by_id(user_id)
+		if holder != null and holder.has_method("add_camera_trauma"):
+			holder.add_camera_trauma(0.45)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -580,6 +700,8 @@ func _play_slap_feedback(slapper_id: int, slap_pos: Vector3) -> void:
 func needs_slap_warning() -> bool:
 	if is_charging:
 		return false
+	if is_overheated:
+		return true
 	if is_glitched and battery > 0.0:
 		return true
 	if battery <= FLICKER_THRESHOLD and _stabilize_timer <= 0.0 and battery > 0.0:
