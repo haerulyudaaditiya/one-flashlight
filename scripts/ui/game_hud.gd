@@ -13,6 +13,7 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var prompt_label: Label = $Root/PromptLabel
 @onready var status_label: Label = $Root/BatteryPanel/Margin/VBox/StatusLabel
 @onready var battery_bar: ProgressBar = $Root/BatteryPanel/Margin/VBox/Row/BatteryBar
+@onready var stamina_bar: ProgressBar = get_node_or_null("Root/BatteryPanel/Margin/VBox/StaminaBar") as ProgressBar
 @onready var percent_label: Label = $Root/BatteryPanel/Margin/VBox/Row/PercentLabel
 @onready var score_label: Label = $Root/ScorePanel/Margin/VBox/ScoreLabel
 @onready var timer_label: Label = $Root/ScorePanel/Margin/VBox/TimerLabel
@@ -47,6 +48,7 @@ const RADIO_BRIEFING_TEXT: String = (
 var _flash_tween: Tween = null
 var _radio_tween: Tween = null
 var _battery_fill_style: StyleBoxFlat = null
+var _stamina_fill_style: StyleBoxFlat = null
 var _battery_pulse_time: float = 0.0
 var _terror_pulse_time: float = 0.0
 var _glitch_pulse_time: float = 0.0
@@ -63,6 +65,14 @@ func _ready() -> void:
 		_battery_fill_style.corner_radius_bottom_right = 3
 		_battery_fill_style.corner_radius_bottom_left = 3
 		battery_bar.add_theme_stylebox_override("fill", _battery_fill_style)
+	if stamina_bar:
+		_stamina_fill_style = StyleBoxFlat.new()
+		_stamina_fill_style.bg_color = Color(0.68, 0.90, 0.98, 0.95)
+		_stamina_fill_style.corner_radius_top_left = 2
+		_stamina_fill_style.corner_radius_top_right = 2
+		_stamina_fill_style.corner_radius_bottom_right = 2
+		_stamina_fill_style.corner_radius_bottom_left = 2
+		stamina_bar.add_theme_stylebox_override("fill", _stamina_fill_style)
 	if play_again_button:
 		play_again_button.pressed.connect(func() -> void: play_again_pressed.emit())
 	if end_main_menu_button:
@@ -87,8 +97,23 @@ func update_hud(
 	carried_heavy: bool = false,
 	intel_count: int = 0,
 	intel_total: int = 4,
-	needs_slap: bool = false
+	needs_slap: bool = false,
+	stamina: float = 100.0,
+	is_exhausted: bool = false
 ) -> void:
+	if stamina_bar:
+		var clamped_stam := clampf(stamina, 0.0, 100.0)
+		var show_stam := clamped_stam < 99.5 or is_exhausted
+		stamina_bar.visible = show_stam and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+		stamina_bar.value = clamped_stam
+		if _stamina_fill_style != null:
+			if is_exhausted:
+				var sp := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.012)
+				_stamina_fill_style.bg_color = Color(0.95, 0.25, 0.18, sp)
+			elif clamped_stam < 30.0:
+				_stamina_fill_style.bg_color = Color(0.95, 0.70, 0.22, 0.95)
+			else:
+				_stamina_fill_style.bg_color = Color(0.68, 0.90, 0.98, 0.95)
 	if prompt_label:
 		prompt_label.text = prompt_text
 		prompt_label.visible = (not _jumpscare_mode) and not is_lore_modal_open() and not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
@@ -171,12 +196,12 @@ func update_hud(
 		status_label.modulate = Color(0.82, 0.85, 0.88, 1.0)
 
 
-func show_radio_briefing(duration: float = 5.0) -> void:
+func show_radio_briefing(duration: float = 5.0, custom_text: String = "") -> void:
 	if radio_banner == null or radio_body == null:
 		return
 	if _radio_tween != null and _radio_tween.is_valid():
 		_radio_tween.kill()
-	radio_body.text = RADIO_BRIEFING_TEXT
+	radio_body.text = RADIO_BRIEFING_TEXT if custom_text.is_empty() else custom_text
 	radio_body.visible_ratio = 0.0
 	radio_banner.modulate.a = 1.0
 	radio_banner.visible = true

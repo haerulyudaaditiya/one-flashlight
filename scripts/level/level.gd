@@ -154,7 +154,9 @@ func _process(delta: float) -> void:
 				carry_heavy,
 				round_manager.get_intel_count() if round_manager else 0,
 				RoundManager.TOTAL_LORE_NOTES,
-				fl_needs_slap
+				fl_needs_slap,
+				local_player.stamina if local_player else 100.0,
+				local_player.is_exhausted if local_player else false
 			)
 			if local_player != null:
 				game_hud.update_panic_pings(delta, local_player.get_camera(), local_player.global_position)
@@ -346,6 +348,7 @@ func _on_network_player_disconnected(peer_id: int) -> void:
 			flashlight.force_drop_from_peer(peer_id)
 		if round_manager != null:
 			round_manager.force_drop_loot_from_peer(peer_id)
+			round_manager.release_player_from_lockers(peer_id)
 
 
 func _remove_player(id: int) -> void:
@@ -356,6 +359,7 @@ func _remove_player(id: int) -> void:
 			flashlight.force_drop_from_peer(id)
 		if round_manager != null:
 			round_manager.force_drop_loot_from_peer(id)
+			round_manager.release_player_from_lockers(id)
 	if not players_container.has_node(str(id)):
 		call_deferred("_refresh_player_list")
 		return

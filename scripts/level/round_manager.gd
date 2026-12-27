@@ -105,6 +105,7 @@ func register_player(peer_id: int, nick: String) -> void:
 		elif _is_peer_connected(peer_id):
 			_sync_round_state.rpc_id(peer_id, round_state, current_score, quota_score, round_time, player_stats)
 			_sync_lore_state.rpc_id(peer_id, collected_lore_ids)
+		_sync_facility_interactables_to_peer(peer_id)
 
 
 func start_new_round() -> void:
@@ -133,8 +134,12 @@ func start_new_round() -> void:
 			fl.reset_for_new_round(FLASHLIGHT_SPAWN_POS)
 
 	_reset_players_to_spawn()
+	_reset_facility_interactables()
 	_spawn_round_loot()
 	_spawn_or_reset_enemy()
+	var director := get_node_or_null("/root/Level/HorrorDirector") as HorrorDirector
+	if director != null:
+		director.reset_for_new_round()
 
 	round_state = RoundState.PLAYING
 	_sync_lore_state.rpc(collected_lore_ids)
@@ -535,6 +540,7 @@ func handle_player_hit_by_enemy(peer_id: int) -> void:
 	if fl != null:
 		fl.force_drop_from_peer(peer_id, player.global_position)
 	force_drop_loot_from_peer(peer_id, player.global_position)
+	release_player_from_lockers(peer_id)
 	player.sync_carry_state.rpc("", 0, false)
 	player.sync_downed_state.rpc(true)
 	check_all_players_downed()
@@ -708,11 +714,78 @@ func reset_to_lobby() -> void:
 	collected_lore_ids.clear()
 	_active_revives.clear()
 	_panic_cooldowns.clear()
+	_reset_facility_interactables()
+	var director := get_node_or_null("/root/Level/HorrorDirector") as HorrorDirector
+	if director != null:
+		director.reset_for_new_round()
 	var lore_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/LoreNotes")
 	if lore_root != null:
 		for child in lore_root.get_children():
 			if child is LoreNote:
 				(child as LoreNote).set_collected(false)
+
+
+func get_locker_by_id(locker_id: String) -> HidingLocker:
+	if locker_id.is_empty():
+		return null
+	var lockers_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Lockers")
+	if lockers_root == null:
+		return null
+	for child in lockers_root.get_children():
+		if child is HidingLocker and (child as HidingLocker).locker_id == locker_id:
+			return child as HidingLocker
+	return null
+
+
+func release_player_from_lockers(peer_id: int) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	var lockers_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Lockers")
+	if lockers_root == null:
+		return
+	for child in lockers_root.get_children():
+		if child is HidingLocker:
+			(child as HidingLocker).force_release_peer(peer_id, false)
+
+
+func _reset_facility_interactables() -> void:
+	var interactables := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables")
+	if interactables == null:
+		return
+	var doors_root := interactables.get_node_or_null("Doors")
+	if doors_root != null:
+		for child in doors_root.get_children():
+			if child is FacilityDoor:
+				(child as FacilityDoor).reset_for_new_round()
+	var lockers_root := interactables.get_node_or_null("Lockers")
+	if lockers_root != null:
+		for child in lockers_root.get_children():
+			if child is HidingLocker:
+				(child as HidingLocker).reset_for_new_round()
+	var breaker := interactables.get_node_or_null("PowerBreaker") as PowerBreaker
+	if breaker != null:
+		breaker.reset_for_new_round()
+
+
+func _sync_facility_interactables_to_peer(peer_id: int) -> void:
+	if not _is_peer_connected(peer_id):
+		return
+	var interactables := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables")
+	if interactables == null:
+		return
+	var doors_root := interactables.get_node_or_null("Doors")
+	if doors_root != null:
+		for child in doors_root.get_children():
+			if child is FacilityDoor:
+				(child as FacilityDoor).sync_to_peer(peer_id)
+	var lockers_root := interactables.get_node_or_null("Lockers")
+	if lockers_root != null:
+		for child in lockers_root.get_children():
+			if child is HidingLocker:
+				(child as HidingLocker).sync_to_peer(peer_id)
+	var breaker := interactables.get_node_or_null("PowerBreaker") as PowerBreaker
+	if breaker != null:
+		breaker.sync_to_peer(peer_id)
 
 
 func is_round_ended() -> bool:

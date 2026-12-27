@@ -15,6 +15,8 @@ var _base_tunnel_w_energy: float = 0.85
 var _led_green_mat: StandardMaterial3D = null
 var _led_red_mat: StandardMaterial3D = null
 var _prop_mats: Dictionary = {}
+var _surged_lights: Dictionary = {}
+var _surge_spark_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
@@ -43,26 +45,115 @@ func _cache_emergency_lights() -> void:
 
 func _process(delta: float) -> void:
 	_flicker_time += delta
+	for lname_var in _surged_lights.keys():
+		var left := float(_surged_lights[lname_var]) - delta
+		if left <= 0.0:
+			_surged_lights.erase(lname_var)
+		else:
+			_surged_lights[lname_var] = left
+
 	# Slow dual-sine emergency flicker (<= 1.8 Hz, WCAG-safe).
 	if _light_front:
-		var f := 0.86 + 0.14 * sin(_flicker_time * 3.1)
-		_light_front.light_energy = _base_front_energy * f
+		if _surged_lights.has("HallwayFrontLight"):
+			_light_front.light_energy = _get_surge_energy("HallwayFrontLight", _base_front_energy)
+		else:
+			var f := 0.86 + 0.14 * sin(_flicker_time * 3.1)
+			_light_front.light_energy = _base_front_energy * f
 	if _light_emg1:
-		var e1 := 0.82 + 0.18 * sin(_flicker_time * 4.7 + 1.2)
-		_light_emg1.light_energy = _base_emg1_energy * e1
+		if _surged_lights.has("HallwayEmergencyLight1"):
+			_light_emg1.light_energy = _get_surge_energy("HallwayEmergencyLight1", _base_emg1_energy)
+		else:
+			var e1 := 0.82 + 0.18 * sin(_flicker_time * 4.7 + 1.2)
+			_light_emg1.light_energy = _base_emg1_energy * e1
 	if _light_emg2:
-		var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
-		_light_emg2.light_energy = _base_emg2_energy * e2
+		if _surged_lights.has("HallwayEmergencyLight2"):
+			_light_emg2.light_energy = _get_surge_energy("HallwayEmergencyLight2", _base_emg2_energy)
+		else:
+			var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
+			_light_emg2.light_energy = _base_emg2_energy * e2
 	if _light_lab1:
-		var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
-		_light_lab1.light_energy = _base_lab1_energy * lb
+		if _surged_lights.has("LabB04EmergencyLight1"):
+			_light_lab1.light_energy = _get_surge_energy("LabB04EmergencyLight1", _base_lab1_energy)
+		else:
+			var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
+			_light_lab1.light_energy = _base_lab1_energy * lb
 	if _light_tunnel_w:
-		var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
-		_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
+		if _surged_lights.has("TunnelLightWest"):
+			_light_tunnel_w.light_energy = _get_surge_energy("TunnelLightWest", _base_tunnel_w_energy)
+		else:
+			var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
+			_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
 	if _led_red_mat:
 		_led_red_mat.emission_energy_multiplier = 0.65 + 0.85 * (0.5 + 0.5 * sin(_flicker_time * 4.2 + 1.1))
+
+
+func _get_surge_energy(light_name: String, base_energy: float) -> float:
+	var left := float(_surged_lights.get(light_name, 0.0))
+	if left <= 0.4:
+		return base_energy * (0.65 if fmod(_flicker_time * 18.0, 1.0) > 0.5 else 0.05)
+	return 0.0
+
+
+func get_surge_light(light_name: String) -> OmniLight3D:
+	return get_node_or_null("Lighting/" + light_name) as OmniLight3D
+
+
+func trigger_light_surge(light_name: String, duration: float = 6.0) -> bool:
+	var light := get_surge_light(light_name)
+	if light == null:
+		return false
+	_surged_lights[light_name] = duration
+	light.light_energy = 0.0
+	_spawn_surge_sparks(light.global_position)
+	return true
+
+
+func clear_all_surges() -> void:
+	_surged_lights.clear()
+	if _light_front:
+		_light_front.light_energy = _base_front_energy
+	if _light_emg1:
+		_light_emg1.light_energy = _base_emg1_energy
+	if _light_emg2:
+		_light_emg2.light_energy = _base_emg2_energy
+	if _light_lab1:
+		_light_lab1.light_energy = _base_lab1_energy
+	if _light_tunnel_w:
+		_light_tunnel_w.light_energy = _base_tunnel_w_energy
+
+
+func _spawn_surge_sparks(world_pos: Vector3) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _surge_spark_mat == null:
+		_surge_spark_mat = StandardMaterial3D.new()
+		_surge_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_surge_spark_mat.albedo_color = Color(1.0, 0.86, 0.42, 1.0)
+		_surge_spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	var p := CPUParticles3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.05, 0.05)
+	qm.material = _surge_spark_mat
+	p.mesh = qm
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.amount = 14
+	p.lifetime = 0.42
+	p.direction = Vector3(0.0, -1.0, 0.0)
+	p.spread = 70.0
+	p.initial_velocity_min = 1.6
+	p.initial_velocity_max = 3.8
+	p.gravity = Vector3(0.0, -9.8, 0.0)
+	add_child(p)
+	p.global_position = world_pos
+	p.emitting = true
+	get_tree().create_timer(0.8).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free()
+	)
 
 
 func _apply_procedural_materials() -> void:

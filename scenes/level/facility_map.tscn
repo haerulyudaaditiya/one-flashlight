@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scripts/level/facility_visuals.gd" id="1_fac_vis"]
 [ext_resource type="PackedScene" path="res://scenes/items/lore_note.tscn" id="2_i0wfi"]
 [ext_resource type="Script" path="res://scripts/items/lore_note.gd" id="3_513of"]
+[ext_resource type="PackedScene" path="res://scenes/items/facility_door.tscn" id="4_fdoor"]
+[ext_resource type="PackedScene" path="res://scenes/items/hiding_locker.tscn" id="5_hlocker"]
+[ext_resource type="PackedScene" path="res://scenes/items/power_breaker.tscn" id="6_pbreaker"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_Elevator"]
 albedo_color = Color(0.45, 0.42, 0.34, 1)
@@ -1451,6 +1454,60 @@ billboard = 1
 text = "EXTRACT"
 font_size = 24
 outline_size = 6
+
+[node name="Doors" type="Node3D" parent="Markers/Interactables"]
+
+[node name="Door_Storage" parent="Markers/Interactables/Doors" instance=ExtResource("4_fdoor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4)
+door_id = "door_storage"
+display_name = "Pintu Gudang"
+
+[node name="Door_Server" parent="Markers/Interactables/Doors" instance=ExtResource("4_fdoor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -4)
+door_id = "door_server"
+display_name = "Pintu Ruang Server"
+
+[node name="Door_Office" parent="Markers/Interactables/Doors" instance=ExtResource("4_fdoor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -4)
+door_id = "door_office"
+display_name = "Pintu Kantor"
+
+[node name="Door_LabB04" parent="Markers/Interactables/Doors" instance=ExtResource("4_fdoor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -21)
+door_id = "door_lab_b04"
+display_name = "Pintu Lab B-04"
+starts_locked = true
+
+[node name="Lockers" type="Node3D" parent="Markers/Interactables"]
+
+[node name="Locker_Hallway" parent="Markers/Interactables/Lockers" instance=ExtResource("5_hlocker")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.32, 0, 7.6)
+locker_id = "locker_hallway"
+area_name = "Lorong Utama"
+
+[node name="Locker_Storage" parent="Markers/Interactables/Lockers" instance=ExtResource("5_hlocker")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.32, 0, -6.4)
+locker_id = "locker_storage"
+area_name = "Gudang"
+
+[node name="Locker_Server" parent="Markers/Interactables/Lockers" instance=ExtResource("5_hlocker")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -16.2, 0, -4.68)
+locker_id = "locker_server"
+area_name = "Ruang Server"
+
+[node name="Locker_Office" parent="Markers/Interactables/Lockers" instance=ExtResource("5_hlocker")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17.32, 0, -6.2)
+locker_id = "locker_office"
+area_name = "Kantor"
+
+[node name="Locker_LabB04" parent="Markers/Interactables/Lockers" instance=ExtResource("5_hlocker")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5.4, 0, -21.68)
+locker_id = "locker_lab_b04"
+area_name = "Lab B-04"
+
+[node name="PowerBreaker" parent="Markers/Interactables" instance=ExtResource("6_pbreaker")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -17.72, 1.45, -14.2)
+target_door_id = "door_lab_b04"
 
 [node name="LoreNotes" type="Node3D" parent="Markers" unique_id=2066488672]
 

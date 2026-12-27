@@ -1,0 +1,142 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/facility_door.gd" id="1_door"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Frame"]
+albedo_color = Color(0.11, 0.12, 0.14, 1)
+metallic = 0.72
+roughness = 0.56
+
+[sub_resource type="StandardMaterial3D" id="Mat_Panel"]
+albedo_color = Color(0.22, 0.21, 0.20, 1)
+metallic = 0.65
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="Mat_Bar"]
+albedo_color = Color(0.14, 0.15, 0.17, 1)
+metallic = 0.78
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Mat_Hazard"]
+albedo_color = Color(0.76, 0.56, 0.12, 1)
+metallic = 0.18
+roughness = 0.68
+
+[sub_resource type="StandardMaterial3D" id="Mat_Handle"]
+albedo_color = Color(0.68, 0.70, 0.72, 1)
+metallic = 0.85
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="BoxMesh_Jamb"]
+material = SubResource("Mat_Frame")
+size = Vector3(0.12, 2.6, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Transom"]
+material = SubResource("Mat_Frame")
+size = Vector3(2.4, 0.12, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_StatusLED"]
+size = Vector3(0.12, 0.22, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Door"]
+size = Vector3(2.14, 2.54, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Panel"]
+material = SubResource("Mat_Panel")
+size = Vector3(2.14, 2.54, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Crossbar"]
+material = SubResource("Mat_Bar")
+size = Vector3(2.1, 0.09, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_HazardStripe"]
+material = SubResource("Mat_Hazard")
+size = Vector3(2.1, 0.12, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_GrilleSlit"]
+material = SubResource("Mat_Frame")
+size = Vector3(0.62, 0.26, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Handle"]
+material = SubResource("Mat_Handle")
+size = Vector3(0.06, 0.24, 0.18)
+
+[node name="FacilityDoor" type="Node3D"]
+script = ExtResource("1_door")
+
+[node name="FrameRoot" type="Node3D" parent="."]
+
+[node name="JambLeft" type="MeshInstance3D" parent="FrameRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.14, 1.3, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Jamb")
+
+[node name="JambRight" type="MeshInstance3D" parent="FrameRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.14, 1.3, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Jamb")
+
+[node name="Transom" type="MeshInstance3D" parent="FrameRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.56, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Transom")
+
+[node name="StatusLightFront" type="MeshInstance3D" parent="FrameRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.06, 2.15, 0.22)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_StatusLED")
+
+[node name="StatusLightBack" type="MeshInstance3D" parent="FrameRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.06, 2.15, -0.22)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_StatusLED")
+
+[node name="HingePivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.08, 0, 0)
+
+[node name="DoorBody" type="StaticBody3D" parent="HingePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.08, 1.3, 0)
+collision_layer = 6
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HingePivot/DoorBody"]
+shape = SubResource("BoxShape3D_Door")
+
+[node name="PanelMesh" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Panel")
+
+[node name="CrossbarTop" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Crossbar")
+
+[node name="CrossbarMid" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Crossbar")
+
+[node name="CrossbarBottom" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.96, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Crossbar")
+
+[node name="HazardStripe" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.52, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_HazardStripe")
+
+[node name="GrilleSlit" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_GrilleSlit")
+
+[node name="HandleFront" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.84, -0.18, 0.08)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Handle")
+
+[node name="HandleBack" type="MeshInstance3D" parent="HingePivot/DoorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.84, -0.18, -0.08)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Handle")

@@ -5,6 +5,11 @@ enum SkinColor { BLUE, YELLOW, GREEN, RED }
 
 const NORMAL_SPEED: float = 6.0
 const SPRINT_SPEED: float = 10.0
+const STAMINA_MAX: float = 100.0
+const STAMINA_DRAIN_RATE: float = 26.0
+const STAMINA_REGEN_RATE: float = 16.0
+const STAMINA_REGEN_DELAY: float = 0.9
+const STAMINA_EXHAUSTED_DURATION: float = 2.0
 const JUMP_VELOCITY: float = 7.5
 const FALL_GRAVITY_MULTIPLIER: float = 1.6
 const BASE_NICKNAME_HEIGHT: float = 2.0
@@ -37,6 +42,10 @@ const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed_multiplier: float = 1.0
 var can_sprint: bool = true
+var stamina: float = STAMINA_MAX
+var is_exhausted: bool = false
+var is_hiding: bool = false
+var hiding_locker_id: String = ""
 var is_downed: bool = false
 var carried_loot_name: String = ""
 var carried_loot_value: int = 0
@@ -45,6 +54,9 @@ var revive_progress: float = 0.0
 var revive_target_peer_id: int = 0
 
 var _current_speed: float = NORMAL_SPEED
+var _stamina_regen_delay_timer: float = 0.0
+var _exhausted_timer: float = 0.0
+var _locker_exit_pos: Vector3 = Vector3.ZERO
 var _spawn_point: Vector3 = Vector3(0.0, 0.1, 15.0)
 var _charging_requested: bool = false
 var _reviving_target_peer_id: int = 0
@@ -198,6 +210,13 @@ func _physics_process(delta: float) -> void:
 		elif current_scene.has_method("is_chat_visible") and current_scene.is_chat_visible():
 			should_freeze = true
 
+	if is_hiding:
+		_freeze()
+		_recover_stamina(delta)
+		if not should_freeze:
+			_handle_hiding_input()
+		return
+
 	if should_freeze:
 		if _charging_requested:
 			_charging_requested = false
@@ -224,6 +243,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_apply_gravity(delta)
 
+	_update_stamina(delta)
 	_move()
 	var collided := move_and_slide()
 	if collided:
@@ -380,8 +400,9 @@ func _process(delta: float) -> void:
 			blocked = true
 		var strafe := 0.0 if blocked else Input.get_axis("move_left", "move_right")
 		var horiz_speed := 0.0 if blocked else Vector2(velocity.x, velocity.z).length()
-		var sprinting := (not blocked) and can_sprint and Input.is_action_pressed("shift") and horiz_speed > 0.5
-		_spring_arm_offset.update_camera_feel(delta, horiz_speed, strafe, sprinting, carrying_heavy_loot, is_on_floor())
+		var sprinting := (not blocked) and can_sprint and not is_exhausted and stamina > 0.0 and Input.is_action_pressed("shift") and horiz_speed > 0.5
+		var exhaust_factor := 1.0 if is_exhausted else clampf((35.0 - stamina) / 35.0, 0.0, 1.0)
+		_spring_arm_offset.update_camera_feel(delta, horiz_speed, strafe, sprinting, carrying_heavy_loot, is_on_floor(), exhaust_factor)
 	if _carry_pivot and not carried_loot_name.is_empty() and _is_local_first_person():
 		var spd := Vector2(velocity.x, velocity.z).length()
 		var factor := clampf(spd / 5.0, 0.15, 1.3)
@@ -420,11 +441,59 @@ func _move() -> void:
 
 
 func _is_running() -> bool:
-	if can_sprint and Input.is_action_pressed("shift"):
+	if can_sprint and not is_exhausted and stamina > 0.0 and Input.is_action_pressed("shift"):
 		_current_speed = SPRINT_SPEED * speed_multiplier
 		return true
 	_current_speed = NORMAL_SPEED * speed_multiplier
 	return false
+
+
+func _update_stamina(delta: float, force_sprinting: bool = false) -> void:
+	if _exhausted_timer > 0.0:
+		_exhausted_timer = maxf(0.0, _exhausted_timer - delta)
+		if _exhausted_timer <= 0.0:
+			is_exhausted = false
+
+	var move_in := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	var wants_sprint := force_sprinting or (
+		can_sprint
+		and not is_exhausted
+		and Input.is_action_pressed("shift")
+		and move_in.length() > 0.1
+	)
+	if wants_sprint and stamina > 0.0:
+		stamina = maxf(0.0, stamina - STAMINA_DRAIN_RATE * delta)
+		_stamina_regen_delay_timer = STAMINA_REGEN_DELAY
+		if stamina <= 0.0:
+			is_exhausted = true
+			_exhausted_timer = STAMINA_EXHAUSTED_DURATION
+	else:
+		_recover_stamina(delta)
+
+
+func _recover_stamina(delta: float) -> void:
+	if _exhausted_timer > 0.0:
+		_exhausted_timer = maxf(0.0, _exhausted_timer - delta)
+		if _exhausted_timer <= 0.0:
+			is_exhausted = false
+	if _stamina_regen_delay_timer > 0.0:
+		_stamina_regen_delay_timer = maxf(0.0, _stamina_regen_delay_timer - delta)
+		return
+	stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN_RATE * delta)
+
+
+func _handle_hiding_input() -> void:
+	var fl := get_shared_flashlight()
+	var round_mgr := get_round_manager()
+	var is_holder := fl != null and fl.holder_peer_id == multiplayer.get_unique_id()
+	if Input.is_action_just_pressed("interact") and round_mgr != null:
+		var locker := round_mgr.get_locker_by_id(hiding_locker_id)
+		if locker != null:
+			locker.request_toggle_hide.rpc_id(1)
+	if is_holder and Input.is_action_just_pressed("toggle_flashlight"):
+		fl.request_toggle.rpc_id(1)
+	if Input.is_action_just_pressed("panic_ping") and round_mgr != null:
+		round_mgr.request_panic_ping.rpc_id(1)
 
 
 func get_interaction_target() -> Object:
@@ -494,10 +563,73 @@ func teleport_to_spawn(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	is_downed = false
+	is_hiding = false
+	hiding_locker_id = ""
+	stamina = STAMINA_MAX
+	is_exhausted = false
+	_stamina_regen_delay_timer = 0.0
+	_exhausted_timer = 0.0
+	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if col != null:
+		col.disabled = false
+	if _body != null:
+		_body.visible = true
+	if _spring_arm_offset != null:
+		_spring_arm_offset.exit_locker_view()
 	_reviving_target_peer_id = 0
 	revive_target_peer_id = 0
 	revive_progress = 0.0
 	_apply_downed_visuals(false)
+	if is_multiplayer_authority() and _spring_arm_offset != null:
+		_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sync_hiding_state(locker_id: String, exit_pos: Vector3, cam_anchor: Vector3, peek_yaw: float) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
+		return
+	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if not locker_id.is_empty():
+		is_hiding = true
+		hiding_locker_id = locker_id
+		_locker_exit_pos = exit_pos
+		velocity = Vector3.ZERO
+		global_position = Vector3(cam_anchor.x, exit_pos.y, cam_anchor.z)
+		if col != null:
+			col.disabled = true
+		if _body != null:
+			_body.visible = false
+		if nickname != null:
+			nickname.visible = false
+		for strip in _shoulder_strips:
+			if strip != null:
+				strip.visible = false
+		if _carry_model_root != null:
+			_carry_model_root.visible = false
+		if _world_carry_model_root != null:
+			_world_carry_model_root.visible = false
+		if is_multiplayer_authority() and _spring_arm_offset != null:
+			_spring_arm_offset.enter_locker_view(cam_anchor, peek_yaw)
+	else:
+		is_hiding = false
+		hiding_locker_id = ""
+		if col != null:
+			col.disabled = false
+		global_position = exit_pos
+		velocity = Vector3.ZERO
+		if _body != null:
+			_body.visible = true
+		if is_multiplayer_authority() and _spring_arm_offset != null:
+			_spring_arm_offset.exit_locker_view()
+			_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
+		else:
+			if nickname != null:
+				nickname.visible = true
+			for strip in _shoulder_strips:
+				if strip != null:
+					strip.visible = true
+			_update_carry_visuals()
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -553,8 +685,16 @@ func _handle_flashlight_and_interact() -> void:
 	var target := get_interaction_target()
 
 	if Input.is_action_just_pressed("interact") and target != null:
+		var door := FacilityDoor.from_collider(target)
+		var locker := HidingLocker.from_collider(target)
 		if not is_holder and target is SharedFlashlight:
 			(target as SharedFlashlight).request_pickup.rpc_id(1)
+		elif door != null:
+			door.request_toggle.rpc_id(1)
+		elif locker != null:
+			locker.request_toggle_hide.rpc_id(1)
+		elif target is PowerBreaker:
+			(target as PowerBreaker).request_activate.rpc_id(1)
 		elif target is LootItem and carried_loot_name.is_empty():
 			(target as LootItem).request_pickup.rpc_id(1)
 		elif target is LoreNote and round_mgr != null:
@@ -608,11 +748,31 @@ func _handle_flashlight_and_interact() -> void:
 func get_interact_prompt() -> String:
 	if is_downed:
 		return "KAMU TUMBANG — Tunggu rekan menolong [E]"
+	var flashlight := get_shared_flashlight()
+	if is_hiding:
+		var fl_lit := flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id() and flashlight.is_on and flashlight.battery > 0.0
+		if fl_lit:
+			return "[E] Keluar Loker | [LMB] MATIKAN SENTER!"
+		return "[E] Keluar Loker"
 	var target := get_interaction_target()
 	if target == null:
 		return ""
-	var flashlight := get_shared_flashlight()
 	var round_mgr := get_round_manager()
+	var door := FacilityDoor.from_collider(target)
+	if door != null:
+		if door.is_locked:
+			return door.locked_hint
+		return "[E] Tutup %s" % door.display_name if door.is_open else "[E] Buka %s" % door.display_name
+	var locker := HidingLocker.from_collider(target)
+	if locker != null:
+		if locker.occupant_peer_id != 0:
+			return "Loker Terisi"
+		return "[E] Sembunyi di Loker"
+	if target is PowerBreaker:
+		var brk := target as PowerBreaker
+		if brk.is_activated:
+			return "Power Breaker Aktif (Lab B-04 Terbuka)"
+		return "[E] Nyalakan Power Breaker Lab B-04"
 	if target is Area3D and (target as Area3D).name == &"ReviveArea":
 		var downed_player := (target as Area3D).get_parent() as Character
 		if downed_player != null and downed_player.is_downed and downed_player != self:

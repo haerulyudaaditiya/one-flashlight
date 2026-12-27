@@ -33,6 +33,10 @@ var _last_feel_strafe: float = 0.0
 var _last_feel_sprinting: bool = false
 var _last_feel_heavy: bool = false
 var _last_feel_on_floor: bool = true
+var _exhaustion_factor: float = 0.0
+var _in_locker: bool = false
+var _locker_anchor_pos: Vector3 = Vector3.ZERO
+var _locker_base_yaw: float = 0.0
 
 var _jumpscare_active: bool = false
 var _jumpscare_timer: float = 0.0
@@ -74,15 +78,31 @@ func update_camera_feel(
 	strafe_input: float,
 	is_sprinting: bool,
 	is_heavy: bool,
-	on_floor: bool
+	on_floor: bool,
+	exhaustion_factor: float = 0.0
 ) -> void:
 	_last_feel_speed = horiz_speed
 	_last_feel_strafe = strafe_input
 	_last_feel_sprinting = is_sprinting
 	_last_feel_heavy = is_heavy
 	_last_feel_on_floor = on_floor
+	_exhaustion_factor = clampf(exhaustion_factor, 0.0, 1.0)
 	if delta > 0.0:
 		_trauma = maxf(0.0, _trauma - delta * 1.65)
+
+
+func enter_locker_view(anchor_pos: Vector3, base_yaw: float) -> void:
+	_in_locker = true
+	_locker_anchor_pos = anchor_pos
+	_locker_base_yaw = base_yaw
+	_yaw = base_yaw
+	_pitch = 0.0
+	_apply_axis_lock()
+
+
+func exit_locker_view() -> void:
+	_in_locker = false
+	_apply_axis_lock()
 
 
 func set_proximity_shake(intensity: float) -> void:
@@ -130,6 +150,18 @@ func _process(delta: float) -> void:
 		return
 
 	_apply_axis_lock()
+	if _in_locker:
+		if _spring_arm:
+			_spring_arm.global_position = _locker_anchor_pos
+		if _camera != null:
+			_breath_time += delta * lerpf(1.45, 3.6, _exhaustion_factor)
+			var l_breath_y := sin(_breath_time) * lerpf(0.008, 0.020, _exhaustion_factor)
+			var l_shake := _trauma * _trauma
+			_camera.position = Vector3(sin(_shake_time * 31.7) * 0.01 * l_shake, l_breath_y, 0.0)
+			_camera.rotation = Vector3.ZERO
+			_camera.fov = first_person_fov - 8.0
+		return
+
 	if is_first_person and _spring_arm and _first_person_anchor:
 		_spring_arm.global_position = _first_person_anchor.global_position
 
@@ -141,9 +173,9 @@ func _process(delta: float) -> void:
 		_camera.rotation = Vector3.ZERO
 		return
 
-	_breath_time += delta
-	var breath_y := sin(_breath_time * 1.45) * 0.008
-	var breath_x := sin(_breath_time * 0.72) * 0.004
+	_breath_time += delta * lerpf(1.45, 3.6, _exhaustion_factor)
+	var breath_y := sin(_breath_time) * lerpf(0.008, 0.022, _exhaustion_factor)
+	var breath_x := sin(_breath_time * 0.5) * lerpf(0.004, 0.010, _exhaustion_factor)
 
 	var moving := _last_feel_on_floor and _last_feel_speed > 0.35
 	var target_bob_amt := 0.0
@@ -249,7 +281,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	_yaw = wrapf(_yaw - event.relative.x * mouse_sensitivity, -PI, PI)
-	_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.35, 1.35)
+	if _in_locker:
+		var rel := wrapf(_yaw - _locker_base_yaw, -PI, PI)
+		_yaw = _locker_base_yaw + clampf(rel, -deg_to_rad(32.0), deg_to_rad(32.0))
+		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -0.35, 0.35)
+	else:
+		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -1.35, 1.35)
 	_apply_axis_lock()
 
 

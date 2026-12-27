@@ -7,6 +7,7 @@ enum AIState {
 	CHASE,
 	STUNNED_SHY,
 	RETREAT,
+	BREACHING_DOOR,
 }
 
 const SPEED_PATROL: float = 2.8
@@ -18,6 +19,10 @@ const BEAM_EXPOSURE_TRIGGER: float = 0.25
 const STUN_DURATION: float = 0.6
 const RETREAT_DURATION: float = 3.0
 const INVESTIGATE_WAIT_DURATION: float = 2.5
+const DOOR_BREACH_DURATION_CHASE: float = 2.5
+const DOOR_BREACH_DURATION_PATROL: float = 0.85
+const DOOR_BREACH_BANG_INTERVAL: float = 0.62
+const DOOR_DETECT_RADIUS: float = 2.25
 
 const DETECT_RANGE_DARK: float = 10.0
 const DETECT_RANGE_LIT: float = 16.0
@@ -68,6 +73,12 @@ var _anim_time: float = 0.0
 var _stun_shudder_time: float = 0.0
 var _idle_audio_timer: float = 3.0
 var _eye_material: StandardMaterial3D = null
+var _breach_door: FacilityDoor = null
+var _pre_breach_state: int = AIState.PATROL
+var _pre_breach_state_timer: float = 0.0
+var _breach_timer: float = 0.0
+var _breach_duration: float = DOOR_BREACH_DURATION_CHASE
+var _breach_bang_timer: float = 0.0
 
 @onready var nav_agent: NavigationAgent3D = $NavigationAgent3D
 @onready var hitbox_area: Area3D = $HitboxArea3D
@@ -168,6 +179,10 @@ func reset_for_new_round(spawn_pos: Vector3) -> void:
 	_attack_cooldown = 0.0
 	_stuck_timer = 0.0
 	_stuck_check_pos = spawn_pos
+	_breach_door = null
+	_pre_breach_state = AIState.PATROL
+	_breach_timer = 0.0
+	_breach_bang_timer = 0.0
 	synced_position = spawn_pos
 	synced_rotation_y = 0.0
 	change_state(AIState.PATROL)
@@ -206,6 +221,11 @@ func change_state(new_state: int) -> void:
 			_beam_exposure_time = 0.0
 			var flee_target := _get_farthest_waypoint(_retreat_source_pos)
 			_set_nav_target(flee_target)
+		AIState.BREACHING_DOOR:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			_breach_timer = 0.0
+			_breach_bang_timer = 0.0
 
 	_apply_visuals(0.0)
 
@@ -251,6 +271,8 @@ func _physics_process(delta: float) -> void:
 			_tick_stunned(delta)
 		AIState.RETREAT:
 			_tick_retreat(delta)
+		AIState.BREACHING_DOOR:
+			_tick_breaching_door(delta)
 
 	_apply_safe_zone_guard()
 	_apply_gravity(delta)
@@ -278,7 +300,9 @@ func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 	if new_state == AIState.CHASE:
 		AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 28.0, 0.05, 1.0)
 		AudioManager.play_bgm(&"bgm_chase", 0.6)
-	elif prev_state == AIState.CHASE:
+	elif prev_state == AIState.CHASE and new_state != AIState.BREACHING_DOOR:
+		AudioManager.play_bgm(&"bgm_facility", 0.8)
+	elif prev_state == AIState.BREACHING_DOOR and new_state != AIState.CHASE and AudioManager.current_bgm == &"bgm_chase":
 		AudioManager.play_bgm(&"bgm_facility", 0.8)
 	if new_state == AIState.STUNNED_SHY:
 		AudioManager.play_sfx_3d(&"sfx_stalker_shy_screech", global_position, 26.0, 0.06, 1.5)
@@ -319,6 +343,8 @@ func _tick_patrol(delta: float) -> void:
 		goal = _waypoints[_current_waypoint_index % _waypoints.size()]
 
 	_steer_toward_nav(SPEED_PATROL, delta)
+	if _check_blocking_door():
+		return
 	_check_stuck(delta, true)
 
 
@@ -340,6 +366,8 @@ func _tick_investigate_noise(delta: float) -> void:
 			velocity.z = 0.0
 		else:
 			_steer_toward_nav(SPEED_INVESTIGATE, delta)
+			if _check_blocking_door():
+				return
 			if _check_stuck(delta, false):
 				_investigate_arrived = true
 				_investigate_wait_timer = 0.0
@@ -364,6 +392,28 @@ func _tick_chase(delta: float) -> void:
 		change_state(AIState.PATROL)
 		return
 
+	if target.is_hiding:
+		if _is_player_hidden_safely(target):
+			change_state(AIState.PATROL)
+			return
+		var locker := round_mgr.get_locker_by_id(target.hiding_locker_id) if round_mgr != null else null
+		if locker == null:
+			change_state(AIState.PATROL)
+			return
+		var exit_pos := locker.get_exit_position()
+		_repath_timer -= delta
+		if _repath_timer <= 0.0:
+			_repath_timer = REPATH_INTERVAL
+			_set_nav_target(exit_pos)
+		_steer_toward_nav(SPEED_CHASE, delta)
+		if _check_blocking_door():
+			return
+		if _horizontal_distance(global_position, exit_pos) <= 1.65:
+			locker.force_release_peer(_chase_target_peer_id, true)
+			_attack_cooldown = 0.0
+			_try_attack_player(target)
+		return
+
 	var dist := global_position.distance_to(target.global_position)
 	if dist > CHASE_GIVEUP_RANGE:
 		change_state(AIState.PATROL)
@@ -383,6 +433,8 @@ func _tick_chase(delta: float) -> void:
 		_set_nav_target(target.global_position)
 
 	_steer_toward_nav(SPEED_CHASE, delta)
+	if _check_blocking_door():
+		return
 	_check_stuck(delta, true)
 
 
@@ -398,6 +450,109 @@ func _tick_retreat(delta: float) -> void:
 		change_state(AIState.PATROL)
 		return
 	_steer_toward_nav(SPEED_RETREAT, delta)
+	_check_blocking_door()
+
+
+func _tick_breaching_door(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if _breach_door == null or not is_instance_valid(_breach_door) or _breach_door.is_open:
+		_resume_after_breach()
+		return
+	if _breach_door.is_locked:
+		_breach_door = null
+		change_state(AIState.PATROL)
+		return
+
+	var to_door := Vector3(_breach_door.global_position.x - global_position.x, 0.0, _breach_door.global_position.z - global_position.z)
+	if to_door.length_squared() > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(-to_door.x, -to_door.z), minf(1.0, delta * TURN_SPEED))
+
+	if _breach_bang_timer <= 0.0:
+		_breach_door.trigger_breach_bang()
+		_breach_bang_timer = DOOR_BREACH_BANG_INTERVAL
+	else:
+		_breach_bang_timer -= delta
+
+	_breach_timer += delta
+	if _breach_timer >= _breach_duration:
+		_breach_door.force_open_by_breach()
+		_resume_after_breach()
+
+
+func _resume_after_breach() -> void:
+	var resume := _pre_breach_state
+	_breach_door = null
+	if resume == AIState.CHASE and _chase_target_peer_id > 0:
+		current_state = AIState.CHASE
+		_state_timer = 0.0
+		_lost_los_timer = 0.0
+		_repath_timer = 0.0
+		_apply_visuals(0.0)
+	elif resume == AIState.INVESTIGATE_NOISE:
+		current_state = AIState.INVESTIGATE_NOISE
+		_state_timer = 0.0
+		_set_nav_target(_active_noise_origin)
+		_apply_visuals(0.0)
+	elif resume == AIState.RETREAT:
+		current_state = AIState.RETREAT
+		_state_timer = _pre_breach_state_timer + _breach_timer
+		_apply_visuals(0.0)
+	else:
+		change_state(AIState.PATROL)
+
+
+func _check_blocking_door() -> bool:
+	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
+	if doors_root == null:
+		return false
+	var move_dir := Vector3(velocity.x, 0.0, velocity.z)
+	if move_dir.length_squared() < 0.04 and nav_agent != null:
+		var next_p := nav_agent.get_next_path_position()
+		move_dir = Vector3(next_p.x - global_position.x, 0.0, next_p.z - global_position.z)
+	if move_dir.length_squared() < 0.01:
+		return false
+	move_dir = move_dir.normalized()
+
+	for child in doors_root.get_children():
+		if not (child is FacilityDoor):
+			continue
+		var door := child as FacilityDoor
+		if door.is_open:
+			continue
+		var to_door := Vector3(door.global_position.x - global_position.x, 0.0, door.global_position.z - global_position.z)
+		var dist := to_door.length()
+		if dist > DOOR_DETECT_RADIUS or dist < 0.05:
+			continue
+		if move_dir.dot(to_door / dist) < 0.05:
+			continue
+		if door.is_locked:
+			if current_state == AIState.PATROL:
+				_pick_next_patrol_waypoint()
+			else:
+				change_state(AIState.PATROL)
+			return true
+		_pre_breach_state = current_state
+		_pre_breach_state_timer = _state_timer
+		_breach_door = door
+		_breach_duration = DOOR_BREACH_DURATION_CHASE if current_state == AIState.CHASE else DOOR_BREACH_DURATION_PATROL
+		change_state(AIState.BREACHING_DOOR)
+		return true
+	return false
+
+
+func _is_player_hidden_safely(p: Character) -> bool:
+	if p == null or not p.is_hiding:
+		return false
+	var rm := _get_round_manager()
+	var locker := rm.get_locker_by_id(p.hiding_locker_id) if rm != null else null
+	if locker != null and locker.entered_seen_by_enemy:
+		return false
+	var fl := _get_shared_flashlight()
+	var p_id := str(p.name).to_int()
+	if fl != null and fl.holder_peer_id == p_id and fl.is_on and fl.battery > 0.0:
+		return false
+	return true
 
 
 func _steer_toward_nav(speed: float, delta: float) -> void:
@@ -499,6 +654,16 @@ func _find_detectable_player() -> Character:
 			continue
 		if round_mgr != null and round_mgr.is_position_in_safe_zone(p.global_position):
 			continue
+		if p.is_hiding:
+			if _is_player_hidden_safely(p):
+				continue
+			var locker := round_mgr.get_locker_by_id(p.hiding_locker_id) if round_mgr != null else null
+			var check_pos := locker.get_exit_position() if locker != null else p.global_position
+			var h_dist := global_position.distance_to(check_pos)
+			if h_dist <= DETECT_RANGE_LIT and h_dist < best_dist and _has_los_to_point(check_pos + Vector3(0.0, 1.35, 0.0), p.get_rid()):
+				best_dist = h_dist
+				best_player = p
+			continue
 		var dist := global_position.distance_to(p.global_position)
 		var detect_range := DETECT_RANGE_DARK
 		if fl != null and fl.is_on and fl.battery > 0.0:
@@ -513,6 +678,20 @@ func _find_detectable_player() -> Character:
 			best_player = p
 
 	return best_player
+
+
+func _has_los_to_point(target_pos: Vector3, extra_exclude_rid: RID = RID()) -> bool:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return false
+	var excludes: Array[RID] = [get_rid()]
+	if extra_exclude_rid.is_valid():
+		excludes.append(extra_exclude_rid)
+	var query := PhysicsRayQueryParameters3D.create(get_head_global_position(), target_pos)
+	query.collision_mask = 2
+	query.collide_with_areas = false
+	query.exclude = excludes
+	return space.intersect_ray(query).is_empty()
 
 
 func _has_line_of_sight(player: Character) -> bool:
@@ -556,6 +735,8 @@ func _try_attack_player(player: Character) -> void:
 	if current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT:
 		return
 	if player == null or player.is_downed:
+		return
+	if _is_player_hidden_safely(player):
 		return
 	var round_mgr := _get_round_manager()
 	if round_mgr == null or round_mgr.round_state != RoundManager.RoundState.PLAYING:
@@ -662,6 +843,17 @@ func _apply_visuals(delta: float) -> void:
 			target_r_forearm = Vector3(28.0 + absf(stride) * 10.0, 0.0, 0.0)
 			target_head_rot = Vector3(-6.0, 0.0, 0.0)
 			eye_energy = 2.0
+		AIState.BREACHING_DOOR:
+			_anim_time += delta * 14.0
+			var slam := absf(sin(_anim_time))
+			target_root_pos = Vector3(0.0, 0.03 * slam, -0.14 * slam)
+			target_spine_rot = Vector3(22.0 + 10.0 * slam, 0.0, sin(_anim_time * 0.5) * 4.0)
+			target_l_arm = Vector3(88.0 + 25.0 * slam, 0.0, -10.0)
+			target_r_arm = Vector3(88.0 + 25.0 * slam, 0.0, 10.0)
+			target_l_forearm = Vector3(32.0, 0.0, 0.0)
+			target_r_forearm = Vector3(32.0, 0.0, 0.0)
+			target_head_rot = Vector3(-14.0, 0.0, 0.0)
+			eye_energy = 2.4
 		_:
 			var speed_mult := 5.8 if current_state == AIState.INVESTIGATE_NOISE else 3.8
 			_anim_time += delta * speed_mult
