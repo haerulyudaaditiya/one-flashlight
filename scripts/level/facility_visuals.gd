@@ -178,26 +178,26 @@ func _apply_procedural_materials() -> void:
 		return
 
 	# Floors (distinct PBR surface response per area; damp concrete reflects flashlight beams)
-	var floor_elevator := _make_pbr_material("rusty_metal", Color(0.82, 0.78, 0.70), 0.68, 0.78, 1.1, 0.42)
+	var floor_elevator := _make_pbr_material("rusty_metal", Color(0.82, 0.78, 0.70), 0.68, 0.24, 1.1, 0.42)
 	var floor_hallway := _make_pbr_material("industrial_floor", Color(0.76, 0.80, 0.84), 0.58, 0.05, 1.2, 0.38)
 	var floor_storage := _make_pbr_material("industrial_floor", Color(0.84, 0.76, 0.68), 0.58, 0.05, 1.2, 0.38)
-	var floor_server := _make_pbr_material("rusty_metal", Color(0.55, 0.64, 0.76), 0.55, 0.80, 1.1, 0.45)
+	var floor_server := _make_pbr_material("rusty_metal", Color(0.55, 0.64, 0.76), 0.55, 0.26, 1.1, 0.45)
 	var floor_office := _make_pbr_material("office_floor", Color(0.78, 0.82, 0.78), 0.68, 0.04, 1.25, 0.45)
 	var floor_lab := _make_pbr_material("office_floor", Color(0.62, 0.74, 0.66), 0.64, 0.08, 1.25, 0.45)
-	var floor_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.74, 0.72, 1.2, 0.46)
-	var floor_generator := _make_pbr_material("industrial_floor", Color(0.46, 0.50, 0.52), 0.16, 0.38, 1.15, 0.42)
+	var floor_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.74, 0.20, 1.2, 0.46)
+	var floor_generator := _make_pbr_material("industrial_floor", Color(0.46, 0.50, 0.52), 0.16, 0.22, 1.15, 0.42)
 	var floor_cctv := _make_pbr_material("office_floor", Color(0.54, 0.62, 0.68), 0.52, 0.12, 1.15, 0.44)
-	var floor_catwalk := _make_pbr_material("rusty_metal", Color(0.48, 0.52, 0.56), 0.56, 0.82, 1.2, 0.52)
+	var floor_catwalk := _make_pbr_material("rusty_metal", Color(0.48, 0.52, 0.56), 0.56, 0.28, 1.2, 0.52)
 	var floor_director := _make_pbr_material("office_floor", Color(0.64, 0.56, 0.48), 0.42, 0.10, 1.1, 0.46)
 
 	# Walls (world-triplanar PBR prevents stretching on CSG boxes)
-	var wall_elevator := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.75, 0.72, 1.15, 0.38)
+	var wall_elevator := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.75, 0.24, 1.15, 0.38)
 	var wall_hallway := _make_pbr_material("concrete_walls", Color(0.72, 0.76, 0.80), 0.88, 0.04, 1.35, 0.34)
 	var wall_storage := _make_pbr_material("concrete_walls", Color(0.82, 0.72, 0.64), 0.88, 0.04, 1.35, 0.34)
-	var wall_server := _make_pbr_material("rusty_metal", Color(0.46, 0.54, 0.66), 0.70, 0.75, 1.2, 0.38)
+	var wall_server := _make_pbr_material("rusty_metal", Color(0.46, 0.54, 0.66), 0.70, 0.26, 1.2, 0.38)
 	var wall_office := _make_pbr_material("concrete_walls", Color(0.70, 0.76, 0.72), 0.88, 0.04, 1.35, 0.34)
 	var wall_lab := _make_pbr_material("concrete_walls", Color(0.56, 0.68, 0.60), 0.84, 0.06, 1.35, 0.36)
-	var wall_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.74, 1.25, 0.42)
+	var wall_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.20, 1.25, 0.42)
 	var wall_generator := _make_pbr_material("concrete_walls", Color(0.52, 0.50, 0.46), 0.74, 0.22, 1.4, 0.32)
 	var wall_director := _make_pbr_material("concrete_walls", Color(0.58, 0.56, 0.52), 0.72, 0.16, 1.2, 0.38)
 	var mat_glass := StandardMaterial3D.new()
@@ -297,7 +297,7 @@ func _apply_prop_materials() -> void:
 	if props == null:
 		return
 
-	var mat_rack := _make_pbr_material("rusty_metal", Color(0.62, 0.56, 0.48), 0.78, 0.70, 1.1, 0.65)
+	var mat_rack := _make_pbr_material("rusty_metal", Color(0.62, 0.56, 0.48), 0.78, 0.26, 1.1, 0.65)
 	var mat_srv := StandardMaterial3D.new()
 	mat_srv.albedo_texture = _tex_server_rack()
 	mat_srv.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

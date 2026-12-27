@@ -29,9 +29,9 @@ const SLAP_MAX_EMERGENCY_BOOSTS: int = 3
 const GLITCH_IMPACT_SPEED: float = 5.0
 const DOCK_CHARGE_RADIUS: float = 2.2
 const DOCK_HOLDER_RADIUS: float = 3.2
-const BASE_SPOT_ENERGY: float = 5.2
-const BASE_HOTSPOT_ENERGY: float = 2.2
-const BASE_FILL_ENERGY: float = 0.25
+const BASE_SPOT_ENERGY: float = 7.8
+const BASE_HOTSPOT_ENERGY: float = 3.2
+const BASE_FILL_ENERGY: float = 1.25
 const FALLBACK_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 
 @export var holder_peer_id: int = 0:

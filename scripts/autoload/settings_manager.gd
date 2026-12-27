@@ -10,6 +10,7 @@ signal profile_changed
 enum GraphicsQuality { HIGH = 0, MEDIUM = 1, LOW = 2 }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
+const CONFIG_VERSION: int = 2
 
 const DEFAULT_MASTER_VOLUME: float = 0.85
 const DEFAULT_BGM_VOLUME: float = 0.70
@@ -101,6 +102,10 @@ func load_settings() -> void:
 	suit_color_id = clampi(int(cfg.get_value("profile", "suit_color_id", DEFAULT_SUIT_COLOR_ID)), 0, SUIT_PRESETS.size() - 1)
 	headgear_id = clampi(int(cfg.get_value("profile", "headgear_id", DEFAULT_HEADGEAR_ID)), 0, HEADGEAR_NAMES.size() - 1)
 	division_id = clampi(int(cfg.get_value("profile", "division_id", DEFAULT_DIVISION_ID)), 0, DIVISION_NAMES.size() - 1)
+	var cfg_version := int(cfg.get_value("meta", "config_version", 1))
+	if cfg_version < CONFIG_VERSION:
+		brightness = DEFAULT_BRIGHTNESS
+		save_settings()
 
 
 func save_settings() -> Error:
@@ -117,6 +122,7 @@ func save_settings() -> Error:
 	cfg.set_value("profile", "suit_color_id", suit_color_id)
 	cfg.set_value("profile", "headgear_id", headgear_id)
 	cfg.set_value("profile", "division_id", division_id)
+	cfg.set_value("meta", "config_version", CONFIG_VERSION)
 	return cfg.save(SETTINGS_PATH)
 
 
