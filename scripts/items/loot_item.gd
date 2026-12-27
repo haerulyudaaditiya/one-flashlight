@@ -94,6 +94,12 @@ func _physics_process(_delta: float) -> void:
 			force_drop(global_position)
 			return
 		global_position = holder.global_position + Vector3(0.0, 0.8, 0.0)
+	elif carrier_peer_id == -1:
+		var gremlin := get_node_or_null("/root/Level/Environment/EnemyContainer/Gremlin") as Gremlin
+		if gremlin == null:
+			force_drop(global_position)
+			return
+		global_transform = gremlin.get_carry_socket_transform()
 	elif global_position.y < -5.0:
 		var reset_xform := Transform3D(Basis.IDENTITY, FALLBACK_POS)
 		global_transform = reset_xform
@@ -105,12 +111,17 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server() and carrier_peer_id == 0:
-		var t := minf(1.0, delta * 18.0)
-		global_position = global_position.lerp(synced_position, t)
-		var cur_basis := global_transform.basis.orthonormalized()
-		var target_basis := Basis.from_euler(synced_rotation).orthonormalized()
-		global_transform.basis = cur_basis.slerp(target_basis, t)
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		if carrier_peer_id == -1:
+			var gremlin := get_node_or_null("/root/Level/Environment/EnemyContainer/Gremlin") as Gremlin
+			if gremlin != null:
+				global_transform = gremlin.get_carry_socket_transform()
+		elif carrier_peer_id == 0:
+			var t := minf(1.0, delta * 18.0)
+			global_position = global_position.lerp(synced_position, t)
+			var cur_basis := global_transform.basis.orthonormalized()
+			var target_basis := Basis.from_euler(synced_rotation).orthonormalized()
+			global_transform.basis = cur_basis.slerp(target_basis, t)
 
 
 func _apply_tier_visuals() -> void:
@@ -130,12 +141,13 @@ func _apply_tier_visuals() -> void:
 
 
 func _apply_carrier_state() -> void:
-	var carried := carrier_peer_id > 0
+	var carried_by_player := carrier_peer_id > 0
+	var held_any := carrier_peer_id != 0
 	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	visible = not carried
-	freeze = carried if is_server_side else true
+	visible = not carried_by_player
+	freeze = held_any if is_server_side else true
 	if collision_shape:
-		collision_shape.set_deferred("disabled", carried)
+		collision_shape.set_deferred("disabled", held_any)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -160,6 +172,26 @@ func request_pickup() -> void:
 	_apply_carrier_state()
 	holder.sync_carry_state.rpc(loot_name, score_value, is_heavy())
 	_sync_loot_state.rpc(tier, loot_name, score_value, carrier_peer_id)
+
+
+func steal_by_gremlin() -> bool:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return false
+	if carrier_peer_id != 0:
+		return false
+	carrier_peer_id = -1
+	_apply_carrier_state()
+	if multiplayer.has_multiplayer_peer():
+		_sync_loot_state.rpc(tier, loot_name, score_value, carrier_peer_id)
+	return true
+
+
+func drop_from_gremlin(drop_pos: Vector3) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	if carrier_peer_id != -1:
+		return
+	force_drop(drop_pos)
 
 
 func force_drop(drop_pos: Vector3) -> void:

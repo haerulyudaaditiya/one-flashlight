@@ -14,6 +14,8 @@ const SURGE_LIGHT_NAMES: Array[String] = [
 
 var events_triggered: int = 0
 var last_event_type: StringName = &""
+var _min_interval: float = MIN_INTERVAL
+var _max_interval: float = MAX_INTERVAL
 
 var _event_timer: float = 28.0
 
@@ -22,8 +24,18 @@ func _enter_tree() -> void:
 	set_multiplayer_authority(1)
 
 
-func reset_for_new_round() -> void:
-	_event_timer = randf_range(MIN_INTERVAL, MAX_INTERVAL)
+func reset_for_new_round(shift_num: int = 1) -> void:
+	match shift_num:
+		2:
+			_min_interval = 18.0
+			_max_interval = 32.0
+		3:
+			_min_interval = 12.0
+			_max_interval = 22.0
+		_:
+			_min_interval = MIN_INTERVAL
+			_max_interval = MAX_INTERVAL
+	_event_timer = randf_range(_min_interval, _max_interval)
 	events_triggered = 0
 	last_event_type = &""
 	var fv := _get_facility_visuals()
@@ -47,7 +59,7 @@ func _physics_process(delta: float) -> void:
 	if _event_timer <= 0.0:
 		var anchor: Character = outside_players[randi() % outside_players.size()]
 		trigger_random_scare(anchor)
-		_event_timer = randf_range(MIN_INTERVAL, MAX_INTERVAL)
+		_event_timer = randf_range(_min_interval, _max_interval)
 
 
 func trigger_random_scare(anchor_player: Character = null) -> StringName:

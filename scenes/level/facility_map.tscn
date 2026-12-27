@@ -196,6 +196,28 @@ emission_energy_multiplier = 0.6
 material = SubResource("Mat_Charging")
 size = Vector3(0.8, 1.2, 1)
 
+[sub_resource type="StandardMaterial3D" id="Mat_UpgradeCabinet"]
+albedo_color = Color(0.11, 0.14, 0.18, 1)
+metallic = 0.72
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_UpgradeScreen"]
+albedo_color = Color(0.22, 0.85, 1, 1)
+emission_enabled = true
+emission = Color(0.22, 0.85, 1, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_UpgradeCabinet"]
+material = SubResource("Mat_UpgradeCabinet")
+size = Vector3(0.9, 1.6, 0.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_UpgradeScreen"]
+material = SubResource("Mat_UpgradeScreen")
+size = Vector3(0.68, 0.42, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_UpgradeTerminal"]
+size = Vector3(1.0, 1.7, 0.6)
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_ChargingDock"]
 size = Vector3(0.8, 1.2, 1)
 
@@ -2337,6 +2359,29 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -17.72, 1.45, -14.2)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("8_86lr4")
+
+[node name="UpgradeTerminal" type="StaticBody3D" parent="Markers/Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 0.8, 17.2)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Markers/Interactables/UpgradeTerminal"]
+mesh = SubResource("BoxMesh_UpgradeCabinet")
+
+[node name="Screen" type="MeshInstance3D" parent="Markers/Interactables/UpgradeTerminal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, -0.23)
+mesh = SubResource("BoxMesh_UpgradeScreen")
+
+[node name="Collision" type="CollisionShape3D" parent="Markers/Interactables/UpgradeTerminal"]
+shape = SubResource("BoxShape3D_UpgradeTerminal")
+
+[node name="Label" type="Label3D" parent="Markers/Interactables/UpgradeTerminal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, 0)
+billboard = 1
+modulate = Color(0.55, 0.92, 1, 1)
+text = "TERMINAL UPGRADE"
+font_size = 22
+outline_size = 6
 
 [node name="LoreNotes" type="Node3D" parent="Markers" unique_id=2066488672]
 

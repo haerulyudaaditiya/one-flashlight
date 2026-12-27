@@ -239,6 +239,12 @@ func _physics_process(delta: float) -> void:
 			force_drop_from_peer(holder_peer_id)
 			return
 		global_transform = holder.hand_pivot.global_transform
+	elif holder_peer_id == -1:
+		var gremlin := _get_gremlin()
+		if gremlin == null:
+			drop_from_gremlin(global_position)
+			return
+		global_transform = gremlin.get_carry_socket_transform()
 	elif global_position.y < -5.0:
 		var reset_xform := Transform3D(Basis.IDENTITY, FALLBACK_SPAWN_POS)
 		global_transform = reset_xform
@@ -278,7 +284,11 @@ func _physics_process(delta: float) -> void:
 		if battery > FLICKER_THRESHOLD and is_glitched:
 			is_glitched = false
 	elif is_on:
-		battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * delta)
+		var drain_mult := 1.0
+		var rm := get_node_or_null("/root/Level/RoundManager") as RoundManager
+		if rm != null:
+			drain_mult = rm.get_flashlight_drain_multiplier()
+		battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * drain_mult * delta)
 		if battery <= 0.0:
 			is_on = false
 
@@ -297,6 +307,10 @@ func _process(delta: float) -> void:
 			var holder := _get_holder_player()
 			if holder != null and holder.hand_pivot != null:
 				global_transform = holder.hand_pivot.global_transform
+		elif holder_peer_id == -1:
+			var gremlin := _get_gremlin()
+			if gremlin != null:
+				global_transform = gremlin.get_carry_socket_transform()
 		else:
 			var t := minf(1.0, delta * 20.0)
 			global_position = global_position.lerp(synced_position, t)
@@ -325,7 +339,7 @@ func _process(delta: float) -> void:
 
 
 func _apply_physics_mode() -> void:
-	var is_held := holder_peer_id > 0
+	var is_held := holder_peer_id != 0
 	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
 	freeze = is_held if is_server_side else true
 	if collision_shape:
@@ -648,6 +662,46 @@ func _resolve_sender_id() -> int:
 	if sender == 0 and multiplayer.is_server():
 		return multiplayer.get_unique_id()
 	return sender
+
+
+func steal_by_gremlin() -> bool:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return false
+	if holder_peer_id != 0:
+		return false
+	holder_peer_id = -1
+	_charging_peer_id = 0
+	is_charging = false
+	_pending_throw_transform = null
+	_apply_physics_mode()
+	if multiplayer.has_multiplayer_peer():
+		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	return true
+
+
+func drop_from_gremlin(drop_pos: Vector3) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	if holder_peer_id != -1:
+		return
+	var final_pos := drop_pos + Vector3(0.0, 0.55, 0.0)
+	var drop_xform := Transform3D(Basis.IDENTITY, final_pos)
+	holder_peer_id = 0
+	_charging_peer_id = 0
+	is_charging = false
+	_apply_physics_mode()
+	global_transform = drop_xform
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_pending_throw_transform = drop_xform
+	_pending_throw_impulse = Vector3(randf_range(-0.6, 0.6), 1.4, randf_range(-0.6, 0.6))
+	_pending_throw_torque = Vector3(0.6, 0.2, 0.6)
+	if multiplayer.has_multiplayer_peer():
+		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+
+
+func _get_gremlin() -> Gremlin:
+	return get_node_or_null("/root/Level/Environment/EnemyContainer/Gremlin") as Gremlin
 
 
 func _get_holder_player() -> Character:

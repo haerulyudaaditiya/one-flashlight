@@ -2,6 +2,10 @@ class_name GameHUD
 extends CanvasLayer
 
 signal play_again_pressed
+signal next_shift_pressed
+signal upgrade_shop_pressed
+signal upgrade_buy_requested(upgrade_id: String)
+signal upgrade_shop_closed
 signal end_main_menu_pressed
 signal lore_modal_closed
 
@@ -16,9 +20,12 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var stamina_bar: ProgressBar = get_node_or_null("Root/BatteryPanel/Margin/VBox/StaminaBar") as ProgressBar
 @onready var percent_label: Label = $Root/BatteryPanel/Margin/VBox/Row/PercentLabel
 @onready var score_label: Label = $Root/ScorePanel/Margin/VBox/ScoreLabel
+@onready var shift_credits_label: Label = get_node_or_null("Root/ScorePanel/Margin/VBox/ShiftCreditsLabel") as Label
 @onready var timer_label: Label = $Root/ScorePanel/Margin/VBox/TimerLabel
 @onready var carry_label: Label = $Root/ScorePanel/Margin/VBox/CarryLabel
 @onready var intel_label: Label = get_node_or_null("Root/ScorePanel/Margin/VBox/IntelLabel") as Label
+@onready var flare_label: Label = get_node_or_null("Root/BatteryPanel/Margin/VBox/GadgetRow/FlareLabel") as Label
+@onready var radar_label: Label = get_node_or_null("Root/BatteryPanel/Margin/VBox/GadgetRow/RadarLabel") as Label
 @onready var radio_banner: Control = get_node_or_null("Root/RadioBanner") as Control
 @onready var radio_body: Label = get_node_or_null("Root/RadioBanner/Margin/VBox/RadioBody") as Label
 @onready var lore_modal: ColorRect = get_node_or_null("Root/LoreModal") as ColorRect
@@ -42,6 +49,9 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var titles_panel: Control = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel") as Control
 @onready var titles_label: Label = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin/TitlesLabel") as Label
 @onready var play_again_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/PlayAgainButton
+@onready var next_shift_button: Button = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/NextShiftButton") as Button
+@onready var upgrade_shop_button: Button = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/UpgradeShopButton") as Button
+@onready var upgrade_shop_modal: UpgradeShopModal = get_node_or_null("Root/UpgradeShopModal") as UpgradeShopModal
 @onready var end_main_menu_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/MainMenuButton
 
 
@@ -75,6 +85,13 @@ func _ready() -> void:
 		stamina_bar.add_theme_stylebox_override("fill", _stamina_fill_style)
 	if play_again_button:
 		play_again_button.pressed.connect(func() -> void: play_again_pressed.emit())
+	if next_shift_button:
+		next_shift_button.pressed.connect(func() -> void: next_shift_pressed.emit())
+	if upgrade_shop_button:
+		upgrade_shop_button.pressed.connect(func() -> void: upgrade_shop_pressed.emit())
+	if upgrade_shop_modal:
+		upgrade_shop_modal.buy_requested.connect(func(id: String) -> void: upgrade_buy_requested.emit(id))
+		upgrade_shop_modal.closed.connect(func() -> void: upgrade_shop_closed.emit())
 	if end_main_menu_button:
 		end_main_menu_button.pressed.connect(func() -> void: end_main_menu_pressed.emit())
 	if lore_close_button:
@@ -99,8 +116,29 @@ func update_hud(
 	intel_total: int = 5,
 	needs_slap: bool = false,
 	stamina: float = 100.0,
-	is_exhausted: bool = false
+	is_exhausted: bool = false,
+	shift_num: int = 1,
+	max_shifts: int = 3,
+	credits: int = 0,
+	flares: int = 0,
+	has_radar: bool = false,
+	radar_dist: float = -1.0
 ) -> void:
+	if shift_credits_label:
+		shift_credits_label.text = "SHIFT %d/%d  |  KREDIT: %d" % [shift_num, max_shifts, credits]
+	if flare_label:
+		flare_label.text = "[F] Flare: %d" % flares
+		flare_label.modulate = Color(0.5, 1.0, 0.62, 1.0) if flares > 0 else Color(0.56, 0.60, 0.65, 0.72)
+	if radar_label:
+		radar_label.visible = has_radar
+		if has_radar:
+			if radar_dist >= 0.0:
+				radar_label.text = "RADAR: %.1fm" % radar_dist
+				var rp := 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.015)
+				radar_label.modulate = Color(1.0, 0.84, 0.25, rp)
+			else:
+				radar_label.text = "RADAR: JAUH"
+				radar_label.modulate = Color(0.65, 0.76, 0.82, 0.8)
 	if stamina_bar:
 		var clamped_stam := clampf(stamina, 0.0, 100.0)
 		var show_stam := clamped_stam < 99.5 or is_exhausted
@@ -345,7 +383,12 @@ func show_end_round(
 	can_retry: bool,
 	intel_count: int = 0,
 	intel_total: int = 5,
-	funny_titles: Array = []
+	funny_titles: Array = [],
+	is_inter_shift: bool = false,
+	shift_num: int = 1,
+	max_shifts: int = 3,
+	credits_earned: int = 0,
+	total_credits: int = 0
 ) -> void:
 	if end_round_overlay == null:
 		return
@@ -360,23 +403,37 @@ func show_end_round(
 	if glitch_warning_label:
 		glitch_warning_label.visible = false
 	if end_title_label:
-		end_title_label.text = "SHIFT SELESAI!" if is_victory else "SHIFT GAGAL"
-		end_title_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if is_victory else Color(1.0, 0.35, 0.32, 1.0)
+		if is_victory and is_inter_shift:
+			end_title_label.text = "SHIFT %d/%d SELESAI!" % [shift_num, max_shifts]
+			end_title_label.modulate = Color(0.45, 0.92, 1.0, 1.0)
+		elif is_victory:
+			end_title_label.text = "KONTRAK PROYEK B-04 SELESAI!"
+			end_title_label.modulate = Color(0.45, 1.0, 0.55, 1.0)
+		else:
+			end_title_label.text = "SHIFT GAGAL"
+			end_title_label.modulate = Color(1.0, 0.35, 0.32, 1.0)
 	if end_summary_label:
 		var narrative := (
-			"\"DISPATCH: Kuota tercapai. Kerja bagus Unit 04 — bonus kalian sedang dipotong biaya baterai.\""
-			if is_victory
-			else "\"SINYAL TERPUTUS — Kontrak Unit 04 dihentikan. Mengirim regu pengganti...\""
+			"\"DISPATCH: Shift %d tuntas. Siapkan perlengkapan di Terminal Upgrade sebelum Shift %d.\"" % [shift_num, shift_num + 1]
+			if (is_victory and is_inter_shift)
+			else (
+				"\"DISPATCH: Kuota tercapai. Kerja bagus Unit 04 — bonus kalian sedang dipotong biaya baterai.\""
+				if is_victory
+				else "\"SINYAL TERPUTUS — Kontrak Unit 04 dihentikan. Mengirim regu pengganti...\""
+			)
 		)
-		end_summary_label.text = "%s\n\nSkor: %d / %d\nLog Insiden: %d / %d\nWaktu Ronde: %s" % [
-			narrative, score, quota, intel_count, intel_total, _format_time(round_time)
+		var credit_line := ""
+		if is_victory:
+			credit_line = "\nKredit Diterima: +%d  (Total: %d)" % [credits_earned, total_credits]
+		end_summary_label.text = "%s\n\nSkor: %d / %d%s\nLog Insiden: %d / %d\nWaktu Ronde: %s" % [
+			narrative, score, quota, credit_line, intel_count, intel_total, _format_time(round_time)
 		]
 	if titles_panel and titles_label:
 		if funny_titles.is_empty():
 			titles_panel.visible = false
 			titles_label.text = ""
 		else:
-			var lines: PackedStringArray = ["PENGHARGAAN SHIFT"]
+			var lines: PackedStringArray = ["PENGHARGAAN SHIFT" if is_inter_shift else "PENGHARGAAN KONTRAK"]
 			for item in funny_titles:
 				if item is Dictionary:
 					var t := str(item.get("title", ""))
@@ -388,12 +445,37 @@ func show_end_round(
 						lines.append("%s: %s (%s)" % [t, n, d])
 			titles_label.text = "\n".join(lines)
 			titles_panel.visible = true
+	if upgrade_shop_button:
+		upgrade_shop_button.visible = is_victory and is_inter_shift
+	if next_shift_button:
+		next_shift_button.visible = is_victory and is_inter_shift and can_retry
 	if play_again_button:
-		play_again_button.visible = can_retry
-		if can_retry:
-			play_again_button.grab_focus()
-		elif end_main_menu_button:
-			end_main_menu_button.grab_focus()
+		play_again_button.visible = (not is_inter_shift) and can_retry
+	if is_victory and is_inter_shift and next_shift_button and next_shift_button.visible:
+		next_shift_button.grab_focus()
+	elif play_again_button and play_again_button.visible:
+		play_again_button.grab_focus()
+	elif end_main_menu_button:
+		end_main_menu_button.grab_focus()
+
+
+func open_upgrade_shop(credits: int, upgrades_dict: Dictionary, flares: int) -> void:
+	if upgrade_shop_modal != null:
+		upgrade_shop_modal.open_shop(credits, upgrades_dict, flares)
+
+
+func refresh_upgrade_shop(credits: int, upgrades_dict: Dictionary, flares: int) -> void:
+	if upgrade_shop_modal != null:
+		upgrade_shop_modal.refresh_state(credits, upgrades_dict, flares)
+
+
+func close_upgrade_shop() -> void:
+	if upgrade_shop_modal != null:
+		upgrade_shop_modal.close_shop()
+
+
+func is_upgrade_shop_open() -> bool:
+	return upgrade_shop_modal != null and upgrade_shop_modal.is_shop_open()
 
 
 func hide_end_round() -> void:

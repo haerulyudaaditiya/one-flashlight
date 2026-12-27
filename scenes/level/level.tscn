@@ -58,12 +58,12 @@ player_scene = ExtResource("1_uvcbi")
 
 [node name="ItemMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=150451317]
 unique_name_in_owner = true
-_spawnable_scenes = PackedStringArray("res://scenes/items/shared_flashlight.tscn", "res://scenes/items/loot_item.tscn")
+_spawnable_scenes = PackedStringArray("res://scenes/items/shared_flashlight.tscn", "res://scenes/items/loot_item.tscn", "res://scenes/items/glowstick_flare.tscn")
 spawn_path = NodePath("../Environment/ItemContainer")
 
 [node name="EnemyMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=150451318]
 unique_name_in_owner = true
-_spawnable_scenes = PackedStringArray("res://scenes/enemies/shy_stalker.tscn")
+_spawnable_scenes = PackedStringArray("res://scenes/enemies/shy_stalker.tscn", "res://scenes/enemies/gremlin.tscn")
 spawn_path = NodePath("../Environment/EnemyContainer")
 
 [node name="Environment" type="Node3D" parent="." unique_id=523076069]

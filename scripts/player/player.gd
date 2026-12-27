@@ -695,6 +695,10 @@ func _handle_flashlight_and_interact() -> void:
 			locker.request_toggle_hide.rpc_id(1)
 		elif target is PowerBreaker:
 			(target as PowerBreaker).request_activate.rpc_id(1)
+		elif target is Gremlin:
+			(target as Gremlin).request_shoo.rpc_id(1)
+		elif target is Area3D and (target as Area3D).get_parent() is Gremlin:
+			((target as Area3D).get_parent() as Gremlin).request_shoo.rpc_id(1)
 		elif target is LootItem and carried_loot_name.is_empty():
 			(target as LootItem).request_pickup.rpc_id(1)
 		elif target is LoreNote and round_mgr != null:
@@ -705,6 +709,10 @@ func _handle_flashlight_and_interact() -> void:
 			round_mgr.request_collect_lore_note.rpc_id(1, note.note_id)
 		elif target is Node and (target as Node).name == &"LootDepositBox" and round_mgr != null:
 			round_mgr.request_deposit_loot.rpc_id(1)
+		elif target is Node and (target as Node).name == &"UpgradeTerminal":
+			var lvl := get_node_or_null("/root/Level")
+			if lvl != null and lvl.has_method("open_upgrade_shop"):
+				lvl.open_upgrade_shop()
 		elif target is Node and (target as Node).name == &"ExtractButton" and round_mgr != null:
 			round_mgr.request_extract.rpc_id(1)
 
@@ -716,6 +724,11 @@ func _handle_flashlight_and_interact() -> void:
 
 	if Input.is_action_just_pressed("panic_ping") and round_mgr != null:
 		round_mgr.request_panic_ping.rpc_id(1)
+
+	if Input.is_action_just_pressed("throw_flare") and round_mgr != null and round_mgr.flare_count > 0:
+		var flare_cam := get_camera()
+		if flare_cam != null:
+			round_mgr.request_throw_flare.rpc_id(1, flare_cam.global_position, -flare_cam.global_transform.basis.z.normalized())
 
 	if is_holder and Input.is_action_just_pressed("throw_flashlight"):
 		var cam := get_camera()
@@ -773,6 +786,8 @@ func get_interact_prompt() -> String:
 		if brk.is_activated:
 			return "Power Breaker Aktif (Lab B-04 Terbuka)"
 		return "[E] Nyalakan Power Breaker Lab B-04"
+	if target is Gremlin or (target is Area3D and (target as Area3D).get_parent() is Gremlin):
+		return "[E] Usir Gremlin!"
 	if target is Area3D and (target as Area3D).name == &"ReviveArea":
 		var downed_player := (target as Area3D).get_parent() as Character
 		if downed_player != null and downed_player.is_downed and downed_player != self:
@@ -803,6 +818,8 @@ func get_interact_prompt() -> String:
 			if not carried_loot_name.is_empty():
 				return "[E] Setor %s (+%d)" % [carried_loot_name, carried_loot_value]
 			return "Bawa loot ke sini untuk setor"
+		if tname == &"UpgradeTerminal":
+			return "[E] Buka Terminal Upgrade"
 		if tname == &"ExtractButton" and round_mgr != null:
 			if round_mgr.current_score < round_mgr.quota_score:
 				return "Kuota belum tercapai (%d / %d)" % [round_mgr.current_score, round_mgr.quota_score]

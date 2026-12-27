@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game_hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
+[ext_resource type="PackedScene" path="res://scenes/ui/upgrade_shop_modal.tscn" id="4_shop"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.055, 0.065, 0.085, 0.84)
@@ -48,7 +49,7 @@ layout_mode = 1
 offset_left = 20.0
 offset_top = 20.0
 offset_right = 310.0
-offset_bottom = 136.0
+offset_bottom = 148.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -63,7 +64,15 @@ theme_override_constants/margin_bottom = 8
 [node name="VBox" type="VBoxContainer" parent="Root/ScorePanel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
+
+[node name="ShiftCreditsLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.45, 0.9, 1, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 15
+text = "SHIFT 1/3  |  KREDIT: 0"
 
 [node name="ScoreLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
 layout_mode = 2
@@ -99,9 +108,9 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -280.0
-offset_top = 148.0
+offset_top = 160.0
 offset_right = 280.0
-offset_bottom = 236.0
+offset_bottom = 248.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
@@ -197,8 +206,8 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 20.0
-offset_top = -98.0
-offset_right = 276.0
+offset_top = -126.0
+offset_right = 290.0
 offset_bottom = -20.0
 grow_vertical = 0
 mouse_filter = 2
@@ -256,6 +265,28 @@ max_value = 100.0
 value = 100.0
 show_percentage = false
 
+[node name="GadgetRow" type="HBoxContainer" parent="Root/BatteryPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="FlareLabel" type="Label" parent="Root/BatteryPanel/Margin/VBox/GadgetRow"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.5, 1, 0.62, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "[F] Flare: 0"
+
+[node name="RadarLabel" type="Label" parent="Root/BatteryPanel/Margin/VBox/GadgetRow"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+modulate = Color(1, 0.84, 0.32, 0.95)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+text = "RADAR: -"
+
 [node name="ControlsHint" type="Label" parent="Root"]
 layout_mode = 1
 anchors_preset = 3
@@ -273,7 +304,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | R: Tampar | Q: Panik | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tampar | F: Flare | Q: Panik | E: Interaksi"
 
 [node name="GlitchWarningLabel" type="Label" parent="Root"]
 visible = false
@@ -471,6 +502,22 @@ layout_mode = 2
 theme_override_constants/separation = 24
 alignment = 1
 
+[node name="UpgradeShopButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
+visible = false
+custom_minimum_size = Vector2(165, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "Terminal Upgrade"
+
+[node name="NextShiftButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
+visible = false
+custom_minimum_size = Vector2(165, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "Lanjut Shift"
+
 [node name="PlayAgainButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
 custom_minimum_size = Vector2(150, 44)
 layout_mode = 2
@@ -484,3 +531,6 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 20
 text = "Menu Utama"
+
+[node name="UpgradeShopModal" parent="Root" instance=ExtResource("4_shop")]
+visible = false

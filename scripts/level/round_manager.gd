@@ -6,12 +6,15 @@ enum RoundState { LOBBY, PLAYING, VICTORY, GAME_OVER }
 signal noise_emitted(origin: Vector3, radius: float, priority: int)
 signal round_state_changed(state: int, score: int, quota: int, round_time: float)
 signal lore_state_changed(collected_count: int, total_count: int)
+signal meta_state_changed(shift: int, credits: int, earned: int, upgrades_dict: Dictionary, flares: int)
 signal panic_ping_received(peer_id: int, nick: String, world_pos: Vector3, duration: float)
 signal damage_flash_requested
 signal jumpscare_requested(victim_peer_id: int)
 
 const LOOT_SCENE: PackedScene = preload("res://scenes/items/loot_item.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://scenes/enemies/shy_stalker.tscn")
+const GREMLIN_SCENE: PackedScene = preload("res://scenes/enemies/gremlin.tscn")
+const FLARE_SCENE: PackedScene = preload("res://scenes/items/glowstick_flare.tscn")
 const FLASHLIGHT_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 const ELEVATOR_ORIGIN: Vector3 = Vector3(0.0, 0.0, 15.0)
 const INTERACT_MAX_DISTANCE: float = 3.5
@@ -23,8 +26,28 @@ const PANIC_PING_COOLDOWN: float = 4.0
 const PANIC_PING_DURATION: float = 5.0
 const PANIC_PING_NOISE_RADIUS: float = 22.0
 const PANIC_PING_NOISE_PRIORITY: int = 3
+const MAX_SHIFTS: int = 3
+const SHIFT_QUOTA_MULTIPLIERS: Array[float] = [1.0, 1.5, 2.0]
+const SHIFT_STALKER_SPEED_MULTS: Array[float] = [1.0, 1.10, 1.15]
+const SHIFT_COMPLETION_BASE_CREDITS: int = 200
+const UPGRADE_CATALOG := {
+	"lithium_battery": {"cost": 300, "one_time": true},
+	"silent_boots": {"cost": 250, "one_time": true},
+	"flare_pack": {"cost": 150, "one_time": false, "flares": 3},
+	"loot_radar": {"cost": 350, "one_time": true},
+}
 
 var round_state: int = RoundState.LOBBY
+var current_shift: int = 1
+var team_credits: int = 0
+var last_shift_credits_earned: int = 0
+var upgrades: Dictionary = {
+	"lithium_battery": false,
+	"silent_boots": false,
+	"loot_radar": false,
+}
+var flare_count: int = 0
+var cumulative_stats: Dictionary = {}
 var current_score: int = 0
 var quota_score: int = 600
 var round_time: float = 0.0
@@ -62,16 +85,42 @@ func _physics_process(delta: float) -> void:
 			_panic_cooldowns[pid_var] = cd
 
 
-func calculate_quota(player_count: int) -> int:
+func calculate_quota(player_count: int, shift_num: int = -1) -> int:
+	var base := 1600
 	match player_count:
 		1:
-			return 600
+			base = 600
 		2:
-			return 1000
+			base = 1000
 		3:
-			return 1300
+			base = 1300
 		_:
-			return 1600
+			base = 1600
+	var s := shift_num if shift_num >= 1 else current_shift
+	var idx := clampi(s - 1, 0, SHIFT_QUOTA_MULTIPLIERS.size() - 1)
+	return int(round(float(base) * SHIFT_QUOTA_MULTIPLIERS[idx]))
+
+
+func is_inter_shift() -> bool:
+	return round_state == RoundState.VICTORY and current_shift < MAX_SHIFTS
+
+
+func is_contract_complete() -> bool:
+	return round_state == RoundState.VICTORY and current_shift >= MAX_SHIFTS
+
+
+func has_upgrade(upgrade_id: String) -> bool:
+	return bool(upgrades.get(upgrade_id, false))
+
+
+func get_heavy_noise_radius() -> float:
+	if has_upgrade("silent_boots"):
+		return LootItem.HEAVY_NOISE_RADIUS * 0.5
+	return LootItem.HEAVY_NOISE_RADIUS
+
+
+func get_flashlight_drain_multiplier() -> float:
+	return 0.6 if has_upgrade("lithium_battery") else 1.0
 
 
 func emit_noise(origin: Vector3, radius: float, priority: int) -> void:
@@ -90,7 +139,7 @@ func request_heavy_footstep_noise() -> void:
 		return
 	var player := _get_player_by_id(sender_id)
 	if player != null:
-		emit_noise(player.global_position, LootItem.HEAVY_NOISE_RADIUS, 2)
+		emit_noise(player.global_position, get_heavy_noise_radius(), 2)
 
 
 func register_player(peer_id: int, nick: String) -> void:
@@ -105,18 +154,47 @@ func register_player(peer_id: int, nick: String) -> void:
 		elif _is_peer_connected(peer_id):
 			_sync_round_state.rpc_id(peer_id, round_state, current_score, quota_score, round_time, player_stats)
 			_sync_lore_state.rpc_id(peer_id, collected_lore_ids)
+		if _is_peer_connected(peer_id):
+			_sync_meta_state.rpc_id(peer_id, current_shift, team_credits, last_shift_credits_earned, upgrades, flare_count, cumulative_stats)
 		_sync_facility_interactables_to_peer(peer_id)
 
 
 func start_new_round() -> void:
 	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return
+	current_shift = 1
+	team_credits = 0
+	last_shift_credits_earned = 0
+	upgrades = {
+		"lithium_battery": false,
+		"silent_boots": false,
+		"loot_radar": false,
+	}
+	flare_count = 0
+	cumulative_stats.clear()
+	collected_lore_ids.clear()
+	_begin_shift(current_shift)
 
+
+@rpc("any_peer", "call_local", "reliable")
+func request_next_shift() -> void:
+	if not multiplayer.is_server():
+		return
+	if _resolve_sender_id() != 1:
+		return
+	if round_state != RoundState.VICTORY or current_shift >= MAX_SHIFTS:
+		return
+	current_shift += 1
+	last_shift_credits_earned = 0
+	_begin_shift(current_shift)
+
+
+func _begin_shift(shift_num: int) -> void:
+	current_shift = clampi(shift_num, 1, MAX_SHIFTS)
 	current_score = 0
 	round_time = 0.0
-	quota_score = calculate_quota(maxi(1, Network.players.size()))
+	quota_score = calculate_quota(maxi(1, Network.players.size()), current_shift)
 	player_stats.clear()
-	collected_lore_ids.clear()
 	_active_revives.clear()
 	_panic_cooldowns.clear()
 	for peer_id in Network.players:
@@ -126,7 +204,7 @@ func start_new_round() -> void:
 	var item_container := get_node_or_null("/root/Level/Environment/ItemContainer")
 	if item_container != null:
 		for child in item_container.get_children():
-			if child is LootItem:
+			if child is LootItem or child is GlowstickFlare:
 				item_container.remove_child(child)
 				child.queue_free()
 		var fl := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
@@ -139,11 +217,62 @@ func start_new_round() -> void:
 	_spawn_or_reset_enemy()
 	var director := get_node_or_null("/root/Level/HorrorDirector") as HorrorDirector
 	if director != null:
-		director.reset_for_new_round()
+		director.reset_for_new_round(current_shift)
 
 	round_state = RoundState.PLAYING
 	_sync_lore_state.rpc(collected_lore_ids)
+	_broadcast_meta_state()
 	_broadcast_round_state()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_buy_upgrade(upgrade_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if not UPGRADE_CATALOG.has(upgrade_id):
+		return
+	var entry: Dictionary = UPGRADE_CATALOG[upgrade_id]
+	var cost := int(entry["cost"])
+	var one_time := bool(entry["one_time"])
+	if one_time and bool(upgrades.get(upgrade_id, false)):
+		return
+	if team_credits < cost:
+		return
+
+	team_credits -= cost
+	if one_time:
+		upgrades[upgrade_id] = true
+	elif upgrade_id == "flare_pack":
+		flare_count += int(entry.get("flares", 3))
+	_broadcast_meta_state()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_throw_flare(throw_origin: Vector3, throw_dir: Vector3) -> void:
+	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
+		return
+	if flare_count <= 0:
+		return
+	var sender_id := _resolve_sender_id()
+	var player := _get_player_by_id(sender_id)
+	if player == null or player.is_downed or player.is_hiding:
+		return
+	var item_container := get_node_or_null("/root/Level/Environment/ItemContainer")
+	if item_container == null:
+		return
+
+	var safe_dir := throw_dir.normalized() if throw_dir.length_squared() > 0.001 else -player.global_transform.basis.z.normalized()
+	var head_anchor := player.global_position + Vector3(0.0, 1.35, 0.0)
+	var safe_origin := throw_origin if throw_origin.distance_to(head_anchor) <= 1.6 else head_anchor
+	var spawn_pos := safe_origin + safe_dir * 0.42
+	var up_vec := Vector3.UP if absf(safe_dir.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
+
+	flare_count -= 1
+	var flare := FLARE_SCENE.instantiate() as GlowstickFlare
+	flare.name = "GlowstickFlare_%d" % Time.get_ticks_msec()
+	item_container.add_child(flare, true)
+	flare.launch_from(Transform3D(Basis.looking_at(safe_dir, up_vec), spawn_pos), safe_dir)
+	_broadcast_meta_state()
 
 
 func _reset_players_to_spawn() -> void:
@@ -460,8 +589,51 @@ func request_extract() -> void:
 	if not are_all_alive_players_in_safe_zone():
 		return
 
+	_accumulate_cumulative_stats()
+	last_shift_credits_earned = SHIFT_COMPLETION_BASE_CREDITS + maxi(0, current_score - quota_score)
+	team_credits += last_shift_credits_earned
 	round_state = RoundState.VICTORY
+	_broadcast_meta_state()
 	_broadcast_round_state()
+
+
+func _accumulate_cumulative_stats() -> void:
+	for pid_var in player_stats.keys():
+		var src: Dictionary = player_stats[pid_var]
+		if not cumulative_stats.has(pid_var):
+			cumulative_stats[pid_var] = src.duplicate(true)
+			continue
+		var dst: Dictionary = cumulative_stats[pid_var]
+		dst["nick"] = src.get("nick", dst.get("nick", ""))
+		dst["loot_value_deposited"] = int(dst.get("loot_value_deposited", 0)) + int(src.get("loot_value_deposited", 0))
+		dst["heavy_loot_count"] = int(dst.get("heavy_loot_count", 0)) + int(src.get("heavy_loot_count", 0))
+		dst["flashlight_hold_time"] = float(dst.get("flashlight_hold_time", 0.0)) + float(src.get("flashlight_hold_time", 0.0))
+		dst["times_downed"] = int(dst.get("times_downed", 0)) + int(src.get("times_downed", 0))
+		dst["panic_pings_used"] = int(dst.get("panic_pings_used", 0)) + int(src.get("panic_pings_used", 0))
+		dst["slaps_used"] = int(dst.get("slaps_used", 0)) + int(src.get("slaps_used", 0))
+
+
+func _broadcast_meta_state() -> void:
+	if multiplayer.has_multiplayer_peer():
+		_sync_meta_state.rpc(current_shift, team_credits, last_shift_credits_earned, upgrades.duplicate(true), flare_count, cumulative_stats.duplicate(true))
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_meta_state(
+	shift: int,
+	credits: int,
+	earned: int,
+	new_upgrades: Dictionary,
+	flares: int,
+	new_cum_stats: Dictionary
+) -> void:
+	current_shift = shift
+	team_credits = credits
+	last_shift_credits_earned = earned
+	upgrades = new_upgrades.duplicate(true)
+	flare_count = flares
+	cumulative_stats = new_cum_stats.duplicate(true)
+	meta_state_changed.emit(current_shift, team_credits, last_shift_credits_earned, upgrades, flare_count)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -477,6 +649,8 @@ func _spawn_or_reset_enemy() -> void:
 	var enemy_container := get_node_or_null("/root/Level/Environment/EnemyContainer")
 	if enemy_container == null:
 		return
+	var speed_idx := clampi(current_shift - 1, 0, SHIFT_STALKER_SPEED_MULTS.size() - 1)
+	var stalker_speed_mult := SHIFT_STALKER_SPEED_MULTS[speed_idx]
 	var stalker := enemy_container.get_node_or_null("ShyStalker") as ShyStalker
 	var spawn_pos := _get_farthest_waypoint_from_elevator()
 	if stalker == null:
@@ -484,7 +658,24 @@ func _spawn_or_reset_enemy() -> void:
 		stalker.name = "ShyStalker"
 		stalker.position = spawn_pos
 		enemy_container.add_child(stalker, true)
-	stalker.reset_for_new_round(spawn_pos)
+	stalker.reset_for_new_round(spawn_pos, stalker_speed_mult)
+
+	var gremlin := enemy_container.get_node_or_null("Gremlin") as Gremlin
+	if current_shift >= 2:
+		var g_spawn := Vector3(-24.0, 0.1, 6.0)
+		var wp_gen := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/EnemyPatrolWaypoints/WP_Generator_N") as Marker3D
+		if wp_gen != null:
+			g_spawn = wp_gen.global_position if wp_gen.is_inside_tree() else wp_gen.position
+		if gremlin == null:
+			gremlin = GREMLIN_SCENE.instantiate() as Gremlin
+			gremlin.name = "Gremlin"
+			gremlin.position = g_spawn
+			enemy_container.add_child(gremlin, true)
+		gremlin.reset_for_new_shift(g_spawn)
+	elif gremlin != null:
+		gremlin.drop_stolen_item(false)
+		enemy_container.remove_child(gremlin)
+		gremlin.queue_free()
 
 
 func _get_farthest_waypoint_from_elevator() -> Vector3:
@@ -709,6 +900,16 @@ func are_all_alive_players_in_safe_zone() -> bool:
 
 func reset_to_lobby() -> void:
 	round_state = RoundState.LOBBY
+	current_shift = 1
+	team_credits = 0
+	last_shift_credits_earned = 0
+	upgrades = {
+		"lithium_battery": false,
+		"silent_boots": false,
+		"loot_radar": false,
+	}
+	flare_count = 0
+	cumulative_stats.clear()
 	current_score = 0
 	round_time = 0.0
 	collected_lore_ids.clear()
@@ -717,7 +918,7 @@ func reset_to_lobby() -> void:
 	_reset_facility_interactables()
 	var director := get_node_or_null("/root/Level/HorrorDirector") as HorrorDirector
 	if director != null:
-		director.reset_for_new_round()
+		director.reset_for_new_round(1)
 	var lore_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/LoreNotes")
 	if lore_root != null:
 		for child in lore_root.get_children():

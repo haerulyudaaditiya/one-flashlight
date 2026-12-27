@@ -48,6 +48,7 @@ const TURN_SPEED: float = 8.0
 			_on_state_changed_audio(prev, value)
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var shift_speed_multiplier: float = 1.0
 
 var _waypoints: Array[Vector3] = []
 var _current_waypoint_index: int = 0
@@ -159,9 +160,10 @@ func get_head_global_position() -> Vector3:
 	return global_position + Vector3(0.0, 1.95, 0.0)
 
 
-func reset_for_new_round(spawn_pos: Vector3) -> void:
+func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0) -> void:
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		return
+	shift_speed_multiplier = maxf(0.5, speed_mult)
 	_cache_waypoints()
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
@@ -342,7 +344,7 @@ func _tick_patrol(delta: float) -> void:
 		_pick_next_patrol_waypoint()
 		goal = _waypoints[_current_waypoint_index % _waypoints.size()]
 
-	_steer_toward_nav(SPEED_PATROL, delta)
+	_steer_toward_nav(SPEED_PATROL * shift_speed_multiplier, delta)
 	if _check_blocking_door():
 		return
 	_check_stuck(delta, true)
@@ -365,7 +367,7 @@ func _tick_investigate_noise(delta: float) -> void:
 			velocity.x = 0.0
 			velocity.z = 0.0
 		else:
-			_steer_toward_nav(SPEED_INVESTIGATE, delta)
+			_steer_toward_nav(SPEED_INVESTIGATE * shift_speed_multiplier, delta)
 			if _check_blocking_door():
 				return
 			if _check_stuck(delta, false):
@@ -405,7 +407,7 @@ func _tick_chase(delta: float) -> void:
 		if _repath_timer <= 0.0:
 			_repath_timer = REPATH_INTERVAL
 			_set_nav_target(exit_pos)
-		_steer_toward_nav(SPEED_CHASE, delta)
+		_steer_toward_nav(SPEED_CHASE * shift_speed_multiplier, delta)
 		if _check_blocking_door():
 			return
 		if _horizontal_distance(global_position, exit_pos) <= 1.65:
@@ -432,7 +434,7 @@ func _tick_chase(delta: float) -> void:
 		_repath_timer = REPATH_INTERVAL
 		_set_nav_target(target.global_position)
 
-	_steer_toward_nav(SPEED_CHASE, delta)
+	_steer_toward_nav(SPEED_CHASE * shift_speed_multiplier, delta)
 	if _check_blocking_door():
 		return
 	_check_stuck(delta, true)
@@ -449,7 +451,7 @@ func _tick_retreat(delta: float) -> void:
 	if _state_timer >= RETREAT_DURATION:
 		change_state(AIState.PATROL)
 		return
-	_steer_toward_nav(SPEED_RETREAT, delta)
+	_steer_toward_nav(SPEED_RETREAT * shift_speed_multiplier, delta)
 	_check_blocking_door()
 
 

@@ -1,0 +1,180 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/upgrade_shop_modal.gd" id="1_shop"]
+[ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
+[ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_panel"]
+bg_color = Color(0.055, 0.068, 0.088, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.32, 0.72, 0.88, 0.72)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="UpgradeShopModal" type="ColorRect"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.02, 0.03, 0.76)
+theme = ExtResource("2_theme")
+script = ExtResource("1_shop")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(620, 420)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_shop_panel")
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(0.45, 0.9, 1, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+text = "TERMINAL UPGRADE // PROYEK B-04"
+
+[node name="CreditsLabel" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(1, 0.86, 0.36, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+text = "Kredit Tim: 0"
+
+[node name="Rows" type="VBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="LithiumRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Info" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Rows/LithiumRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Name" type="Label" parent="Center/Panel/Margin/VBox/Rows/LithiumRow/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Baterai Lithium (1x Beli)"
+
+[node name="Desc" type="Label" parent="Center/Panel/Margin/VBox/Rows/LithiumRow/Info"]
+layout_mode = 2
+modulate = Color(0.75, 0.8, 0.85, 1)
+theme_override_font_sizes/font_size = 13
+text = "Kuras baterai senter berkurang 40%."
+
+[node name="BuyButton" type="Button" parent="Center/Panel/Margin/VBox/Rows/LithiumRow"]
+custom_minimum_size = Vector2(180, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+text = "Beli (300)"
+
+[node name="BootsRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Info" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Rows/BootsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Name" type="Label" parent="Center/Panel/Margin/VBox/Rows/BootsRow/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Sepatu Karet Senyap (1x Beli)"
+
+[node name="Desc" type="Label" parent="Center/Panel/Margin/VBox/Rows/BootsRow/Info"]
+layout_mode = 2
+modulate = Color(0.75, 0.8, 0.85, 1)
+theme_override_font_sizes/font_size = 13
+text = "Radius suara langkah Heavy Loot turun 50% (14m -> 7m)."
+
+[node name="BuyButton" type="Button" parent="Center/Panel/Margin/VBox/Rows/BootsRow"]
+custom_minimum_size = Vector2(180, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+text = "Beli (250)"
+
+[node name="FlaresRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Info" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Rows/FlaresRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Name" type="Label" parent="Center/Panel/Margin/VBox/Rows/FlaresRow/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Paket 3x Glowstick / Flare"
+
+[node name="Desc" type="Label" parent="Center/Panel/Margin/VBox/Rows/FlaresRow/Info"]
+layout_mode = 2
+modulate = Color(0.75, 0.8, 0.85, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tekan [F] lempar suar hijau 45 dtk untuk menandai jalur."
+
+[node name="BuyButton" type="Button" parent="Center/Panel/Margin/VBox/Rows/FlaresRow"]
+custom_minimum_size = Vector2(180, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+text = "Beli +3 (150)"
+
+[node name="RadarRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Info" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Rows/RadarRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Name" type="Label" parent="Center/Panel/Margin/VBox/Rows/RadarRow/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Radar Detektor Loot (1x Beli)"
+
+[node name="Desc" type="Label" parent="Center/Panel/Margin/VBox/Rows/RadarRow/Info"]
+layout_mode = 2
+modulate = Color(0.75, 0.8, 0.85, 1)
+theme_override_font_sizes/font_size = 13
+text = "Deteksi Heavy Loot terdekat (< 12m) dengan sinyal & bip."
+
+[node name="BuyButton" type="Button" parent="Center/Panel/Margin/VBox/Rows/RadarRow"]
+custom_minimum_size = Vector2(180, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+text = "Beli (350)"
+
+[node name="CloseButton" type="Button" parent="Center/Panel/Margin/VBox"]
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
+text = "[ESC] Tutup"

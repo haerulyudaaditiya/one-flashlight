@@ -19,6 +19,7 @@ var _jumpscare_active: bool = false
 var _jumpscare_timer: float = 0.0
 var _pending_gameover_data: Dictionary = {}
 var _was_in_playing_round: bool = false
+var _radar_beep_timer: float = 0.0
 
 @onready var players_container: Node3D = $PlayersContainer
 @onready var item_container: Node3D = $Environment/ItemContainer
@@ -60,12 +61,17 @@ func _ready() -> void:
 
 	if round_manager:
 		round_manager.round_state_changed.connect(_on_round_state_changed)
+		round_manager.meta_state_changed.connect(_on_meta_state_changed)
 		round_manager.damage_flash_requested.connect(_on_damage_flash_requested)
 		round_manager.jumpscare_requested.connect(_on_jumpscare_requested)
 		if game_hud != null:
 			round_manager.panic_ping_received.connect(game_hud.add_panic_ping)
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
+		game_hud.next_shift_pressed.connect(_on_next_shift_pressed)
+		game_hud.upgrade_shop_pressed.connect(open_upgrade_shop)
+		game_hud.upgrade_buy_requested.connect(_on_upgrade_buy_requested)
+		game_hud.upgrade_shop_closed.connect(_update_mouse_mode)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
 		game_hud.lore_modal_closed.connect(_update_mouse_mode)
 
@@ -171,6 +177,16 @@ func _process(delta: float) -> void:
 			var carry_val := local_player.carried_loot_value if local_player else 0
 			var carry_heavy := local_player.carrying_heavy_loot if local_player else false
 			var fl_needs_slap := flashlight != null and flashlight.needs_slap_warning()
+			var has_radar := round_manager != null and round_manager.has_upgrade("loot_radar")
+			var radar_dist := _get_nearest_heavy_loot_distance(local_player.global_position) if (has_radar and local_player != null) else -1.0
+			if has_radar and radar_dist >= 0.0 and not _jumpscare_active and round_manager.round_state == RoundManager.RoundState.PLAYING:
+				_radar_beep_timer -= delta
+				if _radar_beep_timer <= 0.0:
+					if AudioManager != null:
+						AudioManager.play_sfx_2d(&"sfx_radar_beep", 0.03, -6.0)
+					_radar_beep_timer = lerpf(0.18, 1.1, clampf((radar_dist - 2.0) / 10.0, 0.0, 1.0))
+			else:
+				_radar_beep_timer = 0.25
 			game_hud.update_hud(
 				prompt,
 				has_fl,
@@ -187,7 +203,13 @@ func _process(delta: float) -> void:
 				RoundManager.TOTAL_LORE_NOTES,
 				fl_needs_slap,
 				local_player.stamina if local_player else 100.0,
-				local_player.is_exhausted if local_player else false
+				local_player.is_exhausted if local_player else false,
+				round_manager.current_shift if round_manager else 1,
+				RoundManager.MAX_SHIFTS,
+				round_manager.team_credits if round_manager else 0,
+				round_manager.flare_count if round_manager else 0,
+				has_radar,
+				radar_dist
 			)
 			if local_player != null:
 				game_hud.update_panic_pings(delta, local_player.get_camera(), local_player.global_position)
@@ -252,6 +274,7 @@ func _reset_session_ui() -> void:
 		game_hud.set_proximity_terror(0.0)
 		game_hud.hide_radio_briefing()
 		game_hud.close_lore_note()
+		game_hud.close_upgrade_shop()
 		game_hud.clear_panic_pings()
 		game_hud.hide_end_round()
 	main_menu.show_menu()
@@ -421,6 +444,12 @@ func is_chat_visible() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if game_hud != null and game_hud.is_upgrade_shop_open():
+		if event.is_action_pressed("pause"):
+			close_upgrade_shop()
+			get_viewport().set_input_as_handled()
+		return
+
 	if game_hud != null and game_hud.is_lore_modal_open():
 		if event.is_action_pressed("pause") or event.is_action_pressed("interact"):
 			close_lore_note()
@@ -575,7 +604,18 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 		_jumpscare_active = false
 		_pending_gameover_data.clear()
 		game_hud.set_jumpscare_mode(false)
-		game_hud.show_end_round(true, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES, funny_titles)
+		var inter_shift := round_manager != null and round_manager.is_inter_shift()
+		var shift_num := round_manager.current_shift if round_manager != null else 1
+		var earned := round_manager.last_shift_credits_earned if round_manager != null else 0
+		var total_cred := round_manager.team_credits if round_manager != null else 0
+		var final_titles := funny_titles
+		if round_manager != null and not inter_shift and not round_manager.cumulative_stats.is_empty():
+			final_titles = round_manager.compute_funny_titles(round_manager.cumulative_stats)
+		game_hud.show_end_round(
+			true, score, quota, round_time, multiplayer.is_server(),
+			intel_count, RoundManager.TOTAL_LORE_NOTES, final_titles,
+			inter_shift, shift_num, RoundManager.MAX_SHIFTS, earned, total_cred
+		)
 	elif state == RoundManager.RoundState.GAME_OVER:
 		_was_in_playing_round = false
 		if _jumpscare_active and DisplayServer.get_name() != "headless":
@@ -600,7 +640,13 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 		if state == RoundManager.RoundState.PLAYING:
 			if not _was_in_playing_round:
 				_was_in_playing_round = true
-				game_hud.show_radio_briefing(5.0)
+				var cur_shift := round_manager.current_shift if round_manager != null else 1
+				if cur_shift == 2:
+					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 2/3]: Kuota naik 1.5x. Sensor mendeteksi makhluk kecil pencuri senter — JANGAN biarkan senter tergeletak!")
+				elif cur_shift >= 3:
+					game_hud.show_radio_briefing(5.5, "DISPATCH [SHIFT 3/3]: SHIFT TERAKHIR! Kuota 2.0x & gangguan listrik meningkat. Selesaikan kontrak Unit 04!")
+				else:
+					game_hud.show_radio_briefing(5.0)
 		else:
 			_was_in_playing_round = false
 			game_hud.hide_radio_briefing()
@@ -652,6 +698,52 @@ func _on_end_play_again_pressed() -> void:
 		round_manager.request_retry_round.rpc_id(1)
 
 
+func _on_next_shift_pressed() -> void:
+	if game_hud != null:
+		game_hud.close_upgrade_shop()
+	if round_manager != null and multiplayer.has_multiplayer_peer():
+		round_manager.request_next_shift.rpc_id(1)
+
+
+func open_upgrade_shop() -> void:
+	if game_hud == null or round_manager == null:
+		return
+	game_hud.open_upgrade_shop(round_manager.team_credits, round_manager.upgrades, round_manager.flare_count)
+	_update_mouse_mode()
+
+
+func close_upgrade_shop() -> void:
+	if game_hud != null and game_hud.is_upgrade_shop_open():
+		game_hud.close_upgrade_shop()
+		_update_mouse_mode()
+
+
+func _on_upgrade_buy_requested(upgrade_id: String) -> void:
+	if round_manager != null and multiplayer.has_multiplayer_peer():
+		round_manager.request_buy_upgrade.rpc_id(1, upgrade_id)
+
+
+func _on_meta_state_changed(_shift: int, credits: int, _earned: int, upgrades_dict: Dictionary, flares: int) -> void:
+	if game_hud != null and game_hud.is_upgrade_shop_open():
+		game_hud.refresh_upgrade_shop(credits, upgrades_dict, flares)
+
+
+func _get_nearest_heavy_loot_distance(from_pos: Vector3) -> float:
+	if item_container == null:
+		return -1.0
+	var best := 12.01
+	var found := false
+	for child in item_container.get_children():
+		if child is LootItem:
+			var loot := child as LootItem
+			if loot.is_heavy() and loot.carrier_peer_id == 0:
+				var d := from_pos.distance_to(loot.global_position)
+				if d < best:
+					best = d
+					found = true
+	return best if found else -1.0
+
+
 func _on_end_main_menu_pressed() -> void:
 	_on_pause_main_menu_pressed()
 
@@ -680,7 +772,8 @@ func close_lore_note() -> void:
 func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
-	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore
+	var shopping := game_hud != null and game_hud.is_upgrade_shop_open()
+	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore or shopping
 
 
 func is_camera_input_blocked() -> bool:
@@ -738,11 +831,13 @@ func _update_mouse_mode() -> void:
 		return
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
+	var shopping := game_hud != null and game_hud.is_upgrade_shop_open()
 	var ui_requires_cursor := (
 		main_menu.is_menu_visible()
 		or pause_menu.is_menu_visible()
 		or ended
 		or reading_lore
+		or shopping
 		or not multiplayer.has_multiplayer_peer()
 	)
 	if ui_requires_cursor:

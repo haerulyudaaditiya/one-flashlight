@@ -1,0 +1,146 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/gremlin.gd" id="1_gremlin"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.34
+height = 1.05
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_shoo"]
+radius = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_skin"]
+albedo_color = Color(0.14, 0.17, 0.13, 1)
+roughness = 0.82
+metallic = 0.05
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eyes"]
+albedo_color = Color(1, 0.86, 0.18, 1)
+emission_enabled = true
+emission = Color(1, 0.82, 0.12, 1)
+emission_energy_multiplier = 2.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_torso"]
+material = SubResource("StandardMaterial3D_skin")
+radius = 0.22
+height = 0.56
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+material = SubResource("StandardMaterial3D_skin")
+radius = 0.21
+height = 0.38
+
+[sub_resource type="SphereMesh" id="SphereMesh_eye"]
+material = SubResource("StandardMaterial3D_eyes")
+radius = 0.048
+height = 0.08
+
+[sub_resource type="BoxMesh" id="BoxMesh_ear"]
+material = SubResource("StandardMaterial3D_skin")
+size = Vector3(0.06, 0.28, 0.1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_limb"]
+material = SubResource("StandardMaterial3D_skin")
+radius = 0.065
+height = 0.38
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_gremlin"]
+properties/0/path = NodePath(".:synced_position")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:synced_rotation_y")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:current_state")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
+[node name="Gremlin" type="CharacterBody3D"]
+collision_layer = 8
+collision_mask = 3
+script = ExtResource("1_gremlin")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.525, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.7
+target_desired_distance = 0.9
+path_height_offset = -0.25
+radius = 0.38
+
+[node name="InteractArea" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+shape = SubResource("SphereShape3D_shoo")
+
+[node name="VisualPivot" type="Node3D" parent="."]
+
+[node name="ModelRoot" type="Node3D" parent="VisualPivot"]
+
+[node name="Torso" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 0.92, 0.39, 0, -0.39, 0.92, 0, 0.52, -0.02)
+mesh = SubResource("CapsuleMesh_torso")
+
+[node name="HeadPivot" type="Node3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.84, -0.18)
+
+[node name="HeadMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot/HeadPivot"]
+mesh = SubResource("SphereMesh_head")
+
+[node name="EyeLeft" type="MeshInstance3D" parent="VisualPivot/ModelRoot/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.085, 0.03, -0.175)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_eye")
+
+[node name="EyeRight" type="MeshInstance3D" parent="VisualPivot/ModelRoot/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.085, 0.03, -0.175)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_eye")
+
+[node name="EarLeft" type="MeshInstance3D" parent="VisualPivot/ModelRoot/HeadPivot"]
+transform = Transform3D(0.76, -0.65, 0, 0.65, 0.76, 0, 0, 0, 1, -0.22, 0.14, 0.04)
+mesh = SubResource("BoxMesh_ear")
+
+[node name="EarRight" type="MeshInstance3D" parent="VisualPivot/ModelRoot/HeadPivot"]
+transform = Transform3D(0.76, 0.65, 0, -0.65, 0.76, 0, 0, 0, 1, 0.22, 0.14, 0.04)
+mesh = SubResource("BoxMesh_ear")
+
+[node name="LeftArmPivot" type="Node3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.66, -0.1)
+
+[node name="ArmMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot/LeftArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.16, 0)
+mesh = SubResource("CapsuleMesh_limb")
+
+[node name="RightArmPivot" type="Node3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.66, -0.1)
+
+[node name="ArmMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot/RightArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.16, 0)
+mesh = SubResource("CapsuleMesh_limb")
+
+[node name="LeftLegPivot" type="Node3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.13, 0.32, 0.04)
+
+[node name="LegMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot/LeftLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.16, 0)
+mesh = SubResource("CapsuleMesh_limb")
+
+[node name="RightLegPivot" type="Node3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 0.32, 0.04)
+
+[node name="LegMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot/RightLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.16, 0)
+mesh = SubResource("CapsuleMesh_limb")
+
+[node name="CarrySocket" type="Node3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, -0.42)
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_gremlin")
