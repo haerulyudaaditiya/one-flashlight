@@ -67,6 +67,7 @@ var _pending_throw_impulse: Vector3 = Vector3.ZERO
 var _pending_throw_torque: Vector3 = Vector3.ZERO
 var _sway_time: float = 0.0
 var _flicker_time: float = 0.0
+var _proximity_terror: float = 0.0
 var _last_impact_noise_msec: int = -1000
 var _lens_material: StandardMaterial3D = null
 var _battery_led_material: StandardMaterial3D = null
@@ -381,6 +382,10 @@ func _apply_physics_mode() -> void:
 		collision_shape.set_deferred("disabled", is_held)
 
 
+func set_proximity_terror(intensity: float) -> void:
+	_proximity_terror = clampf(intensity, 0.0, 1.0)
+
+
 func _update_light_visuals(delta: float) -> void:
 	if _overcharge_flash_timer > 0.0:
 		_overcharge_flash_timer = maxf(0.0, _overcharge_flash_timer - delta)
@@ -465,6 +470,12 @@ func _update_light_visuals(delta: float) -> void:
 		_flicker_time += delta
 		var wave := sin(_flicker_time * 11.0) * 0.5 + sin(_flicker_time * 4.3) * 0.5
 		flicker_mult = clampf(0.72 + wave * 0.28, 0.45, 1.0)
+
+	if _proximity_terror > 0.05:
+		_flicker_time += delta
+		var prox_wave := sin(_flicker_time * 27.0) * 0.5 + sin(_flicker_time * 13.7) * 0.5
+		var jitter_amp := _proximity_terror * 0.24
+		flicker_mult *= clampf(1.0 - jitter_amp * (0.5 - 0.5 * prox_wave), 0.65, 1.0)
 
 	if spot_light:
 		spot_light.light_energy = BASE_SPOT_ENERGY * flicker_mult

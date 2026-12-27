@@ -45,6 +45,7 @@ var is_exhausted: bool = false
 var is_hiding: bool = false
 var hiding_locker_id: String = ""
 var is_downed: bool = false
+var solo_injured: bool = false
 var carried_loot_name: String = ""
 var carried_loot_value: int = 0
 var carrying_heavy_loot: bool = false
@@ -633,6 +634,7 @@ func teleport_to_spawn(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	is_downed = false
+	solo_injured = false
 	is_hiding = false
 	hiding_locker_id = ""
 	stamina = STAMINA_MAX
@@ -711,11 +713,24 @@ func sync_hiding_state(locker_id: String, exit_pos: Vector3, cam_anchor: Vector3
 
 
 @rpc("any_peer", "call_local", "reliable")
+func sync_solo_injured(injured: bool) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
+		return
+	var was_injured := solo_injured
+	solo_injured = injured
+	if injured and not was_injured and is_multiplayer_authority():
+		add_camera_trauma(0.55)
+
+
+@rpc("any_peer", "call_local", "reliable")
 func sync_downed_state(downed: bool) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
 		return
 	is_downed = downed
+	if not downed:
+		solo_injured = false
 	if downed:
 		_reviving_target_peer_id = 0
 		revive_target_peer_id = 0

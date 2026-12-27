@@ -194,11 +194,11 @@ func stop_bgm(fade_sec: float = 0.5) -> void:
 	)
 
 
-func play_ui(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: float = 0.0) -> void:
-	play_sfx_2d(sfx_name, pitch_jitter, volume_db)
+func play_ui(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: float = 0.0, base_pitch: float = 1.0) -> void:
+	play_sfx_2d(sfx_name, pitch_jitter, volume_db, base_pitch)
 
 
-func play_sfx_2d(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: float = 0.0) -> void:
+func play_sfx_2d(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: float = 0.0, base_pitch: float = 1.0) -> void:
 	var stream := get_stream(sfx_name)
 	if stream == null or _ui_pool.is_empty():
 		return
@@ -206,7 +206,7 @@ func play_sfx_2d(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: fl
 	_ui_cursor = (_ui_cursor + 1) % _ui_pool.size()
 	player.stream = stream
 	player.volume_db = volume_db
-	player.pitch_scale = 1.0 + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0)
+	player.pitch_scale = maxf(0.1, base_pitch + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0))
 	player.play()
 
 
@@ -215,7 +215,8 @@ func play_sfx_3d(
 	world_pos: Vector3,
 	max_distance: float = 22.0,
 	pitch_jitter: float = 0.08,
-	volume_db: float = 0.0
+	volume_db: float = 0.0,
+	base_pitch: float = 1.0
 ) -> void:
 	var stream := get_stream(sfx_name)
 	if stream == null or _spatial_pool.is_empty():
@@ -226,7 +227,7 @@ func play_sfx_3d(
 	player.global_position = world_pos
 	player.max_distance = max_distance
 	player.volume_db = volume_db
-	player.pitch_scale = 1.0 + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0)
+	player.pitch_scale = maxf(0.1, base_pitch + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0))
 	player.play()
 
 

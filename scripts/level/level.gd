@@ -17,6 +17,7 @@ var _player_nickname_heights: Dictionary = {}
 var _nickname_heights_requested := false
 var _nickname_height_requesters: Dictionary = {}
 var _proximity_terror: float = 0.0
+var _heartbeat_timer: float = 0.0
 var _jumpscare_active: bool = false
 var _jumpscare_timer: float = 0.0
 var _pending_gameover_data: Dictionary = {}
@@ -193,12 +194,13 @@ func _process(delta: float) -> void:
 		var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as ShyStalker
 		if (
 			stalker != null
+			and not stalker.is_dormant
 			and stalker.current_state != ShyStalker.AIState.STUNNED_SHY
 			and stalker.current_state != ShyStalker.AIState.RETREAT
 		):
 			var dist := local_player.global_position.distance_to(stalker.global_position)
-			if dist < 14.0:
-				target_terror = clampf((14.0 - dist) / 11.5, 0.0, 1.0)
+			if dist < 12.0:
+				target_terror = clampf((12.0 - dist) / 9.5, 0.0, 1.0)
 				if stalker.current_state == ShyStalker.AIState.CHASE:
 					target_terror = clampf(target_terror * 1.35, 0.0, 1.0)
 	var terror_rate := 4.5 if target_terror > _proximity_terror else 2.5
@@ -209,6 +211,16 @@ func _process(delta: float) -> void:
 		local_player.set_proximity_terror(_proximity_terror)
 	if game_hud != null:
 		game_hud.set_proximity_terror(_proximity_terror)
+	var fl_terror := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
+	if fl_terror != null:
+		fl_terror.set_proximity_terror(_proximity_terror)
+	if _proximity_terror > 0.15 and not _jumpscare_active and DisplayServer.get_name() != "headless" and AudioManager != null:
+		_heartbeat_timer -= delta
+		if _heartbeat_timer <= 0.0:
+			AudioManager.play_sfx_2d(&"sfx_footstep_heavy", 0.02, lerpf(-22.0, -7.0, _proximity_terror), 0.45)
+			_heartbeat_timer = lerpf(0.95, 0.40, _proximity_terror)
+	else:
+		_heartbeat_timer = 0.0
 
 	if game_hud:
 		game_hud.visible = in_game
@@ -275,8 +287,14 @@ func _process(delta: float) -> void:
 				game_hud.update_objective("Nyalakan Power Breaker (Ikuti lampu merah koridor)", false)
 			else:
 				game_hud.update_objective("Penuhi kuota aset (%d/%d) lalu kembali ke lift." % [cur_score, cur_quota], false)
+			if local_player != null:
+				var nav_cam := local_player.get_camera()
+				var nav_fwd := -nav_cam.global_transform.basis.z if nav_cam != null else -local_player.global_transform.basis.z
+				game_hud.update_navigation(local_player.global_position, nav_fwd, breaker_active)
 			var is_downed_now := local_player != null and local_player.is_downed and round_manager != null and not round_manager.is_round_ended()
 			game_hud.set_downed_bodycam(is_downed_now)
+			var is_injured_now := local_player != null and local_player.solo_injured and round_manager != null and not round_manager.is_round_ended()
+			game_hud.set_solo_injured(is_injured_now)
 
 
 func after_ready() -> void:
@@ -356,6 +374,8 @@ func _reset_session_ui() -> void:
 		game_hud.close_lore_note()
 		game_hud.close_dossier()
 		game_hud.close_upgrade_shop()
+		game_hud.set_facility_map_open(false)
+		game_hud.set_solo_injured(false)
 		game_hud.clear_panic_pings()
 		game_hud.hide_end_round()
 	main_menu.show_menu()
@@ -572,6 +592,13 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_TAB:
 		if not main_menu.is_menu_visible() and multiplayer.has_multiplayer_peer() and not multiplayer_chat.is_chat_visible():
 			open_dossier_modal(false)
+			get_viewport().set_input_as_handled()
+			return
+
+	if event.is_action_pressed("toggle_map"):
+		if not main_menu.is_menu_visible() and multiplayer.has_multiplayer_peer() and not multiplayer_chat.is_chat_visible():
+			if game_hud != null:
+				game_hud.toggle_facility_map()
 			get_viewport().set_input_as_handled()
 			return
 

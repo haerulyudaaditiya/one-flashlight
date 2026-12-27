@@ -17,6 +17,7 @@ var _led_red_mat: StandardMaterial3D = null
 var _prop_mats: Dictionary = {}
 var _surged_lights: Dictionary = {}
 var _surge_spark_mat: StandardMaterial3D = null
+var _cable_emissive_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
@@ -24,6 +25,9 @@ func _ready() -> void:
 	_cache_emergency_lights()
 	_build_environmental_storytelling()
 	_build_environmental_decals()
+	_build_power_cables()
+	_build_ssr_puddles()
+	_build_ambient_dust_particles()
 
 
 func set_multi_shadow_enabled(enabled: bool) -> void:
@@ -1071,3 +1075,183 @@ func set_elevator_descent_flash(active: bool, time_val: float = 0.0) -> void:
 			red_light.light_energy = 1.2 + pulse * 3.4
 	if main_light != null:
 		main_light.light_energy = 1.1 if active else 3.0
+
+
+func set_breaker_power_active(active: bool) -> void:
+	if _cable_emissive_mat == null:
+		return
+	if active:
+		_cable_emissive_mat.albedo_color = Color(0.24, 0.88, 0.68, 1.0)
+		_cable_emissive_mat.emission = Color(0.22, 0.86, 0.66, 1.0)
+		_cable_emissive_mat.emission_energy_multiplier = 0.65
+	else:
+		_cable_emissive_mat.albedo_color = Color(0.95, 0.62, 0.14, 1.0)
+		_cable_emissive_mat.emission = Color(0.95, 0.58, 0.12, 1.0)
+		_cable_emissive_mat.emission_energy_multiplier = 0.55
+
+
+func _build_power_cables() -> void:
+	if get_node_or_null("PowerCableGuide") != null:
+		return
+	var root_node := Node3D.new()
+	root_node.name = "PowerCableGuide"
+	add_child(root_node)
+
+	var mat_conduit := StandardMaterial3D.new()
+	mat_conduit.albedo_color = Color(0.10, 0.11, 0.13, 1.0)
+	mat_conduit.roughness = 0.72
+	mat_conduit.metallic = 0.25
+
+	_cable_emissive_mat = StandardMaterial3D.new()
+	_cable_emissive_mat.albedo_color = Color(0.95, 0.62, 0.14, 1.0)
+	_cable_emissive_mat.emission_enabled = true
+	_cable_emissive_mat.emission = Color(0.95, 0.58, 0.12, 1.0)
+	_cable_emissive_mat.emission_energy_multiplier = 0.55
+	_cable_emissive_mat.roughness = 0.40
+
+	var pts: Array[Vector3] = [
+		Vector3(-2.2, 0.04, 11.6),
+		Vector3(-2.2, 0.04, 6.2),
+		Vector3(-5.6, 0.04, 6.2),
+		Vector3(-5.6, 0.04, -0.4),
+		Vector3(-12.6, 0.04, -0.4),
+		Vector3(-12.6, 0.04, -4.4),
+		Vector3(-17.55, 0.04, -4.4),
+		Vector3(-17.55, 0.04, -14.2),
+		Vector3(-17.65, 1.45, -14.2),
+	]
+
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var b := pts[i + 1]
+		var seg_vec := b - a
+		var length := seg_vec.length()
+		if length < 0.02:
+			continue
+		var mid := (a + b) * 0.5
+		var up_ref := Vector3.UP if absf(seg_vec.normalized().dot(Vector3.UP)) < 0.92 else Vector3.FORWARD
+		var xform := Transform3D(Basis.looking_at(seg_vec.normalized(), up_ref), mid)
+
+		var cable := MeshInstance3D.new()
+		cable.name = "CableSeg_%d" % i
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.06, 0.04, length + 0.04)
+		bm.material = mat_conduit
+		cable.mesh = bm
+		cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cable.transform = xform
+		root_node.add_child(cable)
+
+		var strip := MeshInstance3D.new()
+		strip.name = "CableGlow_%d" % i
+		var sm := BoxMesh.new()
+		sm.size = Vector3(0.022, 0.015, length)
+		sm.material = _cable_emissive_mat
+		strip.mesh = sm
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strip.transform = Transform3D(xform.basis, mid + Vector3(0.0, 0.022, 0.0))
+		root_node.add_child(strip)
+
+	# Small node collars at route turns for industrial silhouette
+	var collar_mesh := CylinderMesh.new()
+	collar_mesh.top_radius = 0.06
+	collar_mesh.bottom_radius = 0.06
+	collar_mesh.height = 0.055
+	collar_mesh.radial_segments = 10
+	collar_mesh.material = _cable_emissive_mat
+	for i in range(pts.size() - 1):
+		var marker := MeshInstance3D.new()
+		marker.name = "CableNode_%d" % i
+		marker.mesh = collar_mesh
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		marker.position = pts[i] + Vector3(0.0, 0.012, 0.0)
+		root_node.add_child(marker)
+
+
+func _build_ssr_puddles() -> void:
+	if get_node_or_null("SsrPuddles") != null:
+		return
+	var root_node := Node3D.new()
+	root_node.name = "SsrPuddles"
+	add_child(root_node)
+
+	var puddle_defs: Array = [
+		["Puddle_CorridorLift", Vector3(1.2, 0.014, 8.6), Vector2(2.8, 2.2), 18.0, 401],
+		["Puddle_AtriumWest", Vector3(-3.8, 0.014, 2.6), Vector2(2.6, 2.0), -25.0, 402],
+		["Puddle_AtriumNorth", Vector3(0.6, 0.014, -1.6), Vector2(3.0, 2.4), 12.0, 403],
+		["Puddle_CorridorWest", Vector3(-9.2, 0.014, -2.1), Vector2(2.4, 1.8), 32.0, 404],
+		["Puddle_LabFront", Vector3(-0.4, 0.014, -18.4), Vector2(3.2, 2.3), -14.0, 405],
+	]
+
+	for def_row in puddle_defs:
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.03, 0.045, 0.055, 0.78)
+		mat.albedo_texture = _tex_decal_blob(Color(1.0, 1.0, 1.0, 1.0), int(def_row[4]), 0.95)
+		mat.roughness = 0.08
+		mat.metallic = 0.05
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+		var pm := PlaneMesh.new()
+		var sz: Vector2 = def_row[2]
+		pm.size = sz
+		pm.material = mat
+
+		var mi := MeshInstance3D.new()
+		mi.name = str(def_row[0])
+		mi.mesh = pm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = def_row[1]
+		mi.rotation_degrees = Vector3(0.0, float(def_row[3]), 0.0)
+		root_node.add_child(mi)
+
+
+func _build_ambient_dust_particles() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if get_node_or_null("AmbientDust") != null:
+		return
+	var root_node := Node3D.new()
+	root_node.name = "AmbientDust"
+	add_child(root_node)
+
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.86, 0.92, 0.98, 0.14), Color(0.86, 0.92, 0.98, 0.0)])
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.width = 32
+	grad_tex.height = 32
+	grad_tex.fill = GradientTexture2D.FILL_RADIAL
+	grad_tex.fill_from = Vector2(0.5, 0.5)
+	grad_tex.fill_to = Vector2(0.5, 0.0)
+
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.88, 0.92, 0.96, 0.16)
+	mat.albedo_texture = grad_tex
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.035, 0.035)
+	qm.material = mat
+
+	for pair in [["Dust_Atrium", Vector3(0.0, 2.2, 6.8), Vector3(4.8, 1.8, 4.8)], ["Dust_Corridor", Vector3(0.0, 1.8, -1.5), Vector3(6.5, 1.4, 2.6)]]:
+		var p := CPUParticles3D.new()
+		p.name = str(pair[0])
+		p.position = pair[1]
+		p.mesh = qm
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.amount = 28
+		p.lifetime = 5.5
+		p.preprocess = 2.0
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = pair[2]
+		p.direction = Vector3(0.2, 0.15, 0.1)
+		p.spread = 180.0
+		p.gravity = Vector3(0.0, -0.015, 0.0)
+		p.initial_velocity_min = 0.04
+		p.initial_velocity_max = 0.12
+		p.scale_amount_min = 0.6
+		p.scale_amount_max = 1.4
+		root_node.add_child(p)

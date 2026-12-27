@@ -5,6 +5,22 @@
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
 [ext_resource type="PackedScene" path="res://scenes/ui/upgrade_shop_modal.tscn" id="4_shop"]
 [ext_resource type="Shader" path="res://assets/shaders/bodycam_glitch.gdshader" id="5_bodycam"]
+[ext_resource type="Script" path="res://scripts/ui/facility_map_canvas.gd" id="6_map_canvas"]
+
+[sub_resource type="Shader" id="Shader_injured_vignette"]
+code = "shader_type canvas_item;
+uniform float intensity : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	float dist = length(uv * vec2(1.15, 1.05));
+	float edge = smoothstep(0.28, 0.78, dist);
+	COLOR = vec4(0.68, 0.04, 0.04, edge * intensity);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_injured"]
+shader = SubResource("Shader_injured_vignette")
+shader_parameter/intensity = 0.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bodycam"]
 shader = ExtResource("5_bodycam")
@@ -50,12 +66,54 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2_theme")
 
+[node name="RoomBadgePanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 12.0
+offset_right = 310.0
+offset_bottom = 38.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/RoomBadgePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 2
+
+[node name="RoomNameLabel" type="Label" parent="Root/RoomBadgePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.76, 0.90, 0.96, 0.95)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 13
+text = "L1 // LIFT AMAN"
+
+[node name="MapHintLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -160.0
+offset_top = 16.0
+offset_right = -20.0
+offset_bottom = 38.0
+grow_horizontal = 0
+mouse_filter = 2
+modulate = Color(0.72, 0.88, 0.96, 0.85)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
+text = "[M] Denah"
+
 [node name="ScorePanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 20.0
-offset_top = 20.0
+offset_top = 44.0
 offset_right = 310.0
-offset_bottom = 148.0
+offset_bottom = 172.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -110,9 +168,9 @@ text = "Log Insiden: 0 / 5"
 [node name="ObjectivePanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 20.0
-offset_top = 156.0
+offset_top = 180.0
 offset_right = 310.0
-offset_bottom = 228.0
+offset_bottom = 252.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -338,7 +396,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -560.0
+offset_left = -640.0
 offset_top = -42.0
 offset_right = -20.0
 offset_bottom = -16.0
@@ -348,7 +406,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Flare | Q: Panik | Tab: Dossier | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Flare | Q: Panik | M: Denah | Tab: Dossier | E: Interaksi"
 
 [node name="GlitchWarningLabel" type="Label" parent="Root"]
 visible = false
@@ -390,6 +448,92 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0.45, 0.02, 0.03, 0)
+
+[node name="InjuredVignette" type="ColorRect" parent="Root"]
+visible = false
+material = SubResource("ShaderMaterial_injured")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="InjuredWarningLabel" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -360.0
+offset_top = -156.0
+offset_right = 360.0
+offset_bottom = -126.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+modulate = Color(1, 0.34, 0.24, 0.96)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+text = "LUKA BERAT. Kembali ke Lift untuk pulih atau sorot Subjek 09!"
+
+[node name="FacilityMapOverlay" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -484.0
+offset_top = -245.0
+offset_right = -20.0
+offset_bottom = 245.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/FacilityMapOverlay"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="Root/FacilityMapOverlay/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="MapHeader" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.55, 0.92, 0.98, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 15
+text = "DENAH SUB-LEVEL B-04 // [M] TUTUP"
+
+[node name="FacilityMapCanvas" type="Control" parent="Root/FacilityMapOverlay/Margin/VBox"]
+custom_minimum_size = Vector2(440, 405)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+script = ExtResource("6_map_canvas")
+
+[node name="MapLegend" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.76, 0.84, 0.90, 0.88)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+text = "LIFT: HIJAU | BREAKER: KUNING | LAB B-04: TOSKA | L2: GARIS"
 
 [node name="DamageFlash" type="ColorRect" parent="Root"]
 layout_mode = 1

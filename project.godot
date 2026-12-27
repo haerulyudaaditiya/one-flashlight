@@ -391,6 +391,27 @@ overcharge_flashlight={
 "script": null
 )]
 }
+toggle_map={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,
+"resource_local_to_scene": false,
+"resource_name": "",
+"device": -1,
+"window_id": 0,
+"alt_pressed": false,
+"shift_pressed": false,
+"ctrl_pressed": false,
+"meta_pressed": false,
+"pressed": false,
+"keycode": 77,
+"physical_keycode": 77,
+"key_label": 0,
+"unicode": 109,
+"location": 0,
+"echo": false,
+"script": null
+)]
+}
 
 [layer_names]
 
@@ -400,7 +421,3 @@ overcharge_flashlight={
 3d_physics/layer_4="enemy"
 3d_physics/layer_5="safe_zone"
 3d_physics/layer_6="audio_zone"
-
-[rendering]
-
-renderer/rendering_method="forward_plus"

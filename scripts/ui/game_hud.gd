@@ -44,6 +44,13 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var cold_open_overlay: ColorRect = get_node_or_null("Root/ColdOpenOverlay") as ColorRect
 @onready var cold_open_label: Label = get_node_or_null("Root/ColdOpenOverlay/ColdOpenLabel") as Label
 @onready var score_panel: Control = get_node_or_null("Root/ScorePanel") as Control
+@onready var room_badge_panel: Control = get_node_or_null("Root/RoomBadgePanel") as Control
+@onready var room_name_label: Label = get_node_or_null("Root/RoomBadgePanel/Margin/RoomNameLabel") as Label
+@onready var map_hint_label: Label = get_node_or_null("Root/MapHintLabel") as Label
+@onready var facility_map_overlay: Control = get_node_or_null("Root/FacilityMapOverlay") as Control
+@onready var facility_map_canvas: FacilityMapCanvas = get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/FacilityMapCanvas") as FacilityMapCanvas
+@onready var injured_vignette: ColorRect = get_node_or_null("Root/InjuredVignette") as ColorRect
+@onready var injured_warning_label: Label = get_node_or_null("Root/InjuredWarningLabel") as Label
 @onready var objective_panel: Control = get_node_or_null("Root/ObjectivePanel") as Control
 @onready var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/VBox/ObjectiveTextLabel") as Label
 @onready var dossier_modal: ColorRect = get_node_or_null("Root/DossierModal") as ColorRect
@@ -78,6 +85,7 @@ var _battery_fill_style: StyleBoxFlat = null
 var _stamina_fill_style: StyleBoxFlat = null
 var _battery_pulse_time: float = 0.0
 var _terror_pulse_time: float = 0.0
+var _injured_pulse_time: float = 0.0
 var _glitch_pulse_time: float = 0.0
 var _jumpscare_mode: bool = false
 var _active_pings: Array[Dictionary] = []
@@ -566,6 +574,43 @@ func set_proximity_terror(intensity: float) -> void:
 	terror_vignette.color = Color(0.45, 0.02, 0.03, clamped * 0.22 * pulse)
 
 
+func toggle_facility_map() -> bool:
+	var next_open := not is_facility_map_open()
+	set_facility_map_open(next_open)
+	return next_open
+
+
+func set_facility_map_open(open: bool) -> void:
+	if facility_map_overlay == null:
+		return
+	facility_map_overlay.visible = open and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	if facility_map_overlay.visible and facility_map_canvas != null:
+		facility_map_canvas.queue_redraw()
+
+
+func is_facility_map_open() -> bool:
+	return facility_map_overlay != null and facility_map_overlay.visible
+
+
+func update_navigation(player_pos: Vector3, player_forward: Vector3, breaker_active: bool) -> void:
+	if room_name_label:
+		room_name_label.text = FacilityMapCanvas.resolve_room_name(player_pos)
+	if facility_map_canvas:
+		facility_map_canvas.update_map_state(player_pos, player_forward, breaker_active)
+
+
+func set_solo_injured(injured: bool) -> void:
+	var show_inj := injured and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	if injured_vignette:
+		injured_vignette.visible = show_inj
+		if show_inj and injured_vignette.material is ShaderMaterial:
+			_injured_pulse_time += get_process_delta_time()
+			var pulse := 0.50 + 0.16 * sin(_injured_pulse_time * 3.4)
+			(injured_vignette.material as ShaderMaterial).set_shader_parameter("intensity", pulse)
+	if injured_warning_label:
+		injured_warning_label.visible = show_inj
+
+
 func update_objective(stage_text: String, is_complete: bool = false) -> void:
 	if objective_panel:
 		objective_panel.visible = (not _jumpscare_mode) and (end_round_overlay == null or not end_round_overlay.visible)
@@ -658,6 +703,10 @@ func set_jumpscare_mode(active: bool) -> void:
 	_jumpscare_mode = active
 	if score_panel:
 		score_panel.visible = not active
+	if room_badge_panel:
+		room_badge_panel.visible = not active
+	if map_hint_label:
+		map_hint_label.visible = not active
 	if objective_panel:
 		objective_panel.visible = not active
 	if battery_panel:
@@ -674,6 +723,8 @@ func set_jumpscare_mode(active: bool) -> void:
 		hide_radio_briefing()
 		close_lore_note()
 		close_dossier()
+		set_facility_map_open(false)
+		set_solo_injured(false)
 		clear_panic_pings()
 		set_downed_bodycam(false)
 		if glitch_warning_label:

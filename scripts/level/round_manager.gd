@@ -77,6 +77,13 @@ func _physics_process(delta: float) -> void:
 				float(player_stats[fl.holder_peer_id]["flashlight_hold_time"]) + delta
 			)
 	_process_revives(delta)
+	if Network.is_solo_mode:
+		var pc := get_node_or_null("/root/Level/PlayersContainer")
+		if pc != null:
+			for child in pc.get_children():
+				var p := child as Character
+				if p != null and p.solo_injured and is_position_in_safe_zone(p.global_position):
+					p.sync_solo_injured.rpc(false)
 	for pid_var in _panic_cooldowns.keys():
 		var cd := float(_panic_cooldowns[pid_var]) - delta
 		if cd <= 0.0:
@@ -298,6 +305,7 @@ func _reset_players_to_spawn() -> void:
 			spawn_pos = m.global_position if m.is_inside_tree() else m.position
 		idx += 1
 		player.sync_downed_state.rpc(false)
+		player.sync_solo_injured.rpc(false)
 		player.sync_revive_progress.rpc(0, 0.0)
 		player.sync_carry_state.rpc("", 0, false)
 		player.teleport_to_spawn.rpc(spawn_pos)
@@ -700,7 +708,7 @@ func _spawn_or_reset_enemy() -> void:
 		stalker.name = "ShyStalker"
 		stalker.position = spawn_pos
 		enemy_container.add_child(stalker, true)
-	stalker.reset_for_new_round(spawn_pos, stalker_speed_mult)
+	stalker.reset_for_new_round(spawn_pos, stalker_speed_mult, current_shift == 1)
 
 	var gremlin := enemy_container.get_node_or_null("Gremlin") as Gremlin
 	if current_shift >= 2:
@@ -761,6 +769,12 @@ func handle_player_hit_by_enemy(peer_id: int) -> void:
 	_play_jumpscare_sfx.rpc(peer_id, player.global_position)
 
 	if Network.is_solo_mode:
+		if not player.solo_injured:
+			player.sync_solo_injured.rpc(true)
+			var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
+			if stalker != null:
+				stalker.force_retreat_from(player.global_position, 3.5)
+			return
 		_notify_jumpscare.rpc(peer_id)
 		trigger_game_over()
 		return
