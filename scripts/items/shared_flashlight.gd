@@ -673,7 +673,7 @@ func _sync_overcharge_state(new_overheated: bool, new_overheat_timer: float, new
 @rpc("authority", "call_local", "reliable")
 func _play_overcharge_feedback(user_id: int, fx_pos: Vector3) -> void:
 	if AudioManager != null:
-		AudioManager.play_sfx_3d(&"sfx_flashlight_slap", fx_pos, 22.0, 0.04, 2.5)
+		AudioManager.play_sfx_3d(&"sfx_overcharge_blast", fx_pos, 26.0, 0.04, 1.5)
 	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == user_id:
 		var holder := _get_player_by_id(user_id)
 		if holder != null and holder.has_method("add_camera_trauma"):

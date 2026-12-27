@@ -309,6 +309,8 @@ func show_radio_briefing(duration: float = 5.0, custom_text: String = "") -> voi
 	radio_body.visible_ratio = 0.0
 	radio_banner.modulate.a = 1.0
 	radio_banner.visible = true
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_radio_static", 0.04, -4.0)
 	var type_time := minf(2.2, maxf(0.4, duration * 0.44))
 	var hold_time := maxf(0.6, duration - type_time - 0.5)
 	_radio_tween = create_tween()

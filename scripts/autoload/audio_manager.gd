@@ -7,6 +7,7 @@ const BGM_NAMES: Array[StringName] = [
 	&"bgm_menu",
 	&"bgm_facility",
 	&"bgm_chase",
+	&"bgm_evac",
 ]
 
 const SFX_NAMES: Array[StringName] = [
@@ -14,8 +15,12 @@ const SFX_NAMES: Array[StringName] = [
 	&"sfx_flashlight_throw_hit",
 	&"sfx_flashlight_slap",
 	&"sfx_charging_hum",
+	&"sfx_overcharge_blast",
 	&"sfx_footstep_normal",
 	&"sfx_footstep_heavy",
+	&"sfx_heartbeat",
+	&"sfx_radio_static",
+	&"sfx_evac_siren",
 	&"sfx_loot_pickup",
 	&"sfx_loot_deposit",
 	&"sfx_stalker_idle",
@@ -44,6 +49,7 @@ const LOOPING_STREAMS := {
 	&"bgm_menu": true,
 	&"bgm_facility": true,
 	&"bgm_chase": true,
+	&"bgm_evac": true,
 	&"sfx_charging_hum": true,
 }
 

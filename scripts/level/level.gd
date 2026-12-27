@@ -214,11 +214,13 @@ func _process(delta: float) -> void:
 	var fl_terror := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
 	if fl_terror != null:
 		fl_terror.set_proximity_terror(_proximity_terror)
-	if _proximity_terror > 0.15 and not _jumpscare_active and DisplayServer.get_name() != "headless" and AudioManager != null:
+	var injured_pulse := 0.45 if (local_player != null and local_player.solo_injured and round_manager != null and not round_manager.is_round_ended()) else 0.0
+	var hb_intensity := maxf(_proximity_terror, injured_pulse)
+	if hb_intensity > 0.12 and not _jumpscare_active and DisplayServer.get_name() != "headless" and AudioManager != null:
 		_heartbeat_timer -= delta
 		if _heartbeat_timer <= 0.0:
-			AudioManager.play_sfx_2d(&"sfx_footstep_heavy", 0.02, lerpf(-22.0, -7.0, _proximity_terror), 0.45)
-			_heartbeat_timer = lerpf(0.95, 0.40, _proximity_terror)
+			AudioManager.play_sfx_2d(&"sfx_heartbeat", 0.03, lerpf(-16.0, -3.5, hb_intensity), 1.0)
+			_heartbeat_timer = lerpf(0.95, 0.38, hb_intensity)
 	else:
 		_heartbeat_timer = 0.0
 
