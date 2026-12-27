@@ -38,3 +38,13 @@ addons/godot_ai/
 builds/
 *.exe
 *.pck
+.claude/
+
+# Secrets & credentials
+.env
+.env.*
+kaggle.json
+*.pem
+*.key
+id_rsa*
+id_ed25519*
