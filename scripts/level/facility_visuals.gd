@@ -709,7 +709,7 @@ func _build_environmental_storytelling() -> void:
 	_add_decor_box(pipe_grp, "JunctionBox1", Vector3(0.42, 0.26, 0.42), Vector3(-3.2, 3.55, 6.2), mat_steel)
 	_add_decor_box(pipe_grp, "JunctionBox2", Vector3(0.42, 0.26, 0.42), Vector3(3.2, 3.55, 1.4), mat_steel)
 
-	# Area 6 — Lab Karantina B-04 props & breached Subjek #09 containment pod (NavMesh-safe)
+	# Area 6: Lab Karantina B-04 props & breached Subjek #09 containment pod (NavMesh-safe)
 	var lab_props := get_node_or_null("PropPlaceholders/LabB04Props")
 	if lab_props != null:
 		var mat_bio := _pmat("lab_bio_glass", Color(0.18, 0.72, 0.36, 0.45), 0.15, 0.18, Color(0.16, 0.85, 0.38), 0.95)
@@ -792,7 +792,7 @@ func _build_environmental_storytelling() -> void:
 		lab_sign.rotation_degrees = Vector3(0.0, 26.0, 0.0)
 		lab_decor.add_child(lab_sign)
 
-	# Area 7 — Terowongan Servis overhead conduit pipes & flush wall utility boxes
+	# Area 7: Terowongan Servis overhead conduit pipes & flush wall utility boxes
 	var tun_grp := Node3D.new()
 	tun_grp.name = "TunnelConduits"
 	model_root.add_child(tun_grp)
@@ -1055,13 +1055,19 @@ func set_elevator_doors_closed(closed: bool, animate: bool = false) -> void:
 	_elev_door_tween.tween_property(right, "position:x", target_r, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+func set_elevator_door_open(open: bool, animate: bool = false) -> void:
+	set_elevator_doors_closed(not open, animate)
+
+
 func set_elevator_descent_flash(active: bool, time_val: float = 0.0) -> void:
 	var red_light := get_node_or_null("ElevatorDoorRig/ElevatorDescentLight") as OmniLight3D
-	var main_light := get_node_or_null("Lighting/ElevatorLight") as OmniLight3D
+	var main_light := get_node_or_null("Lighting/ElevatorMainLight") as OmniLight3D
+	if main_light == null:
+		main_light = get_node_or_null("Lighting/ElevatorLight") as OmniLight3D
 	if red_light != null:
 		red_light.visible = active
 		if active:
 			var pulse := 0.45 + 0.55 * absf(sin(time_val * 5.2))
 			red_light.light_energy = 1.2 + pulse * 3.4
 	if main_light != null:
-		main_light.light_energy = 0.75 if active else 2.2
+		main_light.light_energy = 1.1 if active else 3.0

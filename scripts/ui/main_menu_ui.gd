@@ -249,7 +249,7 @@ func _refresh_lan_rooms(rooms: Array) -> void:
 		btn.custom_minimum_size = Vector2(0, 30)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		btn.text = "%s (%d/%d) — %s" % [room_name, cur_p, max_p, room_ip]
+		btn.text = "%s (%d/%d) - %s" % [room_name, cur_p, max_p, room_ip]
 		btn.pressed.connect(func() -> void:
 			address_input.text = room_ip
 			join_pressed.emit(nick_input.text.strip_edges(), get_skin(), room_ip)

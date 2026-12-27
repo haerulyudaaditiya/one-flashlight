@@ -5,7 +5,8 @@ const MIN_NICKNAME_HEIGHT := 2.0
 const MAX_NICKNAME_HEIGHT := 8.0
 const FLASHLIGHT_SCENE: PackedScene = preload("res://scenes/items/shared_flashlight.tscn")
 const FLASHLIGHT_SPAWN_POS := Vector3(0.0, 0.8, 13.4)
-const ELEVATOR_INTRO_DURATION: float = 3.0
+const COLD_OPEN_DURATION: float = 4.2
+const LIFT_STAGE_B_TIMEOUT: float = 14.0
 
 @export var player_scene: PackedScene
 
@@ -23,6 +24,10 @@ var _was_in_playing_round: bool = false
 var _radar_beep_timer: float = 0.0
 var _elevator_intro_active: bool = false
 var _elevator_intro_timer: float = 0.0
+var _lift_stage_b_active: bool = false
+var _lift_stage_b_timer: float = 0.0
+var _lift_stage_b_radio2_sent: bool = false
+var _lift_open_triggered: bool = false
 var _dossier_from_pause: bool = false
 var _flashlight_claimed_this_shift: bool = false
 
@@ -98,7 +103,7 @@ func _ready() -> void:
 func _apply_brightness(value: float) -> void:
 	var we := get_node_or_null("Environment/WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
-		we.environment.tonemap_exposure = clampf(value, 0.75, 1.60)
+		we.environment.tonemap_exposure = clampf(value, 0.85, 1.85)
 
 
 func _apply_graphics_quality(quality: int) -> void:
@@ -146,8 +151,25 @@ func _process(delta: float) -> void:
 		var intro_p := _get_local_player()
 		if intro_p != null:
 			intro_p.add_camera_trauma(0.10 * delta * 6.0)
-		if _elevator_intro_timer >= ELEVATOR_INTRO_DURATION:
-			finish_elevator_descent_intro()
+		if _elevator_intro_timer >= COLD_OPEN_DURATION:
+			enter_lift_stage_b()
+	elif _lift_stage_b_active:
+		_lift_stage_b_timer += delta
+		var fm_b := get_node_or_null("Environment/FacilityMap")
+		if fm_b != null and fm_b.has_method("set_elevator_descent_flash"):
+			fm_b.call("set_elevator_descent_flash", true, _lift_stage_b_timer)
+		if _lift_stage_b_timer >= 4.6 and not _lift_stage_b_radio2_sent:
+			_lift_stage_b_radio2_sent = true
+			if game_hud != null:
+				game_hud.show_radio_briefing(5.2, "PUSAT: Ambil senter UV di depanmu. Jangan berjalan dalam gelap, Subjek 09 masih aktif di luar.")
+		var fl_b := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
+		var claimed := fl_b != null and fl_b.holder_peer_id > 0
+		if not _lift_open_triggered and (claimed or _lift_stage_b_timer >= LIFT_STAGE_B_TIMEOUT):
+			_lift_open_triggered = true
+			if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+				sync_lift_opening_doors_open.rpc()
+			else:
+				_open_lift_after_opening()
 
 	var in_game := (
 		not main_menu.is_menu_visible()
@@ -245,14 +267,14 @@ func _process(delta: float) -> void:
 			var breaker_active := breaker_node != null and breaker_node.is_activated
 			var cur_score := round_manager.current_score if round_manager else 0
 			var cur_quota := round_manager.quota_score if round_manager else 600
-			if cur_score >= cur_quota:
-				game_hud.update_objective("3. Kuota terpenuhi. Kembali ke Lift Aman dan aktifkan tuas Ekstraksi.", true)
-			elif not _flashlight_claimed_this_shift:
-				game_hud.update_objective("1. Ambil unit senter di Lift Aman dan mulai inspeksi fasilitas.", false)
+			if _lift_stage_b_active or not _flashlight_claimed_this_shift:
+				game_hud.update_objective("Ambil Senter UV-B04 [E] di dalam lift", false)
+			elif cur_score >= cur_quota:
+				game_hud.update_objective("Kuota terpenuhi. Kembali ke lift dan aktifkan tuas ekstraksi.", true)
 			elif not breaker_active:
-				game_hud.update_objective("2. Aktifkan Breaker di Ruang Server untuk membuka akses Lab B-04.", false)
+				game_hud.update_objective("Nyalakan Power Breaker (Ikuti lampu merah koridor)", false)
 			else:
-				game_hud.update_objective("3. Penuhi kuota aset (%d/%d) lalu kembali ke Lift Aman." % [cur_score, cur_quota], false)
+				game_hud.update_objective("Penuhi kuota aset (%d/%d) lalu kembali ke lift." % [cur_score, cur_quota], false)
 			var is_downed_now := local_player != null and local_player.is_downed and round_manager != null and not round_manager.is_round_ended()
 			game_hud.set_downed_bodycam(is_downed_now)
 
@@ -304,6 +326,12 @@ func _reset_session_ui() -> void:
 	_was_in_playing_round = false
 	_elevator_intro_active = false
 	_elevator_intro_timer = 0.0
+	_lift_stage_b_active = false
+	_lift_stage_b_timer = 0.0
+	_lift_stage_b_radio2_sent = false
+	_lift_open_triggered = false
+	if game_hud != null:
+		game_hud.hide_cold_open(false)
 	_dossier_from_pause = false
 	_flashlight_claimed_this_shift = false
 	var fm_reset := get_node_or_null("Environment/FacilityMap")
@@ -507,6 +535,13 @@ func is_chat_visible() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if _elevator_intro_active and event is InputEventKey:
+		var kev := event as InputEventKey
+		if kev.pressed and not kev.echo and (kev.keycode == KEY_SPACE or kev.physical_keycode == KEY_SPACE):
+			enter_lift_stage_b()
+			get_viewport().set_input_as_handled()
+		return
+
 	if game_hud != null and game_hud.is_upgrade_shop_open():
 		if event.is_action_pressed("pause"):
 			close_upgrade_shop()
@@ -882,40 +917,81 @@ func start_elevator_descent_intro(force_run: bool = false) -> void:
 	if not force_run and DisplayServer.get_name() == "headless":
 		_elevator_intro_active = false
 		_elevator_intro_timer = 0.0
+		_lift_stage_b_active = false
+		_lift_stage_b_timer = 0.0
+		_lift_stage_b_radio2_sent = false
+		_lift_open_triggered = true
 		var fm_h := get_node_or_null("Environment/FacilityMap")
 		if fm_h != null:
-			if fm_h.has_method("set_elevator_doors_closed"):
-				fm_h.call("set_elevator_doors_closed", false, false)
+			if fm_h.has_method("set_elevator_door_open"):
+				fm_h.call("set_elevator_door_open", true, false)
 			if fm_h.has_method("set_elevator_descent_flash"):
 				fm_h.call("set_elevator_descent_flash", false, 0.0)
 		if game_hud != null:
+			game_hud.hide_cold_open(false)
 			game_hud.show_radio_briefing(5.0)
 		return
 	_elevator_intro_active = true
 	_elevator_intro_timer = 0.0
+	_lift_stage_b_active = false
+	_lift_stage_b_timer = 0.0
+	_lift_stage_b_radio2_sent = false
+	_lift_open_triggered = false
 	var fm := get_node_or_null("Environment/FacilityMap")
 	if fm != null:
-		if fm.has_method("set_elevator_doors_closed"):
-			fm.call("set_elevator_doors_closed", true, false)
+		if fm.has_method("set_elevator_door_open"):
+			fm.call("set_elevator_door_open", false, false)
 		if fm.has_method("set_elevator_descent_flash"):
 			fm.call("set_elevator_descent_flash", true, 0.0)
 	if AudioManager != null:
 		AudioManager.play_sfx_2d(&"sfx_elevator_descent", 0.0, -2.0)
+	if game_hud != null:
+		game_hud.show_cold_open(COLD_OPEN_DURATION)
 
 
-func finish_elevator_descent_intro() -> void:
+func enter_lift_stage_b() -> void:
+	if not _elevator_intro_active:
+		return
 	_elevator_intro_active = false
 	_elevator_intro_timer = 0.0
+	_lift_stage_b_active = true
+	_lift_stage_b_timer = 0.0
+	_lift_stage_b_radio2_sent = false
+	_lift_open_triggered = false
+	if game_hud != null:
+		game_hud.hide_cold_open(true)
+		game_hud.show_radio_briefing(4.5, "PUSAT: Lift hampir tiba di B-04. Listrik sektor bawah mati sejak pukul 04:00.")
+
+
+@rpc("authority", "call_local", "reliable")
+func sync_lift_opening_doors_open() -> void:
+	_open_lift_after_opening()
+
+
+func _open_lift_after_opening() -> void:
+	if not _elevator_intro_active and not _lift_stage_b_active and _lift_open_triggered:
+		return
+	_elevator_intro_active = false
+	_elevator_intro_timer = 0.0
+	_lift_stage_b_active = false
+	_lift_stage_b_timer = 0.0
+	_lift_open_triggered = true
+	if game_hud != null:
+		game_hud.hide_cold_open(false)
 	var fm := get_node_or_null("Environment/FacilityMap")
 	if fm != null:
 		if fm.has_method("set_elevator_descent_flash"):
 			fm.call("set_elevator_descent_flash", false, 0.0)
-		if fm.has_method("set_elevator_doors_closed"):
-			fm.call("set_elevator_doors_closed", false, true)
+		if fm.has_method("set_elevator_door_open"):
+			fm.call("set_elevator_door_open", true, true)
 	if AudioManager != null:
 		AudioManager.play_sfx_2d(&"sfx_elevator_ding", 0.0, -1.0)
 	if game_hud != null:
-		game_hud.show_radio_briefing(5.0)
+		game_hud.show_radio_briefing(5.5, "PUSAT: Pintu terbuka. Nyalakan Power Breaker untuk membuka Lab B-04, penuhi kuota aset, lalu kembali ke lift.")
+
+
+func finish_elevator_descent_intro() -> void:
+	_open_lift_after_opening()
 
 
 func is_gameplay_input_blocked() -> bool:

@@ -1656,7 +1656,7 @@ outline_size = 8
 [node name="Sign_Atrium" type="Label3D" parent="Geometry/Signage" unique_id=571035998]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 4.9, 11.72)
 modulate = Color(1, 0.86, 0.48, 1)
-text = "ATRIUM UTAMA — LANTAI 1 & 2"
+text = "ATRIUM UTAMA - LANTAI 1 & 2"
 font_size = 40
 outline_size = 8
 
@@ -1925,7 +1925,7 @@ shape = SubResource("BoxShape3D_pyjt1")
 [node name="ElevatorMainLight" type="OmniLight3D" parent="Lighting" unique_id=1383040460]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 15)
 light_color = Color(1, 0.9, 0.72, 1)
-light_energy = 2.6
+light_energy = 3.0
 shadow_enabled = true
 shadow_bias = 0.06
 shadow_blur = 1.4
@@ -1935,9 +1935,18 @@ omni_attenuation = 1.25
 [node name="ElevatorCeilingFill" type="OmniLight3D" parent="Lighting" unique_id=1383040461]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 15)
 light_color = Color(1, 0.92, 0.78, 1)
-light_energy = 0.45
+light_energy = 0.65
 omni_range = 6.5
 omni_attenuation = 1.2
+
+[node name="FlashlightSpawnSpot" type="SpotLight3D" parent="Lighting" unique_id=1383040499]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1.9, 13.4)
+light_color = Color(1, 0.92, 0.76, 1)
+light_energy = 2.8
+shadow_enabled = false
+spot_range = 3.2
+spot_attenuation = 1.15
+spot_angle = 36.0
 
 [node name="ElevatorCeilingFixture" type="MeshInstance3D" parent="Lighting" unique_id=1383040462]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.74, 15)
@@ -1946,7 +1955,7 @@ mesh = SubResource("BoxMesh_CeilingFixture")
 [node name="HallwayFrontLight" type="OmniLight3D" parent="Lighting" unique_id=1383040463]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 8.2)
 light_color = Color(0.95, 0.45, 0.25, 1)
-light_energy = 1.35
+light_energy = 1.96
 shadow_enabled = true
 shadow_bias = 0.06
 shadow_blur = 1.4
@@ -1956,14 +1965,14 @@ omni_attenuation = 1.25
 [node name="HallwayEmergencyLight1" type="OmniLight3D" parent="Lighting" unique_id=1778195740]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 3.4, 4)
 light_color = Color(1, 0.34, 0.22, 1)
-light_energy = 1.25
+light_energy = 1.81
 omni_range = 8.0
 omni_attenuation = 1.3
 
 [node name="HallwayEmergencyLight2" type="OmniLight3D" parent="Lighting" unique_id=204013806]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 3.4, -2)
 light_color = Color(1, 0.58, 0.25, 1)
-light_energy = 1.15
+light_energy = 1.67
 omni_range = 8.0
 omni_attenuation = 1.3
 
@@ -2044,7 +2053,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.45, 8.5)
 script = ExtResource("2_i51wj")
 sway_angle_deg = 5.8
 sway_speed = 1.05
-base_energy = 4.6
+base_energy = 6.6
 spot_range = 15.0
 
 [node name="SwingingLight_Atrium_N" type="Node3D" parent="Lighting/SwingingLights" unique_id=937874334]
@@ -2053,6 +2062,7 @@ script = ExtResource("2_i51wj")
 sway_angle_deg = 5.2
 sway_speed = 1.25
 sway_phase = 1.7
+base_energy = 5.5
 light_color = Color(1, 0.7, 0.42, 1)
 
 [node name="SwingingLight_Generator" type="Node3D" parent="Lighting/SwingingLights" unique_id=1455758373]
@@ -2486,7 +2496,7 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("3_513of")
 note_id = "log_01"
-note_title = "MEMO ANGGARAN #04 — PEMOTONGAN PERALATAN"
+note_title = "MEMO ANGGARAN #04: PEMOTONGAN PERALATAN"
 note_location = "GUDANG"
 note_body = "Kepada Unit 04: Karena efisiensi kuartal ini, jatah 4 senter dipangkas jadi SATU unit senter bekas. Kalau padam, lempar ke lantai atau goyang saja. Jangan tanya soal asuransi jiwa."
 
@@ -2496,9 +2506,9 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("3_513of")
 note_id = "log_02"
-note_title = "LOG AKUSTIK #12 — SENSITIVITAS SUARA"
+note_title = "LOG AKUSTIK #12: SENSITIVITAS SUARA"
 note_location = "RUANG SERVER"
-note_body = "Sensor merekam sesuatu merayap dari terowongan servis tiap kali pintu besi atau kargo berat dibanting. Kurangi suara langkah saat mengangkut aset berat. Ia tidak tuli — ia hanya pemalu sampai marah."
+note_body = "Sensor merekam sesuatu merayap dari terowongan servis tiap kali pintu besi atau kargo berat dibanting. Kurangi suara langkah saat mengangkut aset berat. Ia tidak tuli, ia hanya bereaksi pada suara."
 
 [node name="LoreNote_Office" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=382957525 instance=ExtResource("2_i0wfi")]
 transform = Transform3D(0.95105654, 0, -0.309017, 0, 1, 0, 0.309017, 0, 0.95105654, 9.85, 0.92, -7.85)
@@ -2506,7 +2516,7 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("3_513of")
 note_id = "log_03"
-note_title = "CATATAN KEAMANAN #19 — KELEMAHAN CAHAYA"
+note_title = "CATATAN KEAMANAN #19: KELEMAHAN CAHAYA"
 note_location = "KANTOR"
 note_body = "Subjek #09 langsung membeku dan menutup wajah saat tersorot cahaya langsung. Jangan matikan senter kalau mendengar napas berat di belakangmu. Lift aman tetap terlindungi suplai daya darurat."
 
@@ -2516,7 +2526,7 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("3_513of")
 note_id = "log_04"
-note_title = "BERKAS PROYEK B-04 — SUBJEK #09"
+note_title = "BERKAS PROYEK B-04: SUBJEK #09"
 note_location = "LAB B-04"
 note_body = "Subjek #09 berhasil menjebol sel karantina barat pukul 02:14 saat listrik padam. Spesimen memiliki fotofobia ekstrem namun sangat teritorial terhadap aset fasilitas. Jika kamu membaca ini... tolong jangan lempar senter ke arahnya saat gelap."
 
@@ -2526,7 +2536,7 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("3_513of")
 note_id = "log_05"
-note_title = "ARSIP RAHASIA DIREKTUR — PROTOKOL B-04"
+note_title = "ARSIP RAHASIA DIREKTUR: PROTOKOL B-04"
 note_location = "RUANG PENGAWAS"
 note_body = "Kepada siapa pun yang masih hidup: Subjek #09 bukan eksperimen gagal. Ia sengaja dipelihara untuk menekan biaya lembur shift malam. Jika kamu sampai di lantai dua ini, bawa aset berat dan jangan lihat kaca terlalu lama."
 intel_value = 100

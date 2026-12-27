@@ -75,7 +75,7 @@ theme_override_font_sizes/font_size = 15
 horizontal_alignment = 1
 autowrap_mode = 3
 text = "ONE FLASHLIGHT
-Shift Malam Terakhir — Sub-Level B-04
+Shift Malam Terakhir - Sub-Level B-04
 
 Pengembang: Tim Proyek B-04
 Mata Kuliah Lingkungan Virtual (Semester 7)
@@ -83,7 +83,7 @@ Mata Kuliah Lingkungan Virtual (Semester 7)
 Engine: Godot Engine 4.8 (MIT License)
 Model 3D: Poly Haven (CC0 1.0 Universal)
 Tekstur PBR: AmbientCG (CC0 1.0 Universal)
-Tipografi: Google Fonts — Oswald & Share Tech Mono (OFL)
+Tipografi: Google Fonts (Oswald & Share Tech Mono, OFL)
 Base Template: devmoreir4/godot-3d-multiplayer-template"
 
 [node name="BackButton" type="Button" parent="Center/Panel/Margin/VBox"]

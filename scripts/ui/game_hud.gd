@@ -41,6 +41,8 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var bodycam_overlay: Control = get_node_or_null("Root/BodycamOverlay") as Control
 @onready var bodycam_rec_label: Label = get_node_or_null("Root/BodycamOverlay/RecLabel") as Label
 @onready var bodycam_time_label: Label = get_node_or_null("Root/BodycamOverlay/TimestampLabel") as Label
+@onready var cold_open_overlay: ColorRect = get_node_or_null("Root/ColdOpenOverlay") as ColorRect
+@onready var cold_open_label: Label = get_node_or_null("Root/ColdOpenOverlay/ColdOpenLabel") as Label
 @onready var score_panel: Control = get_node_or_null("Root/ScorePanel") as Control
 @onready var objective_panel: Control = get_node_or_null("Root/ObjectivePanel") as Control
 @onready var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/VBox/ObjectiveTextLabel") as Label
@@ -71,6 +73,7 @@ const RADIO_BRIEFING_TEXT: String = (
 
 var _flash_tween: Tween = null
 var _radio_tween: Tween = null
+var _cold_open_tween: Tween = null
 var _battery_fill_style: StyleBoxFlat = null
 var _stamina_fill_style: StyleBoxFlat = null
 var _battery_pulse_time: float = 0.0
@@ -241,7 +244,7 @@ func update_hud(
 		status_label.text = "MENGISI BATERAI..."
 		status_label.modulate = Color(0.45, 0.9, 1.0, 1.0)
 	elif is_overheated:
-		status_label.text = "SENTER OVERHEAT — [R] DINGINKAN"
+		status_label.text = "SENTER OVERHEAT: [R] DINGINKAN"
 		status_label.modulate = Color(1.0, 0.42, 0.18, 1.0)
 	elif clamped_bat <= 0.0:
 		status_label.text = "BATERAI HABIS"
@@ -255,6 +258,38 @@ func update_hud(
 	else:
 		status_label.text = "SENTER: MATI"
 		status_label.modulate = Color(0.82, 0.85, 0.88, 1.0)
+
+
+func show_cold_open(duration: float = 4.2) -> void:
+	if cold_open_overlay == null:
+		return
+	if _cold_open_tween != null and _cold_open_tween.is_valid():
+		_cold_open_tween.kill()
+	cold_open_overlay.modulate.a = 1.0
+	cold_open_overlay.visible = true
+	if cold_open_label != null:
+		cold_open_label.visible_ratio = 0.0
+		var type_time := minf(2.6, maxf(0.6, duration * 0.62))
+		_cold_open_tween = create_tween()
+		_cold_open_tween.tween_property(cold_open_label, "visible_ratio", 1.0, type_time)
+
+
+func hide_cold_open(fade_out: bool = true) -> void:
+	if cold_open_overlay == null:
+		return
+	if _cold_open_tween != null and _cold_open_tween.is_valid():
+		_cold_open_tween.kill()
+	if not fade_out or not cold_open_overlay.visible:
+		cold_open_overlay.visible = false
+		cold_open_overlay.modulate.a = 1.0
+		return
+	_cold_open_tween = create_tween()
+	_cold_open_tween.tween_property(cold_open_overlay, "modulate:a", 0.0, 0.45)
+	_cold_open_tween.tween_callback(func() -> void:
+		if cold_open_overlay != null:
+			cold_open_overlay.visible = false
+			cold_open_overlay.modulate.a = 1.0
+	)
 
 
 func show_radio_briefing(duration: float = 5.0, custom_text: String = "") -> void:
@@ -427,16 +462,16 @@ func show_end_round(
 		glitch_warning_label.visible = false
 	if end_title_label:
 		if is_victory and is_inter_shift:
-			end_title_label.text = "SHIFT %02d/%02d SELESAI — EVALUASI SEMENTARA" % [shift_num, max_shifts]
+			end_title_label.text = "SHIFT %02d/%02d SELESAI: EVALUASI SEMENTARA" % [shift_num, max_shifts]
 			end_title_label.modulate = Color(0.55, 0.86, 0.96, 1.0)
 		elif is_victory and intel_count >= intel_total:
-			end_title_label.text = "ARSIP B-04 — TRANSAKSI DIBOCORKAN"
+			end_title_label.text = "ARSIP B-04: TRANSAKSI DIBOCORKAN"
 			end_title_label.modulate = Color(0.95, 0.72, 0.28, 1.0)
 		elif is_victory:
-			end_title_label.text = "SHIFT 03 SELESAI — KONTRAK DIPERPANJANG"
+			end_title_label.text = "SHIFT 03 SELESAI: KONTRAK DIPERPANJANG"
 			end_title_label.modulate = Color(0.58, 0.88, 0.68, 1.0)
 		else:
-			end_title_label.text = "OPERASI DIHENTIKAN — KEHILANGAN PERSONEL"
+			end_title_label.text = "OPERASI DIHENTIKAN: KEHILANGAN PERSONEL"
 			end_title_label.modulate = Color(0.95, 0.34, 0.30, 1.0)
 	if end_summary_label:
 		var narrative := ""
@@ -466,9 +501,9 @@ func show_end_round(
 					var n := str(item.get("nick", ""))
 					var d := str(item.get("detail", ""))
 					if d.is_empty():
-						lines.append("%s — %s" % [t, n])
+						lines.append("%s: %s" % [t, n])
 					else:
-						lines.append("%s — %s (%s)" % [t, n, d])
+						lines.append("%s: %s (%s)" % [t, n, d])
 			titles_label.text = "\n".join(lines)
 			titles_panel.visible = true
 	if upgrade_shop_button:
@@ -571,7 +606,7 @@ func refresh_dossier(entries: Array) -> void:
 			btn.add_theme_font_size_override("font_size", 12)
 			var status_txt := "TERBUKA" if is_unlocked else "BELUM DITEMUKAN"
 			var loc_txt := str(e.get("location", "-"))
-			btn.text = "BERKAS %02d — %s\n[%s]" % [i + 1, loc_txt, status_txt]
+			btn.text = "BERKAS %02d: %s\n[%s]" % [i + 1, loc_txt, status_txt]
 			btn.modulate = Color(0.70, 0.96, 0.76, 1.0) if is_unlocked else Color(0.68, 0.72, 0.78, 0.85)
 			btn.pressed.connect(select_dossier_index.bind(i))
 			dossier_list.add_child(btn)
@@ -599,7 +634,7 @@ func select_dossier_index(idx: int) -> void:
 	if dossier_detail_location:
 		dossier_detail_location.text = "SEKTOR: %s" % loc_txt
 	if dossier_detail_title:
-		dossier_detail_title.text = str(e.get("title", "ARSIP RAHASIA")) if is_unlocked else "BERKAS %02d — TERENKRIPSI" % (_selected_dossier_index + 1)
+		dossier_detail_title.text = str(e.get("title", "ARSIP RAHASIA")) if is_unlocked else "BERKAS %02d: TERENKRIPSI" % (_selected_dossier_index + 1)
 	if dossier_detail_body:
 		dossier_detail_body.text = (
 			str(e.get("body", ""))

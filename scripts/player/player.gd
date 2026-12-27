@@ -846,7 +846,7 @@ func _handle_flashlight_and_interact() -> void:
 
 func get_interact_prompt() -> String:
 	if is_downed:
-		return "KAMU TUMBANG — Tunggu rekan menolong [E]"
+		return "KAMU TUMBANG: Tunggu rekan menolong [E]"
 	var flashlight := get_shared_flashlight()
 	if is_hiding:
 		var fl_lit := flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id() and flashlight.is_on and flashlight.battery > 0.0

@@ -474,11 +474,11 @@ func get_dossier_entries() -> Array[Dictionary]:
 				})
 	if entries.is_empty():
 		var fallback := [
-			["log_01", "MEMO ANGGARAN #04 — PEMOTONGAN PERALATAN", "GUDANG", "Alokasi peralatan dikurangi menjadi satu unit senter per tim.", 50],
-			["log_02", "LOG AKUSTIK #12 — SENSITIVITAS SUARA", "RUANG SERVER", "Sensor merekam aktivitas merespons benturan pintu dan kargo berat.", 50],
-			["log_03", "CATATAN KEAMANAN #19 — KELEMAHAN CAHAYA", "KANTOR", "Subjek #09 menghentikan pergerakan saat terkena sorotan cahaya langsung.", 50],
-			["log_04", "BERKAS PROYEK B-04 — SUBJEK #09", "LAB B-04", "Sel karantina barat terbuka saat pemadaman listrik pukul 02:14.", 50],
-			["log_05", "ARSIP RAHASIA DIREKTUR — PROTOKOL B-04", "RUANG PENGAWAS", "Subjek #09 dipertahankan secara sengaja untuk menekan biaya operasional shift malam.", 100],
+			["log_01", "MEMO ANGGARAN #04: PEMOTONGAN PERALATAN", "GUDANG", "Alokasi peralatan dikurangi menjadi satu unit senter per tim.", 50],
+			["log_02", "LOG AKUSTIK #12: SENSITIVITAS SUARA", "RUANG SERVER", "Sensor merekam aktivitas merespons benturan pintu dan kargo berat.", 50],
+			["log_03", "CATATAN KEAMANAN #19: KELEMAHAN CAHAYA", "KANTOR", "Subjek #09 menghentikan pergerakan saat terkena sorotan cahaya langsung.", 50],
+			["log_04", "BERKAS PROYEK B-04: SUBJEK #09", "LAB B-04", "Sel karantina barat terbuka saat pemadaman listrik pukul 02:14.", 50],
+			["log_05", "ARSIP RAHASIA DIREKTUR: PROTOKOL B-04", "RUANG PENGAWAS", "Subjek #09 dipertahankan secara sengaja untuk menekan biaya operasional shift malam.", 100],
 		]
 		for row in fallback:
 			entries.append({
