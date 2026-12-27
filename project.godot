@@ -255,7 +255,7 @@ interact={
 "meta_pressed": false,
 "pressed": false,
 "keycode": 69,
-"physical_keycode": 0,
+"physical_keycode": 69,
 "key_label": 0,
 "unicode": 0,
 "location": 0,
@@ -320,7 +320,7 @@ slap_flashlight={
 "meta_pressed": false,
 "pressed": false,
 "keycode": 82,
-"physical_keycode": 0,
+"physical_keycode": 82,
 "key_label": 0,
 "unicode": 0,
 "location": 0,
@@ -400,3 +400,7 @@ overcharge_flashlight={
 3d_physics/layer_4="enemy"
 3d_physics/layer_5="safe_zone"
 3d_physics/layer_6="audio_zone"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

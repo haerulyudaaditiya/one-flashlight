@@ -156,6 +156,10 @@ func _ready() -> void:
 		division_label.visible = true
 	_set_nickname_height(BASE_NICKNAME_HEIGHT)
 	_setup_revive_area()
+	if interaction_raycast != null:
+		interaction_raycast.add_exception(self)
+		if _revive_area != null:
+			interaction_raycast.add_exception(_revive_area)
 	_setup_carry_pivots()
 	if is_multiplayer_authority():
 		_setup_fp_hazmat_arms()
@@ -199,7 +203,7 @@ func _setup_carry_pivots() -> void:
 	if _body != null:
 		_world_carry_pivot = Node3D.new()
 		_world_carry_pivot.name = "WorldCarryPivot"
-		_world_carry_pivot.position = Vector3(0.0, 1.05, -0.45)
+		_world_carry_pivot.position = Vector3(0.0, 1.05, 0.45)
 		_body.add_child(_world_carry_pivot)
 		_world_carry_model_root = Node3D.new()
 		_world_carry_model_root.name = "WorldCarryModelRoot"
@@ -250,6 +254,9 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 		if strip != null:
 			strip.visible = not first_person
 	_first_person_hud.visible = false
+	if interaction_raycast != null:
+		var tp_dist: float = _spring_arm_offset.third_person_distance if _spring_arm_offset != null else 5.0
+		interaction_raycast.target_position = Vector3(0.0, 0.0, -2.5) if first_person else Vector3(0.0, 0.0, -(tp_dist + 2.8))
 	_update_carry_visuals()
 
 
@@ -557,6 +564,10 @@ func _handle_hiding_input() -> void:
 
 func get_interaction_target() -> Object:
 	if interaction_raycast and interaction_raycast.is_colliding():
+		if not _is_local_first_person():
+			var hit_point: Vector3 = interaction_raycast.get_collision_point()
+			if hit_point.distance_to(global_position + Vector3(0.0, 1.0, 0.0)) > 3.2:
+				return null
 		return interaction_raycast.get_collider()
 	return null
 
@@ -729,7 +740,8 @@ func _apply_downed_visuals(downed: bool) -> void:
 	if _revive_area != null:
 		_revive_area.set_deferred("monitorable", downed)
 	if _body != null:
-		_body.rotation_degrees = Vector3.ZERO
+		_body.rotation_degrees.x = 0.0
+		_body.rotation_degrees.z = 0.0
 		_body.position = Vector3.ZERO
 		_body.play_animation_state(&"downed" if downed else &"idle", true)
 	if nickname != null:

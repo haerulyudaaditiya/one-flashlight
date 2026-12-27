@@ -10,10 +10,6 @@
 radius = 0.35
 height = 1.78
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_2l1sl"]
-height = 1.2
-radius = 0.9
-
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_wb3a5"]
 properties/0/path = NodePath(".:position")
 properties/0/spawn = true
@@ -50,15 +46,6 @@ _character = NodePath("..")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.60, 0)
 
 [node name="FirstPersonCameraAnchor" type="Node3D" parent="HazmatBody/FirstPersonCameraSource" unique_id=1061916657]
-
-[node name="InfrontArea3D" type="Area3D" parent="HazmatBody" unique_id=1374521860]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.9)
-collision_layer = 4
-collision_mask = 7
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HazmatBody/InfrontArea3D" unique_id=227783224]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-shape = SubResource("CylinderShape3D_2l1sl")
 
 [node name="HazmatRig" parent="HazmatBody" instance=ExtResource("3_hazmat")]
 transform = Transform3D(98.889, 0, 0, 0, 98.889, 0, 0, 0, 98.889, 0, 0, 0)
