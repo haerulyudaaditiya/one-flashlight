@@ -3,6 +3,12 @@ extends CanvasLayer
 
 signal play_again_pressed
 signal end_main_menu_pressed
+signal lore_modal_closed
+
+const RADIO_BRIEFING_TEXT: String = (
+	"DISPATCH [UNIT 04]: Listrik Sub-Level B-04 padam. Maaf dari gudang cuma kebagian SATU senter. "
+	+ "Penuhi kuota aset, abaikan suara napas di lorong, lalu tarik tuas EXTRACT."
+)
 
 @onready var prompt_label: Label = $Root/PromptLabel
 @onready var status_label: Label = $Root/BatteryPanel/Margin/VBox/StatusLabel
@@ -11,6 +17,15 @@ signal end_main_menu_pressed
 @onready var score_label: Label = $Root/ScorePanel/Margin/VBox/ScoreLabel
 @onready var timer_label: Label = $Root/ScorePanel/Margin/VBox/TimerLabel
 @onready var carry_label: Label = $Root/ScorePanel/Margin/VBox/CarryLabel
+@onready var intel_label: Label = get_node_or_null("Root/ScorePanel/Margin/VBox/IntelLabel") as Label
+@onready var radio_banner: Control = get_node_or_null("Root/RadioBanner") as Control
+@onready var radio_body: Label = get_node_or_null("Root/RadioBanner/Margin/VBox/RadioBody") as Label
+@onready var lore_modal: ColorRect = get_node_or_null("Root/LoreModal") as ColorRect
+@onready var lore_location_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreLocationLabel") as Label
+@onready var lore_title_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreTitleLabel") as Label
+@onready var lore_body_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreBodyLabel") as Label
+@onready var lore_intel_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreIntelLabel") as Label
+@onready var lore_close_button: Button = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreCloseButton") as Button
 @onready var quota_banner: Label = $Root/QuotaBanner
 @onready var terror_vignette: ColorRect = get_node_or_null("Root/TerrorVignette") as ColorRect
 @onready var damage_flash: ColorRect = $Root/DamageFlash
@@ -26,6 +41,7 @@ signal end_main_menu_pressed
 
 
 var _flash_tween: Tween = null
+var _radio_tween: Tween = null
 var _battery_fill_style: StyleBoxFlat = null
 var _battery_pulse_time: float = 0.0
 var _terror_pulse_time: float = 0.0
@@ -45,6 +61,8 @@ func _ready() -> void:
 		play_again_button.pressed.connect(func() -> void: play_again_pressed.emit())
 	if end_main_menu_button:
 		end_main_menu_button.pressed.connect(func() -> void: end_main_menu_pressed.emit())
+	if lore_close_button:
+		lore_close_button.pressed.connect(close_lore_note)
 	if AudioManager != null:
 		AudioManager.connect_ui_buttons(self)
 
@@ -60,15 +78,21 @@ func update_hud(
 	round_time: float = 0.0,
 	carried_name: String = "",
 	carried_value: int = 0,
-	carried_heavy: bool = false
+	carried_heavy: bool = false,
+	intel_count: int = 0,
+	intel_total: int = 4
 ) -> void:
 	if prompt_label:
 		prompt_label.text = prompt_text
-		prompt_label.visible = (not _jumpscare_mode) and not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
+		prompt_label.visible = (not _jumpscare_mode) and not is_lore_modal_open() and not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
 
 	if score_label:
 		score_label.text = "Skor: %d / %d" % [score, quota]
 		score_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if score >= quota else Color(1.0, 1.0, 1.0, 1.0)
+
+	if intel_label:
+		intel_label.text = "Log Insiden: %d / %d" % [intel_count, intel_total]
+		intel_label.modulate = Color(0.45, 1.0, 0.58, 1.0) if intel_count >= intel_total else Color(1.0, 0.84, 0.45, 1.0)
 
 	if timer_label:
 		timer_label.text = _format_time(round_time)
@@ -126,15 +150,78 @@ func update_hud(
 		status_label.modulate = Color(0.82, 0.85, 0.88, 1.0)
 
 
+func show_radio_briefing(duration: float = 5.0) -> void:
+	if radio_banner == null or radio_body == null:
+		return
+	if _radio_tween != null and _radio_tween.is_valid():
+		_radio_tween.kill()
+	radio_body.text = RADIO_BRIEFING_TEXT
+	radio_body.visible_ratio = 0.0
+	radio_banner.modulate.a = 1.0
+	radio_banner.visible = true
+	var type_time := minf(2.2, maxf(0.4, duration * 0.44))
+	var hold_time := maxf(0.6, duration - type_time - 0.5)
+	_radio_tween = create_tween()
+	_radio_tween.tween_property(radio_body, "visible_ratio", 1.0, type_time)
+	_radio_tween.tween_interval(hold_time)
+	_radio_tween.tween_property(radio_banner, "modulate:a", 0.0, 0.5)
+	_radio_tween.tween_callback(func() -> void:
+		if radio_banner != null:
+			radio_banner.visible = false
+	)
+
+
+func hide_radio_briefing() -> void:
+	if _radio_tween != null and _radio_tween.is_valid():
+		_radio_tween.kill()
+	if radio_banner != null:
+		radio_banner.visible = false
+		radio_banner.modulate.a = 1.0
+
+
+func open_lore_note(title: String, loc: String, body: String, awarded_bonus: bool) -> void:
+	if lore_modal == null:
+		return
+	if lore_location_label:
+		lore_location_label.text = "LOKASI: %s" % loc
+	if lore_title_label:
+		lore_title_label.text = title
+	if lore_body_label:
+		lore_body_label.text = body
+	if lore_intel_label:
+		lore_intel_label.text = "+50 SKOR INTEL DITERIMA" if awarded_bonus else "LOG SUDAH TERCATAT"
+		lore_intel_label.modulate = Color(0.45, 1.0, 0.58, 1.0) if awarded_bonus else Color(0.76, 0.80, 0.84, 1.0)
+	lore_modal.visible = true
+	if prompt_label:
+		prompt_label.visible = false
+	if lore_close_button:
+		lore_close_button.call_deferred("grab_focus")
+
+
+func close_lore_note() -> void:
+	if lore_modal == null or not lore_modal.visible:
+		return
+	lore_modal.visible = false
+	lore_modal_closed.emit()
+
+
+func is_lore_modal_open() -> bool:
+	return lore_modal != null and lore_modal.visible
+
+
 func show_end_round(
 	is_victory: bool,
 	score: int,
 	quota: int,
 	round_time: float,
-	can_retry: bool
+	can_retry: bool,
+	intel_count: int = 0,
+	intel_total: int = 4
 ) -> void:
 	if end_round_overlay == null:
 		return
+	hide_radio_briefing()
+	close_lore_note()
 	end_round_overlay.visible = true
 	if prompt_label:
 		prompt_label.visible = false
@@ -144,7 +231,14 @@ func show_end_round(
 		end_title_label.text = "SHIFT SELESAI!" if is_victory else "SHIFT GAGAL"
 		end_title_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if is_victory else Color(1.0, 0.35, 0.32, 1.0)
 	if end_summary_label:
-		end_summary_label.text = "Skor: %d / %d\nWaktu Ronde: %s" % [score, quota, _format_time(round_time)]
+		var narrative := (
+			"\"DISPATCH: Kuota tercapai. Kerja bagus Unit 04 — bonus kalian sedang dipotong biaya baterai.\""
+			if is_victory
+			else "\"SINYAL TERPUTUS — Kontrak Unit 04 dihentikan. Mengirim regu pengganti...\""
+		)
+		end_summary_label.text = "%s\n\nSkor: %d / %d\nLog Insiden: %d / %d\nWaktu Ronde: %s" % [
+			narrative, score, quota, intel_count, intel_total, _format_time(round_time)
+		]
 	if play_again_button:
 		play_again_button.visible = can_retry
 		if can_retry:
@@ -194,6 +288,9 @@ func set_jumpscare_mode(active: bool) -> void:
 		prompt_label.visible = false
 	if quota_banner and active:
 		quota_banner.visible = false
+	if active:
+		hide_radio_briefing()
+		close_lore_note()
 
 
 func _format_time(seconds: float) -> String:

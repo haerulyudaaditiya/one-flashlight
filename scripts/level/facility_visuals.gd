@@ -5,9 +5,13 @@ var _flicker_time: float = 0.0
 var _light_front: OmniLight3D = null
 var _light_emg1: OmniLight3D = null
 var _light_emg2: OmniLight3D = null
+var _light_lab1: OmniLight3D = null
+var _light_tunnel_w: OmniLight3D = null
 var _base_front_energy: float = 0.55
 var _base_emg1_energy: float = 0.5
 var _base_emg2_energy: float = 0.45
+var _base_lab1_energy: float = 1.25
+var _base_tunnel_w_energy: float = 0.85
 var _led_green_mat: StandardMaterial3D = null
 var _led_red_mat: StandardMaterial3D = null
 var _prop_mats: Dictionary = {}
@@ -23,12 +27,18 @@ func _cache_emergency_lights() -> void:
 	_light_front = get_node_or_null("Lighting/HallwayFrontLight") as OmniLight3D
 	_light_emg1 = get_node_or_null("Lighting/HallwayEmergencyLight1") as OmniLight3D
 	_light_emg2 = get_node_or_null("Lighting/HallwayEmergencyLight2") as OmniLight3D
+	_light_lab1 = get_node_or_null("Lighting/LabB04EmergencyLight1") as OmniLight3D
+	_light_tunnel_w = get_node_or_null("Lighting/TunnelLightWest") as OmniLight3D
 	if _light_front:
 		_base_front_energy = _light_front.light_energy
 	if _light_emg1:
 		_base_emg1_energy = _light_emg1.light_energy
 	if _light_emg2:
 		_base_emg2_energy = _light_emg2.light_energy
+	if _light_lab1:
+		_base_lab1_energy = _light_lab1.light_energy
+	if _light_tunnel_w:
+		_base_tunnel_w_energy = _light_tunnel_w.light_energy
 
 
 func _process(delta: float) -> void:
@@ -43,6 +53,12 @@ func _process(delta: float) -> void:
 	if _light_emg2:
 		var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
 		_light_emg2.light_energy = _base_emg2_energy * e2
+	if _light_lab1:
+		var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
+		_light_lab1.light_energy = _base_lab1_energy * lb
+	if _light_tunnel_w:
+		var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
+		_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
 	if _led_red_mat:
@@ -60,6 +76,8 @@ func _apply_procedural_materials() -> void:
 	var floor_storage := _make_pbr_material("industrial_floor", Color(0.84, 0.76, 0.68), 0.58, 0.05, 1.2, 0.38)
 	var floor_server := _make_pbr_material("rusty_metal", Color(0.55, 0.64, 0.76), 0.55, 0.80, 1.1, 0.45)
 	var floor_office := _make_pbr_material("office_floor", Color(0.78, 0.82, 0.78), 0.68, 0.04, 1.25, 0.45)
+	var floor_lab := _make_pbr_material("office_floor", Color(0.62, 0.74, 0.66), 0.64, 0.08, 1.25, 0.45)
+	var floor_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.74, 0.72, 1.2, 0.46)
 
 	# Walls (world-triplanar PBR prevents stretching on CSG boxes)
 	var wall_elevator := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.75, 0.72, 1.15, 0.38)
@@ -67,8 +85,11 @@ func _apply_procedural_materials() -> void:
 	var wall_storage := _make_pbr_material("concrete_walls", Color(0.82, 0.72, 0.64), 0.88, 0.04, 1.35, 0.34)
 	var wall_server := _make_pbr_material("rusty_metal", Color(0.46, 0.54, 0.66), 0.70, 0.75, 1.2, 0.38)
 	var wall_office := _make_pbr_material("concrete_walls", Color(0.70, 0.76, 0.72), 0.88, 0.04, 1.35, 0.34)
+	var wall_lab := _make_pbr_material("concrete_walls", Color(0.56, 0.68, 0.60), 0.84, 0.06, 1.35, 0.36)
+	var wall_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.74, 1.25, 0.42)
 
 	var mat_ceiling := _make_pbr_material("ceiling_panel", Color(0.52, 0.56, 0.62), 0.76, 0.65, 1.3, 0.40)
+	var mat_tunnel_ceiling := _make_pbr_material("ceiling_panel", Color(0.42, 0.38, 0.36), 0.82, 0.62, 1.3, 0.44)
 
 	var floors := geo.get_node_or_null("Floors")
 	if floors:
@@ -79,6 +100,10 @@ func _apply_procedural_materials() -> void:
 			var assigned := floor_hallway
 			if n.contains("Elevator"):
 				assigned = floor_elevator
+			elif n.contains("LabB04"):
+				assigned = floor_lab
+			elif n.contains("Tunnel"):
+				assigned = floor_tunnel
 			elif n.contains("Storage"):
 				assigned = floor_storage
 			elif n.contains("Server"):
@@ -98,6 +123,10 @@ func _apply_procedural_materials() -> void:
 			var assigned := wall_hallway
 			if n == "CentralIsland":
 				assigned = wall_hallway
+			elif n.contains("LabB04"):
+				assigned = wall_lab
+			elif n.contains("Tunnel"):
+				assigned = wall_tunnel
 			elif n.contains("Elev"):
 				assigned = wall_elevator
 			elif n.contains("Server"):
@@ -112,7 +141,8 @@ func _apply_procedural_materials() -> void:
 	if ceilings:
 		for child in ceilings.get_children():
 			if child is CSGPrimitive3D:
-				(child as CSGPrimitive3D).material = mat_ceiling
+				var cn := child.name
+				(child as CSGPrimitive3D).material = mat_tunnel_ceiling if cn.contains("Tunnel") else mat_ceiling
 
 	var trim := get_node_or_null("ElevatorHazardTrim") as MeshInstance3D
 	if trim:
@@ -534,3 +564,115 @@ func _build_environmental_storytelling() -> void:
 	_add_decor_box(pipe_grp, "ServerTrayBar", Vector3(0.55, 0.08, 10.0), Vector3(-12.0, 3.52, -11.0), mat_steel)
 	_add_decor_box(pipe_grp, "JunctionBox1", Vector3(0.42, 0.26, 0.42), Vector3(-3.2, 3.55, 6.2), mat_steel)
 	_add_decor_box(pipe_grp, "JunctionBox2", Vector3(0.42, 0.26, 0.42), Vector3(3.2, 3.55, 1.4), mat_steel)
+
+	# Area 6 — Lab Karantina B-04 props & breached Subjek #09 containment pod (NavMesh-safe)
+	var lab_props := get_node_or_null("PropPlaceholders/LabB04Props")
+	if lab_props != null:
+		var mat_bio := _pmat("lab_bio_glass", Color(0.18, 0.72, 0.36, 0.45), 0.15, 0.18, Color(0.16, 0.85, 0.38), 0.95)
+		mat_bio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var lidx := 0
+		for prop in lab_props.get_children():
+			lidx += 1
+			var lm := Node3D.new()
+			lm.name = "DecorRoot"
+			prop.add_child(lm)
+			var ph := prop.get_node_or_null("Mesh") as Node3D
+			if prop.name.begins_with("LabTable"):
+				var desk_gltf := LootModelFactory.instantiate_normalized_gltf(
+					"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.85, true, false
+				)
+				if desk_gltf != null:
+					if ph:
+						ph.visible = false
+					desk_gltf.position = Vector3(0.0, -0.45, 0.0)
+					lm.add_child(desk_gltf)
+				var lab_laptop := LootModelFactory.instantiate_normalized_gltf(
+					"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf", 0.42, true, false
+				)
+				if lab_laptop != null:
+					lab_laptop.position = Vector3(-0.36, 0.34, -0.05)
+					lab_laptop.rotation_degrees = Vector3(0.0, 12.0 if lidx % 2 == 0 else -14.0, 0.0)
+					lm.add_child(lab_laptop)
+				var lab_chair := LootModelFactory.instantiate_normalized_gltf(
+					"res://assets/models/polyhaven/SchoolChair_01/SchoolChair_01_1k.gltf", 0.88, true, false
+				)
+				if lab_chair != null:
+					lab_chair.position = Vector3(0.15, -0.45, 0.72)
+					lab_chair.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+					lm.add_child(lab_chair)
+			elif prop.name == "ContainmentPod":
+				if ph:
+					ph.visible = false
+				_add_decor_cyl(lm, "PodBase", 1.05, 0.32, Vector3(0, -1.09, 0), mat_steel, Vector3.ZERO, 12)
+				_add_decor_cyl(lm, "PodCap", 1.08, 0.28, Vector3(0, 1.11, 0), mat_steel, Vector3.ZERO, 12)
+				_add_decor_cyl(lm, "PodBioCore", 0.84, 1.88, Vector3(0, 0.0, 0), mat_bio, Vector3.ZERO, 12)
+				for a_i in range(4):
+					var ang := deg_to_rad(45.0 + float(a_i) * 90.0)
+					_add_decor_cyl(lm, "PodPillar_%d" % a_i, 0.08, 2.32, Vector3(cos(ang) * 0.92, 0.0, sin(ang) * 0.92), mat_steel, Vector3.ZERO, 8)
+				var pod_ctrl := LootModelFactory.instantiate_normalized_gltf(
+					"res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 0.95, true, false
+				)
+				if pod_ctrl != null:
+					pod_ctrl.position = Vector3(1.18, -1.25, 0.0)
+					pod_ctrl.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+					lm.add_child(pod_ctrl)
+
+	var lab_decor := Node3D.new()
+	lab_decor.name = "LabDecor"
+	model_root.add_child(lab_decor)
+	var lab_barrel := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.90, true, false
+	)
+	if lab_barrel != null:
+		lab_barrel.position = Vector3(-12.9, 0.0, -22.2)
+		lab_decor.add_child(lab_barrel)
+	var lab_crate := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.85, true, false
+	)
+	if lab_crate != null:
+		lab_crate.position = Vector3(12.6, 0.0, -32.6)
+		lab_crate.rotation_degrees = Vector3(0.0, 18.0, 0.0)
+		lab_decor.add_child(lab_crate)
+	var lab_box := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf", 0.60, true, false
+	)
+	if lab_box != null:
+		lab_box.position = Vector3(12.6, 0.0, -22.2)
+		lab_box.rotation_degrees = Vector3(0.0, -12.0, 0.0)
+		lab_decor.add_child(lab_box)
+	var lab_sign := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/WetFloorSign_01/WetFloorSign_01_1k.gltf", 0.68, true, false
+	)
+	if lab_sign != null:
+		lab_sign.position = Vector3(-5.2, 0.0, -22.2)
+		lab_sign.rotation_degrees = Vector3(0.0, 26.0, 0.0)
+		lab_decor.add_child(lab_sign)
+
+	# Area 7 — Terowongan Servis overhead conduit pipes & flush wall utility boxes
+	var tun_grp := Node3D.new()
+	tun_grp.name = "TunnelConduits"
+	model_root.add_child(tun_grp)
+	_add_decor_cyl(tun_grp, "TunnelPipe_W", 0.06, 18.5, Vector3(-25.4, 2.62, -19.5), mat_pipe, Vector3(90, 0, 0), 8)
+	_add_decor_cyl(tun_grp, "TunnelPipe_E", 0.06, 18.5, Vector3(25.4, 2.62, -19.5), mat_pipe, Vector3(90, 0, 0), 8)
+	_add_decor_cyl(tun_grp, "TunnelPipe_Cross", 0.06, 25.0, Vector3(-10.5, 2.62, -20.4), mat_pipe, Vector3(0, 0, 90), 8)
+	var tun_ubox_w := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 0.85, true, false
+	)
+	if tun_ubox_w != null:
+		tun_ubox_w.position = Vector3(-25.55, 0.0, -15.5)
+		tun_ubox_w.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		tun_grp.add_child(tun_ubox_w)
+	var tun_ubox_e := LootModelFactory.instantiate_normalized_gltf(
+		"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 0.85, true, false
+	)
+	if tun_ubox_e != null:
+		tun_ubox_e.position = Vector3(25.55, 0.0, -23.5)
+		tun_ubox_e.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		tun_grp.add_child(tun_ubox_e)
+
+	# Compact support brackets under rack-mounted LoreNotes so clipboards don't float
+	var bracket_grp := Node3D.new()
+	bracket_grp.name = "LoreNoteBrackets"
+	model_root.add_child(bracket_grp)
+	_add_decor_box(bracket_grp, "StorageNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(-3.2, 0.92, -5.55), mat_steel)
+	_add_decor_box(bracket_grp, "ServerNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(-9.2, 1.01, -5.85), mat_steel)

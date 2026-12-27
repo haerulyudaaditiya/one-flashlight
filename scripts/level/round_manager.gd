@@ -5,6 +5,7 @@ enum RoundState { LOBBY, PLAYING, VICTORY, GAME_OVER }
 
 signal noise_emitted(origin: Vector3, radius: float, priority: int)
 signal round_state_changed(state: int, score: int, quota: int, round_time: float)
+signal lore_state_changed(collected_count: int, total_count: int)
 signal damage_flash_requested
 signal jumpscare_requested(victim_peer_id: int)
 
@@ -15,12 +16,15 @@ const ELEVATOR_ORIGIN: Vector3 = Vector3(0.0, 0.0, 15.0)
 const INTERACT_MAX_DISTANCE: float = 3.5
 const REVIVE_DURATION: float = 3.0
 const REVIVE_MAX_DISTANCE: float = 3.2
+const INTEL_BONUS_VALUE: int = 50
+const TOTAL_LORE_NOTES: int = 4
 
 var round_state: int = RoundState.LOBBY
 var current_score: int = 0
 var quota_score: int = 600
 var round_time: float = 0.0
 var player_stats: Dictionary = {}
+var collected_lore_ids: Array[String] = []
 var _active_revives: Dictionary = {}
 
 
@@ -88,6 +92,7 @@ func register_player(peer_id: int, nick: String) -> void:
 			_broadcast_round_state()
 		elif _is_peer_connected(peer_id):
 			_sync_round_state.rpc_id(peer_id, round_state, current_score, quota_score, round_time, player_stats)
+			_sync_lore_state.rpc_id(peer_id, collected_lore_ids)
 
 
 func start_new_round() -> void:
@@ -98,6 +103,7 @@ func start_new_round() -> void:
 	round_time = 0.0
 	quota_score = calculate_quota(maxi(1, Network.players.size()))
 	player_stats.clear()
+	collected_lore_ids.clear()
 	_active_revives.clear()
 	for peer_id in Network.players:
 		var info: Dictionary = Network.players[peer_id]
@@ -118,6 +124,7 @@ func start_new_round() -> void:
 	_spawn_or_reset_enemy()
 
 	round_state = RoundState.PLAYING
+	_sync_lore_state.rpc(collected_lore_ids)
 	_broadcast_round_state()
 
 
@@ -243,6 +250,60 @@ func request_deposit_loot() -> void:
 	player.sync_carry_state.rpc("", 0, false)
 	loot.queue_free()
 	_broadcast_round_state()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_collect_lore_note(note_id: String) -> void:
+	if not multiplayer.is_server() or round_state != RoundState.PLAYING:
+		return
+	var sender_id := _resolve_sender_id()
+	var player := _get_player_by_id(sender_id)
+	if player == null or player.is_downed or note_id.is_empty():
+		return
+	var lore_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/LoreNotes")
+	if lore_root == null:
+		return
+	var target_note: LoreNote = null
+	for child in lore_root.get_children():
+		if child is LoreNote and (child as LoreNote).note_id == note_id:
+			target_note = child as LoreNote
+			break
+	if target_note == null:
+		return
+	if player.global_position.distance_to(target_note.global_position) > INTERACT_MAX_DISTANCE:
+		return
+	if collected_lore_ids.has(note_id):
+		return
+
+	collected_lore_ids.append(note_id)
+	current_score += INTEL_BONUS_VALUE
+	_sync_lore_state.rpc(collected_lore_ids.duplicate())
+	_broadcast_round_state()
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_lore_state(new_ids: Array) -> void:
+	var incoming: Array = new_ids.duplicate()
+	collected_lore_ids.clear()
+	for v in incoming:
+		var s := str(v)
+		if not s.is_empty() and not collected_lore_ids.has(s):
+			collected_lore_ids.append(s)
+	var lore_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/LoreNotes")
+	if lore_root != null:
+		for child in lore_root.get_children():
+			if child is LoreNote:
+				var note := child as LoreNote
+				note.set_collected(collected_lore_ids.has(note.note_id))
+	lore_state_changed.emit(collected_lore_ids.size(), TOTAL_LORE_NOTES)
+
+
+func is_lore_collected(note_id: String) -> bool:
+	return collected_lore_ids.has(note_id)
+
+
+func get_intel_count() -> int:
+	return collected_lore_ids.size()
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -511,7 +572,13 @@ func reset_to_lobby() -> void:
 	round_state = RoundState.LOBBY
 	current_score = 0
 	round_time = 0.0
+	collected_lore_ids.clear()
 	_active_revives.clear()
+	var lore_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/LoreNotes")
+	if lore_root != null:
+		for child in lore_root.get_children():
+			if child is LoreNote:
+				(child as LoreNote).set_collected(false)
 
 
 func is_round_ended() -> bool:

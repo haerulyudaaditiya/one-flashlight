@@ -12,8 +12,42 @@ const LOOT_GLTF_MAP: Dictionary = {
 	"Brankas Mini": {"path": "res://assets/models/polyhaven/ammo_box/ammo_box_1k.gltf", "extent": 0.50},
 }
 
+const PREWARM_GLTF_PATHS: Array[String] = [
+	"res://assets/models/polyhaven/retro_multimeter/retro_multimeter_1k.gltf",
+	"res://assets/models/polyhaven/circuit_board/circuit_board_1k.gltf",
+	"res://assets/models/polyhaven/Drill_01/Drill_01_1k.gltf",
+	"res://assets/models/polyhaven/Camera_01/Camera_01_1k.gltf",
+	"res://assets/models/polyhaven/portable_generator/portable_generator_1k.gltf",
+	"res://assets/models/polyhaven/metal_toolbox/metal_toolbox_1k.gltf",
+	"res://assets/models/polyhaven/propane_tank/propane_tank_1k.gltf",
+	"res://assets/models/polyhaven/ammo_box/ammo_box_1k.gltf",
+	"res://assets/models/polyhaven/vintage_flashlight/vintage_flashlight_1k.gltf",
+]
+
 static var _mats: Dictionary = {}
 static var _scene_cache: Dictionary = {}
+static var _prewarm_index: int = 0
+
+
+static func warm_next_cached_scene() -> bool:
+	while _prewarm_index < PREWARM_GLTF_PATHS.size():
+		var path := PREWARM_GLTF_PATHS[_prewarm_index]
+		_prewarm_index += 1
+		if not _scene_cache.has(path) and ResourceLoader.exists(path):
+			var packed := load(path) as PackedScene
+			if packed != null:
+				_scene_cache[path] = packed
+			return _prewarm_index < PREWARM_GLTF_PATHS.size()
+	return false
+
+
+static func warm_all_cache() -> void:
+	while warm_next_cached_scene():
+		pass
+
+
+static func is_cache_warm() -> bool:
+	return _prewarm_index >= PREWARM_GLTF_PATHS.size()
 
 
 static func instantiate_normalized_gltf(

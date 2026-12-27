@@ -36,7 +36,7 @@ layout_mode = 1
 offset_left = 20.0
 offset_top = 20.0
 offset_right = 310.0
-offset_bottom = 114.0
+offset_bottom = 136.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -72,6 +72,56 @@ mouse_filter = 2
 theme_override_font_sizes/font_size = 15
 modulate = Color(0.75, 0.78, 0.82, 1)
 text = "Membawa: -"
+
+[node name="IntelLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+modulate = Color(1, 0.84, 0.45, 1)
+text = "Log Insiden: 0 / 4"
+
+[node name="RadioBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -350.0
+offset_top = 64.0
+offset_right = 350.0
+offset_bottom = 156.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/RadioBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="Root/RadioBanner/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="RadioHeader" type="Label" parent="Root/RadioBanner/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(1, 0.76, 0.3, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 16
+text = "TRANSMISI RADIO // PT. KARSA LOGISTIK MALAM"
+
+[node name="RadioBody" type="Label" parent="Root/RadioBanner/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.92, 0.94, 0.96, 1)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+text = ""
 
 [node name="QuotaBanner" type="Label" parent="Root"]
 visible = false
@@ -223,6 +273,77 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.85, 0.05, 0.05, 0)
 
+[node name="LoreModal" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.04, 0.72)
+
+[node name="Center" type="CenterContainer" parent="Root/LoreModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LorePanel" type="PanelContainer" parent="Root/LoreModal/Center"]
+custom_minimum_size = Vector2(560, 320)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/LoreModal/Center/LorePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="Root/LoreModal/Center/LorePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LoreLocationLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(0.55, 0.9, 0.75, 1)
+theme_override_font_sizes/font_size = 14
+text = "LOKASI: -"
+
+[node name="LoreTitleLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(1, 0.84, 0.42, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 24
+autowrap_mode = 3
+text = "LOG INSIDEN"
+
+[node name="LoreBodyLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+text = ""
+
+[node name="LoreIntelLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(0.45, 1, 0.58, 1)
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+text = "+50 SKOR INTEL DITERIMA"
+
+[node name="LoreCloseButton" type="Button" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 16
+text = "[E] / [ESC] Tutup"
+
 [node name="EndRoundOverlay" type="ColorRect" parent="Root"]
 visible = false
 layout_mode = 1
@@ -242,7 +363,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="EndPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center"]
-custom_minimum_size = Vector2(440, 230)
+custom_minimum_size = Vector2(560, 270)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -267,9 +388,10 @@ text = "SHIFT SELESAI!"
 
 [node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
-text = "Skor: 0 / 600\nWaktu Ronde: 00:00"
+autowrap_mode = 3
+text = "Skor: 0 / 600\nLog Insiden: 0 / 4\nWaktu Ronde: 00:00"
 
 [node name="Buttons" type="HBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2

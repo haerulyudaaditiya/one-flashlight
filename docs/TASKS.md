@@ -154,6 +154,20 @@ Living task tracker untuk pengembangan *One Flashlight* (Godot 4.8, `gl_compatib
   - `BatteryBar` berubah abu-abu redup (`TIDAK PEGANG SENTER`) saat pemain tidak memegang senter.
 - **Verifikasi Overhaul Strike 2:** `verify_overhaul_strike2.gd` (`STRIKE2_RC=0`); regresi penuh `STRIKE1_RC=0 UI_RC=0 AUD_RC=0 MOD_RC=0 S5_RC=0 EDGE_RC=0` (4 pintu NavMesh OK), `HOST_RC=0 CLIENT_RC=0` (`verify_slice6_lan.gd` diperbarui ke `"Skor: 1000 / 1000"` + hold window Host `60` tick untuk load glTF Client). Live UHD 620 profiler: `60.0 FPS` (`p50` & `p90`, 1 hitch awal saat spawn Solo load glTF), `139` draw calls (`p50`, `last 227`, `max 265`), `67.4k` primitives (`p50`), VRAM `228.7 MB` (`p50`, `max 346.4 MB`), `0` orphan nodes, `0` pipeline compilation draw, `0` runtime/shader error di `logs_read(source="game")`. Visual QA 2x screenshot Main Menu & Hallway dikonfirmasi bersih.
 
+### `OVERHAUL STRIKE 2B` — Ekspansi Fasilitas 7 Area (`52m × 52m`) & Jalan Cerita "PROYEK B-04" `[DONE]`
+- [x] **Ekspansi Map 7 Area (`52m × 52m`) di `scenes/level/facility_map.tscn` & `scripts/level/facility_visuals.gd`:**
+  - Pertahankan 5 area inti di koordinat eksisting dan buka pintu penghubung ke 2 sayap baru (`X ∈ [-26, +26]`, `Z ∈ [-34, +18]`):
+    - **Area 6 — Lab Karantina B-04 (`LAB B-04`):** Lampu darurat hijau gelap redup (`shadow_enabled = false`), `ContainmentPod` breached (*Subjek #09*), meja/laptop/kursi Poly Haven, drum/peti/kardus/`WetFloorSign`.
+    - **Area 7 — Terowongan Servis (`TEROWONGAN SERVIS`):** Lorong sempit klaustrofobik (`2.6m` lebar × `2.8m` tinggi) berdinding logam berkarat + pipa plafon + `utility_box_01` yang menghubungkan **Ruang Server ↔ Lab B-04 ↔ Gudang ↔ Kantor**.
+  - Papan petunjuk 3D disamakan ke Bahasa Indonesia (`LIFT AMAN`, `GUDANG`, `RUANG SERVER`, `KANTOR`, `LAB B-04`, `TEROWONGAN SERVIS`).
+  - `LootSpawnPoints` diperbanyak (`12 → 16`), `EnemyPatrolWaypoints` diperbanyak (`10 → 16`), dan `NavigationRegion3D` di-bake ulang off-tree (`81` meshes → `259` verts / `281` polys, tetap di luar `SafeZone`).
+- [x] **Jalan Cerita *PROYEK B-04: Shift Malam Terakhir*:**
+  - **Radio Briefing Non-Blocking (`GameHUD/RadioBanner`, `5 detik`):** Efek ketik terminal dari `DISPATCH [UNIT 04]` saat memasuki `RoundState.PLAYING` (pemain tetap bebas bergerak).
+  - **4 Log Insiden Interaktif (`scenes/items/lore_note.tscn` & `.gd`, layer `3: interactable`):** Di `Gudang`, `Ruang Server`, `Kantor`, dan `Lab B-04` (prompt `[E] Baca Log Insiden (+50 Intel)`, modal baca `E`/`Esc`). Pembacaan pertama menambah **`+50` Skor Intel** server-authoritative (`_sync_lore_state`, maks `+200` / `4 / 4`). Bug referensi `Array` pada `call_local` diperbaiki dengan `.duplicate()`.
+  - **Ending Narrative Report (`EndRoundOverlay`):** Laporan radio perusahaan untuk Victory & Game Over + statistik `Log Insiden: X / 4`.
+- [x] **Optimasi Hitch Spawn:** `LootModelFactory.warm_next_cached_scene()` me-warm 9 glTF loot + senter satu per frame saat di Main Menu.
+- **Verifikasi Overhaul Strike 2B:** `verify_overhaul_strike2b.gd` OK (`areas=7 size=52x52 nav_6_areas=ok radio=ok lore_4=ok endings=ok prewarm=ok`, seluruh 9 waypoint termasuk `LAB B-04` & `TEROWONGAN SERVIS` lulus tanpa masuk `SafeZone`); regresi penuh `compile_shaders.gd` (`7/7`), `verify_overhaul_strike2.gd`, `verify_overhaul_strike1.gd`, `verify_v10_t2_ui.gd`, `verify_v10_t3_audio.gd`, `verify_v10_t4_models.gd`, `audit_v05_edge_cases.gd`, `verify_slice5.gd`, dan 2-instance LAN `verify_slice6_lan.gd` (`HOST_RC=0 CLIENT_RC=0`) lulus 100%; live UHD 620 profiler `60.0 FPS` (`p50` & `p90`, `avg 59.8`, `min 59.0`), `211` draw calls (`p50`), `100.0k` primitives (`p50`), `VRAM 368 MB`, `0` orphan nodes, `0` runtime error.
+
 ### `v1.1` — Juice & Comedy Boost (4–5 Jan 2027)
 - [ ] Implementasi **Slap-to-Fix Battery (`R`)** + **Charging Dock** + jolt kamera & SFX *PLAK!*.
 - [ ] Implementasi **Panic Ping (`Q`)** + marker arah HUD rekan + `NoiseEvent` radius `22m`.

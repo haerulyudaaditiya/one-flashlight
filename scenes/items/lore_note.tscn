@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/lore_note.gd" id="1_lore"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Clipboard"]
+albedo_color = Color(0.18, 0.20, 0.24, 1)
+metallic = 0.45
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_Clipboard"]
+material = SubResource("Mat_Clipboard")
+size = Vector3(0.3, 0.025, 0.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Paper"]
+size = Vector3(0.24, 0.012, 0.32)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Clip"]
+albedo_color = Color(0.55, 0.58, 0.62, 1)
+metallic = 0.75
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_Clip"]
+material = SubResource("Mat_Clip")
+size = Vector3(0.11, 0.02, 0.035)
+
+[sub_resource type="SphereMesh" id="SphereMesh_StatusDot"]
+radius = 0.024
+height = 0.048
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Interact"]
+size = Vector3(0.5, 0.36, 0.56)
+
+[node name="LoreNote" type="StaticBody3D"]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_lore")
+
+[node name="ClipboardMesh" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Clipboard")
+
+[node name="PaperMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.016, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Paper")
+
+[node name="ClipMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022, -0.155)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Clip")
+
+[node name="StatusDot" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.024, -0.14)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_StatusDot")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+shape = SubResource("BoxShape3D_Interact")
+
+[node name="WorldLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0)
+billboard = 1
+modulate = Color(1, 0.86, 0.45, 1)
+text = "LOG INSIDEN"
+font_size = 22
+outline_size = 6

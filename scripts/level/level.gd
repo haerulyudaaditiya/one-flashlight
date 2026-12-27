@@ -18,6 +18,7 @@ var _proximity_terror: float = 0.0
 var _jumpscare_active: bool = false
 var _jumpscare_timer: float = 0.0
 var _pending_gameover_data: Dictionary = {}
+var _was_in_playing_round: bool = false
 
 @onready var players_container: Node3D = $PlayersContainer
 @onready var item_container: Node3D = $Environment/ItemContainer
@@ -64,6 +65,7 @@ func _ready() -> void:
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
+		game_hud.lore_modal_closed.connect(_update_mouse_mode)
 
 	Network.server_disconnected.connect(_on_server_disconnected)
 	Network.player_connected.connect(_on_player_connected)
@@ -73,6 +75,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if main_menu.is_menu_visible() and not LootModelFactory.is_cache_warm():
+		LootModelFactory.warm_next_cached_scene()
+
 	if _jumpscare_active:
 		_jumpscare_timer -= delta
 		if _jumpscare_timer <= 0.0:
@@ -143,7 +148,9 @@ func _process(delta: float) -> void:
 				round_manager.round_time if round_manager else 0.0,
 				carry_name,
 				carry_val,
-				carry_heavy
+				carry_heavy,
+				round_manager.get_intel_count() if round_manager else 0,
+				RoundManager.TOTAL_LORE_NOTES
 			)
 
 
@@ -191,6 +198,7 @@ func _reset_session_ui() -> void:
 	_jumpscare_active = false
 	_jumpscare_timer = 0.0
 	_pending_gameover_data.clear()
+	_was_in_playing_round = false
 	if psx_post_fx != null:
 		psx_post_fx.set_terror_intensity(0.0)
 	_hide_player_list()
@@ -203,6 +211,8 @@ func _reset_session_ui() -> void:
 	if game_hud:
 		game_hud.set_jumpscare_mode(false)
 		game_hud.set_proximity_terror(0.0)
+		game_hud.hide_radio_briefing()
+		game_hud.close_lore_note()
 		game_hud.hide_end_round()
 	main_menu.show_menu()
 	_activate_menu_camera()
@@ -369,6 +379,12 @@ func is_chat_visible() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if game_hud != null and game_hud.is_lore_modal_open():
+		if event.is_action_pressed("pause") or event.is_action_pressed("interact"):
+			close_lore_note()
+			get_viewport().set_input_as_handled()
+		return
+
 	if event.is_action_pressed("pause"):
 		_handle_pause_action()
 		get_viewport().set_input_as_handled()
@@ -510,28 +526,40 @@ func _normalize_nickname_height(height: float) -> float:
 func _on_round_state_changed(state: int, score: int, quota: int, round_time: float) -> void:
 	if game_hud == null:
 		return
+	var intel_count := round_manager.get_intel_count() if round_manager != null else 0
 	if state == RoundManager.RoundState.VICTORY:
+		_was_in_playing_round = false
 		_jumpscare_active = false
 		_pending_gameover_data.clear()
 		game_hud.set_jumpscare_mode(false)
-		game_hud.show_end_round(true, score, quota, round_time, multiplayer.is_server())
+		game_hud.show_end_round(true, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES)
 	elif state == RoundManager.RoundState.GAME_OVER:
+		_was_in_playing_round = false
 		if _jumpscare_active and DisplayServer.get_name() != "headless":
 			_pending_gameover_data = {
 				"score": score,
 				"quota": quota,
 				"round_time": round_time,
 				"can_retry": multiplayer.is_server(),
+				"intel_count": intel_count,
+				"intel_total": RoundManager.TOTAL_LORE_NOTES,
 			}
 			return
 		game_hud.set_jumpscare_mode(false)
-		game_hud.show_end_round(false, score, quota, round_time, multiplayer.is_server())
+		game_hud.show_end_round(false, score, quota, round_time, multiplayer.is_server(), intel_count, RoundManager.TOTAL_LORE_NOTES)
 	else:
 		_jumpscare_active = false
 		_jumpscare_timer = 0.0
 		_pending_gameover_data.clear()
 		game_hud.set_jumpscare_mode(false)
 		game_hud.hide_end_round()
+		if state == RoundManager.RoundState.PLAYING:
+			if not _was_in_playing_round:
+				_was_in_playing_round = true
+				game_hud.show_radio_briefing(5.0)
+		else:
+			_was_in_playing_round = false
+			game_hud.hide_radio_briefing()
 	_update_mouse_mode()
 
 
@@ -564,7 +592,9 @@ func _finish_jumpscare() -> void:
 				int(_pending_gameover_data.get("score", 0)),
 				int(_pending_gameover_data.get("quota", 600)),
 				float(_pending_gameover_data.get("round_time", 0.0)),
-				bool(_pending_gameover_data.get("can_retry", true))
+				bool(_pending_gameover_data.get("can_retry", true)),
+				int(_pending_gameover_data.get("intel_count", 0)),
+				int(_pending_gameover_data.get("intel_total", RoundManager.TOTAL_LORE_NOTES))
 			)
 	_pending_gameover_data.clear()
 	if AudioManager != null:
@@ -586,9 +616,26 @@ func _on_damage_flash_requested() -> void:
 		game_hud.trigger_damage_flash()
 
 
+func open_lore_note(note: LoreNote) -> void:
+	if game_hud == null or note == null:
+		return
+	var is_first_read := round_manager != null and not round_manager.is_lore_collected(note.note_id)
+	game_hud.open_lore_note(note.note_title, note.note_location, note.note_body, is_first_read)
+	if AudioManager != null:
+		AudioManager.play_ui(&"sfx_ui_click")
+	_update_mouse_mode()
+
+
+func close_lore_note() -> void:
+	if game_hud != null and game_hud.is_lore_modal_open():
+		game_hud.close_lore_note()
+		_update_mouse_mode()
+
+
 func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
-	return pause_menu.is_menu_visible() or ended or _jumpscare_active
+	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
+	return pause_menu.is_menu_visible() or ended or _jumpscare_active or reading_lore
 
 
 func is_camera_input_blocked() -> bool:
@@ -645,10 +692,12 @@ func _update_mouse_mode() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	var ended := round_manager != null and round_manager.is_round_ended()
+	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var ui_requires_cursor := (
 		main_menu.is_menu_visible()
 		or pause_menu.is_menu_visible()
 		or ended
+		or reading_lore
 		or not multiplayer.has_multiplayer_peer()
 	)
 	if ui_requires_cursor:

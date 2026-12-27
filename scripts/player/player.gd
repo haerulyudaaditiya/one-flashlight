@@ -505,6 +505,10 @@ func sync_downed_state(downed: bool) -> void:
 		_reviving_target_peer_id = 0
 		revive_target_peer_id = 0
 		revive_progress = 0.0
+		if is_multiplayer_authority():
+			var lvl := get_node_or_null("/root/Level")
+			if lvl != null and lvl.has_method("close_lore_note"):
+				lvl.close_lore_note()
 	_apply_downed_visuals(downed)
 
 
@@ -548,6 +552,12 @@ func _handle_flashlight_and_interact() -> void:
 			(target as SharedFlashlight).request_pickup.rpc_id(1)
 		elif target is LootItem and carried_loot_name.is_empty():
 			(target as LootItem).request_pickup.rpc_id(1)
+		elif target is LoreNote and round_mgr != null:
+			var note := target as LoreNote
+			var lvl := get_node_or_null("/root/Level")
+			if lvl != null and lvl.has_method("open_lore_note"):
+				lvl.open_lore_note(note)
+			round_mgr.request_collect_lore_note.rpc_id(1, note.note_id)
 		elif target is Node and (target as Node).name == &"LootDepositBox" and round_mgr != null:
 			round_mgr.request_deposit_loot.rpc_id(1)
 		elif target is Node and (target as Node).name == &"ExtractButton" and round_mgr != null:
@@ -609,6 +619,11 @@ func get_interact_prompt() -> String:
 				return "Tangan penuh (setor loot dulu)"
 			var tag := " [BERAT]" if loot.is_heavy() else ""
 			return "[E] Ambil %s (+%d)%s" % [loot.loot_name, loot.score_value, tag]
+	if target is LoreNote:
+		var note := target as LoreNote
+		if round_mgr != null and not round_mgr.is_lore_collected(note.note_id):
+			return "[E] Baca Log Insiden (+50 Intel)"
+		return "[E] Baca Ulang Log Insiden"
 	if target is Node:
 		var tname := (target as Node).name
 		if tname == &"ChargingDock" and flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id():
