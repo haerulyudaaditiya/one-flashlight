@@ -74,7 +74,7 @@ func toggle_hide(player: Character = null) -> void:
 		stalker != null
 		and stalker.current_state != ShyStalker.AIState.STUNNED_SHY
 		and stalker.current_state != ShyStalker.AIState.RETREAT
-		and stalker.global_position.distance_to(actor.global_position) < 4.0
+		and stalker.global_position.distance_to(actor.global_position) < 8.5
 		and stalker._has_line_of_sight(actor)
 	)
 	is_occupied = true

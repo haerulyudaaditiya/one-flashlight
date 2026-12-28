@@ -264,6 +264,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 	if event.is_action_pressed("toggle_camera"):
+		if _in_locker:
+			return
 		is_first_person = not is_first_person
 		_apply_perspective()
 		perspective_changed.emit(is_first_person)

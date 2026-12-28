@@ -11,7 +11,7 @@ func _ready() -> void:
 	collision_layer = 32
 	collision_mask = 1
 	monitoring = true
-	monitorable = false
+	monitorable = true
 	reverb_bus_enabled = true
 	reverb_bus_name = &"SFX_Reverb"
 	reverb_bus_amount = target_reverb_amount

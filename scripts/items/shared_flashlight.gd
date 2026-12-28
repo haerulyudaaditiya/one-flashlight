@@ -483,22 +483,42 @@ func throw_flashlight(throw_origin: Vector3, throw_dir: Vector3) -> void:
 	var up_vec := Vector3.UP if absf(safe_dir.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
 	var spawn_pos := safe_origin + safe_dir * 0.45
 	var impulse_mag := THROW_IMPULSE
+	var up_impulse := THROW_UP_IMPULSE
 
 	var space := get_world_3d().direct_space_state
 	if space != null:
-		var query := PhysicsRayQueryParameters3D.create(safe_origin, safe_origin + safe_dir * 0.50)
+		var probe := SphereShape3D.new()
+		probe.radius = 0.18
+		var cast_dist := 0.85
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = probe
+		query.transform = Transform3D(Basis.IDENTITY, safe_origin)
+		query.motion = safe_dir * cast_dist
 		query.collision_mask = 2
 		query.collide_with_areas = false
 		query.exclude = [get_rid(), holder.get_rid()]
-		var hit := space.intersect_ray(query)
-		if not hit.is_empty():
-			var hit_pos: Vector3 = hit["position"]
-			var hit_dist := safe_origin.distance_to(hit_pos)
-			if hit_dist < 0.24:
-				spawn_pos = safe_origin
-			else:
-				spawn_pos = hit_pos - safe_dir * 0.22
-			impulse_mag = THROW_IMPULSE * 0.45
+
+		var fractions: PackedFloat32Array = space.cast_motion(query)
+		var safe_frac: float = fractions[0] if fractions.size() > 0 else 1.0
+		if safe_frac < 1.0:
+			var hit_center_dist := cast_dist * safe_frac
+			# Back off >= 0.35m from wall surface when possible.
+			var spawn_dist := clampf(hit_center_dist - 0.18, 0.0, 0.45)
+			spawn_pos = safe_origin + safe_dir * spawn_dist
+			if hit_center_dist < 0.60:
+				impulse_mag = THROW_IMPULSE * clampf(hit_center_dist / 0.60, 0.08, 0.35)
+				up_impulse = THROW_UP_IMPULSE * clampf(hit_center_dist / 0.60, 0.30, 0.75)
+
+		var rest_query := PhysicsShapeQueryParameters3D.new()
+		rest_query.shape = probe
+		rest_query.transform = Transform3D(Basis.IDENTITY, spawn_pos)
+		rest_query.collision_mask = 2
+		rest_query.collide_with_areas = false
+		rest_query.exclude = [get_rid(), holder.get_rid()]
+		if not space.intersect_shape(rest_query, 1).is_empty():
+			spawn_pos = Vector3(holder.global_position.x, head_anchor.y, holder.global_position.z)
+			impulse_mag = THROW_IMPULSE * 0.12
+			up_impulse = THROW_UP_IMPULSE * 0.35
 
 	var spawn_xform := Transform3D(Basis.looking_at(safe_dir, up_vec), spawn_pos)
 
@@ -512,7 +532,7 @@ func throw_flashlight(throw_origin: Vector3, throw_dir: Vector3) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	_pending_throw_transform = spawn_xform
-	_pending_throw_impulse = safe_dir * impulse_mag + Vector3.UP * THROW_UP_IMPULSE
+	_pending_throw_impulse = safe_dir * impulse_mag + Vector3.UP * up_impulse
 	_pending_throw_torque = Vector3(randf_range(-0.35, 0.35), randf_range(-0.5, 0.5), randf_range(-0.25, 0.25))
 	_update_charge_hum_audio()
 	state_changed.emit(is_held, is_on, battery, is_charging)

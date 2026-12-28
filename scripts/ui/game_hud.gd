@@ -8,8 +8,8 @@ signal dossier_closed
 signal keypad_closed
 
 const RADIO_BRIEFING_TEXT: String = (
-	"DISPATCH [UNIT 04]: Suplai daya Sub-Level B-04 terputus. Alokasi inventaris terbatas pada satu unit senter. "
-	+ "Nyalakan Power Breaker, amankan 3 berkas kunci B-04, lalu lakukan evakuasi."
+	"DISPATCH [UNIT 04]: Daya Sub-Level B-04 mati sejak pukul 04:00. Alokasi inventaris terbatas pada satu senter UV. "
+	+ "Pulihkan Power Breaker di Ruang Generator, buka Pos Keamanan, lalu amankan Kunci Override Lift di Zona Karantina."
 )
 
 @onready var prompt_label: Label = $Root/PromptLabel
@@ -432,6 +432,9 @@ func show_end_round(
 		return
 	hide_radio_briefing()
 	close_lore_note()
+	close_dossier()
+	close_keypad()
+	set_facility_map_open(false)
 	if evac_banner:
 		evac_banner.visible = false
 	if tx_banner:
