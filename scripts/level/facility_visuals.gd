@@ -172,6 +172,14 @@ func trigger_light_surge(light_name: String, duration: float = 6.0) -> bool:
 	return true
 
 
+func trigger_breaker_blackout(duration: float = 1.0) -> void:
+	for light_node in _evac_lights:
+		if light_node == null:
+			continue
+		_surged_lights[light_node.name] = duration
+		light_node.light_energy = 0.0
+
+
 func clear_all_surges() -> void:
 	_surged_lights.clear()
 	set_evacuation_lighting(false)

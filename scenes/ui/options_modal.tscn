@@ -247,6 +247,22 @@ size_flags_horizontal = 3
 mouse_default_cursor_shape = 2
 text = "Mode Layar Penuh"
 
+[node name="ReduceShakeRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Center/Panel/Margin/VBox/ReduceShakeRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Kurangi Guncangan Kamera"
+
+[node name="ReduceShakeCheck" type="CheckBox" parent="Center/Panel/Margin/VBox/ReduceShakeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+text = "Aktif (Redam Bob & Guncangan)"
+
 [node name="HSepBot" type="HSeparator" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 
@@ -277,5 +293,6 @@ text = "KEMBALI"
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/BrightnessRow/BrightnessSlider" to="." method="_on_brightness_slider_value_changed"]
 [connection signal="toggled" from="Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck" to="." method="_on_psx_filter_check_toggled"]
 [connection signal="toggled" from="Center/Panel/Margin/VBox/FullscreenRow/FullscreenCheck" to="." method="_on_fullscreen_check_toggled"]
+[connection signal="toggled" from="Center/Panel/Margin/VBox/ReduceShakeRow/ReduceShakeCheck" to="." method="_on_reduce_shake_check_toggled"]
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Footer/ResetButton" to="." method="_on_reset_button_pressed"]
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Footer/BackButton" to="." method="_on_back_button_pressed"]

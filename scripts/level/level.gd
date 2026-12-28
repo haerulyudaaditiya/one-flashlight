@@ -2,8 +2,8 @@ extends Node3D
 
 const FLASHLIGHT_SCENE: PackedScene = preload("res://scenes/items/shared_flashlight.tscn")
 const FLASHLIGHT_SPAWN_POS := Vector3(0.0, 0.8, 13.4)
-const COLD_OPEN_DURATION: float = 4.2
-const LIFT_STAGE_B_TIMEOUT: float = 14.0
+const COLD_OPEN_DURATION: float = 2.5
+const LIFT_STAGE_B_TIMEOUT: float = 8.0
 
 @export var player_scene: PackedScene
 
@@ -57,6 +57,7 @@ func _ready() -> void:
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
 		game_hud.lore_modal_closed.connect(_update_mouse_mode)
 		game_hud.dossier_closed.connect(_on_dossier_closed)
+		game_hud.keypad_closed.connect(_update_mouse_mode)
 
 	if SettingsManager != null:
 		SettingsManager.graphics_quality_changed.connect(_apply_graphics_quality)
@@ -211,6 +212,10 @@ func _process(delta: float) -> void:
 			var carry_heavy := local_player.carrying_heavy_loot if local_player else false
 			var fl_needs_slap := flashlight != null and flashlight.needs_slap_warning()
 			var fl_overheated := flashlight != null and flashlight.is_overheated
+			var stalker_hud := get_node_or_null("Environment/EnemyContainer/ShyStalker") as ShyStalker
+			var stalker_adapted := stalker_hud != null and not stalker_hud.is_dormant and stalker_hud.is_light_adapted
+			if _lift_stage_b_active and not has_fl and prompt.is_empty():
+				prompt = "[E] AMBIL SENTER UV"
 			game_hud.update_hud(
 				prompt,
 				has_fl,
@@ -236,7 +241,8 @@ func _process(delta: float) -> void:
 				round_manager.evacuation_timer if round_manager else RoundManager.EVACUATION_DURATION,
 				round_manager.transmission_active if round_manager else false,
 				round_manager.transmission_progress if round_manager else 0.0,
-				round_manager.transmission_complete if round_manager else false
+				round_manager.transmission_complete if round_manager else false,
+				stalker_adapted
 			)
 			if (
 				flashlight != null
@@ -248,23 +254,35 @@ func _process(delta: float) -> void:
 			)
 			var breaker_active := breaker_node != null and breaker_node.is_activated
 			var cur_act := round_manager.current_act if round_manager else 1
-			var files_cnt := round_manager.story_files_collected if round_manager else 0
+			var sec_unlocked := round_manager != null and round_manager.security_keypad_unlocked
+			var has_keycard := round_manager != null and round_manager.has_quarantine_keycard
+			var has_override := round_manager != null and round_manager.lift_override_collected
 			var evac_on := round_manager.evacuation_active if round_manager else false
 			var tx_on := round_manager.transmission_active if round_manager else false
 			var tx_done := round_manager.transmission_complete if round_manager else false
 			if _lift_stage_b_active or not _flashlight_claimed_this_shift:
-				game_hud.update_objective("Ambil Senter UV-B04 [E] di dalam lift.", false)
+				game_hud.update_objective("OBJEKTIF: Ambil Senter UV [E] di dalam Lift", false)
 			elif evac_on:
 				if tx_done:
-					game_hud.update_objective("Transmisi selesai! Lari ke Lift dan tekan EXTRACT.", true)
+					game_hud.update_objective(
+						"EVAKUASI: Bukti terkirim 100%! Lari ke Lift dan tekan EXTRACT (True Ending)", true
+					)
 				elif tx_on:
-					game_hud.update_objective("Bertahan! Tunggu transmisi 100% lalu lari ke Lift.", false)
+					game_hud.update_objective("EVAKUASI: Bertahan! Mengunggah bukti 8 dtk di Ruang CCTV...", false)
 				else:
-					game_hud.update_objective("Kembali ke Lift, atau unggah bukti di Pos Keamanan (TX).", true)
-			elif cur_act <= 1 or not breaker_active:
-				game_hud.update_objective("Babak 1: Gunakan Denah [M] menuju Power Breaker di Ruang Generator.", false)
-			else:
-				game_hud.update_objective("Babak 2: Amankan berkas B-04 (%d/3) pada Denah [M]." % files_cnt, false)
+					game_hud.update_objective(
+						"EVAKUASI: Lari ke Lift (Aman) ATAU Unggah Bukti 8 dtk di Ruang CCTV (True Ending)", true
+					)
+			elif not breaker_active:
+				game_hud.update_objective("OBJEKTIF: Pulihkan daya sektor di Ruang Generator", false)
+			elif not sec_unlocked:
+				game_hud.update_objective(
+					"OBJEKTIF: Cari kode 4-digit di Arsip/Gudang untuk membuka Pos Keamanan", false
+				)
+			elif not has_keycard:
+				game_hud.update_objective("OBJEKTIF: Ambil Kartu Akses Karantina di Ruang Dekontaminasi", false)
+			elif not has_override:
+				game_hud.update_objective("OBJEKTIF: Buka Zona Karantina dan ambil Kunci Override Lift", false)
 			if local_player != null:
 				var nav_cam := local_player.get_camera()
 				var nav_fwd := (
@@ -287,7 +305,8 @@ func _process(delta: float) -> void:
 					evac_on,
 					tx_on,
 					tx_done,
-					shortcut_unlocked
+					shortcut_unlocked,
+					has_keycard
 				)
 			var is_downed_now := (
 				local_player != null
@@ -405,6 +424,7 @@ func _reset_session_ui() -> void:
 		game_hud.hide_radio_briefing()
 		game_hud.close_lore_note()
 		game_hud.close_dossier()
+		game_hud.close_keypad()
 		game_hud.set_facility_map_open(false)
 		game_hud.set_solo_injured(false)
 		game_hud.hide_end_round()
@@ -436,6 +456,12 @@ func _input(event: InputEvent) -> void:
 		)
 		if event.is_action_pressed("pause") or is_tab_close:
 			close_dossier_modal()
+			get_viewport().set_input_as_handled()
+		return
+
+	if game_hud != null and game_hud.is_keypad_open():
+		if event.is_action_pressed("pause"):
+			close_keypad_modal()
 			get_viewport().set_input_as_handled()
 		return
 
@@ -636,6 +662,20 @@ func close_dossier_modal() -> void:
 		game_hud.close_dossier()
 
 
+func open_keypad_modal(door: Node) -> void:
+	if game_hud == null or door == null:
+		return
+	game_hud.open_keypad(door)
+	game_hud.visible = true
+	_update_mouse_mode()
+
+
+func close_keypad_modal() -> void:
+	if game_hud != null and game_hud.is_keypad_open():
+		game_hud.close_keypad()
+		_update_mouse_mode()
+
+
 func _on_dossier_closed() -> void:
 	if _dossier_from_pause:
 		_dossier_from_pause = false
@@ -734,12 +774,14 @@ func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
+	var using_keypad := game_hud != null and game_hud.is_keypad_open()
 	return (
 		pause_menu.is_menu_visible()
 		or ended
 		or _jumpscare_active
 		or reading_lore
 		or reading_dossier
+		or using_keypad
 		or _elevator_intro_active
 	)
 
@@ -791,12 +833,14 @@ func _update_mouse_mode() -> void:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
+	var using_keypad := game_hud != null and game_hud.is_keypad_open()
 	var ui_requires_cursor := (
 		main_menu.is_menu_visible()
 		or pause_menu.is_menu_visible()
 		or ended
 		or reading_lore
 		or reading_dossier
+		or using_keypad
 		or not _is_in_session
 	)
 	if ui_requires_cursor:

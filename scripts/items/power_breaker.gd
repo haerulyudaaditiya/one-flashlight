@@ -4,8 +4,8 @@ extends StaticBody3D
 const BREAKER_NOISE_RADIUS: float = 24.0
 const BREAKER_NOISE_PRIORITY: int = 3
 const DISPATCH_MESSAGE: String = (
-	"PUSAT: Listrik aktif, Zona Karantina terbuka. Pergerakan Subjek 09 terdeteksi! "
-	+ "Amankan 3 berkas kunci B-04 pada Denah [M]. Sorot matanya dengan senter UV."
+	"PUSAT: Daya cadangan aktif! Pergerakan Subjek 09 terdeteksi. "
+	+ "Cari kode 4-digit Pos Keamanan di Ruang Arsip atau Gudang."
 )
 
 @export var target_door_id: String = "door_lab_b04"
@@ -58,19 +58,9 @@ func activate(player: Character = null) -> void:
 		return
 
 	is_activated = true
-	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
-	if doors_root != null:
-		for child in doors_root.get_children():
-			if child is FacilityDoor:
-				var d := child as FacilityDoor
-				if d.door_id == target_door_id or d.door_id.begins_with(target_door_id):
-					d.unlock_door()
 	if rm != null:
 		rm.emit_noise(global_position, BREAKER_NOISE_RADIUS, BREAKER_NOISE_PRIORITY)
 		rm.on_power_breaker_activated()
-	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
-	if stalker != null and stalker.is_dormant:
-		stalker.wake_from_breaker(actor.global_position)
 
 	_apply_visuals(true)
 	if spark_particles != null:
@@ -79,9 +69,29 @@ func activate(player: Character = null) -> void:
 		AudioManager.play_sfx_3d(&"sfx_breaker_pull", global_position, 30.0, 0.04, 1.5)
 	if actor.global_position.distance_to(global_position) <= 10.0:
 		actor.add_camera_trauma(0.24)
+
+	var wake_origin := actor.global_position
+	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
 	var hud := get_node_or_null("/root/Level/GameHUD") as GameHUD
-	if hud != null:
-		hud.show_radio_briefing(5.0, DISPATCH_MESSAGE)
+	if DisplayServer.get_name() == "headless":
+		if stalker != null and stalker.is_dormant:
+			stalker.wake_from_breaker(wake_origin)
+		if hud != null:
+			hud.show_radio_briefing(5.0, DISPATCH_MESSAGE)
+		return
+
+	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
+	if fm != null and fm.has_method("trigger_breaker_blackout"):
+		fm.call("trigger_breaker_blackout", 1.0)
+	get_tree().create_timer(1.0).timeout.connect(
+		func() -> void:
+			if AudioManager != null:
+				AudioManager.play_sfx_2d(&"sfx_stalker_alert", 0.04, -2.0)
+			if is_instance_valid(stalker) and stalker.is_dormant:
+				stalker.wake_from_breaker(wake_origin)
+			if is_instance_valid(hud):
+				hud.show_radio_briefing(5.5, DISPATCH_MESSAGE)
+	)
 
 
 func _apply_visuals(animate: bool) -> void:

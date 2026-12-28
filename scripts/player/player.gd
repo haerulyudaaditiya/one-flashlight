@@ -559,6 +559,12 @@ func _handle_flashlight_and_interact() -> void:
 			locker.toggle_hide(self)
 		elif target is PowerBreaker:
 			(target as PowerBreaker).activate(self)
+		elif target is QuestKeyItem and round_mgr != null:
+			var qk := target as QuestKeyItem
+			if qk.item_id == "quarantine_keycard":
+				round_mgr.collect_quarantine_keycard()
+			elif qk.item_id == "lift_override":
+				round_mgr.collect_lift_override()
 		elif target is StoryFile and round_mgr != null:
 			round_mgr.collect_story_file((target as StoryFile).file_id)
 		elif target is TransmissionTerminal and round_mgr != null:
@@ -630,6 +636,8 @@ func get_interact_prompt() -> String:
 		if brk.is_activated:
 			return "Power Breaker Aktif (Zona Karantina Terbuka)"
 		return "[E] Nyalakan Power Breaker Zona Karantina"
+	if target is QuestKeyItem:
+		return "[E] Ambil %s" % (target as QuestKeyItem).display_name
 	if target is StoryFile:
 		return "[E] Ambil %s (+250)" % (target as StoryFile).display_title
 	if target is TransmissionTerminal and round_mgr != null:
@@ -666,9 +674,7 @@ func get_interact_prompt() -> String:
 			return "Bawa loot ke sini untuk setor"
 		if tname == &"ExtractButton" and round_mgr != null:
 			if not round_mgr.can_extract_now():
-				if round_mgr.current_act <= 1:
-					return "Listrik mati. Nyalakan Power Breaker dahulu"
-				return "Kumpulkan Berkas B-04 (%d / 3) untuk evakuasi" % round_mgr.story_files_collected
+				return "Lift terkunci. Ambil Kunci Override di Zona Karantina"
 			return "[E] EXTRACT (Evakuasi Lift)"
 	return ""
 

@@ -146,13 +146,14 @@ func _process(delta: float) -> void:
 		return
 
 	_apply_axis_lock()
+	var shake_scale := 0.2 if (SettingsManager != null and SettingsManager.reduce_camera_shake) else 1.0
 	if _in_locker:
 		if _spring_arm:
 			_spring_arm.global_position = _locker_anchor_pos
 		if _camera != null:
 			_breath_time += delta * lerpf(1.45, 3.6, _exhaustion_factor)
-			var l_breath_y := sin(_breath_time) * lerpf(0.008, 0.020, _exhaustion_factor)
-			var l_shake := _trauma * _trauma
+			var l_breath_y := sin(_breath_time) * lerpf(0.008, 0.020, _exhaustion_factor) * shake_scale
+			var l_shake := _trauma * _trauma * shake_scale
 			_camera.position = Vector3(sin(_shake_time * 31.7) * 0.01 * l_shake, l_breath_y, 0.0)
 			_camera.rotation = Vector3.ZERO
 			_camera.fov = first_person_fov - 8.0
@@ -188,11 +189,11 @@ func _process(delta: float) -> void:
 		_bob_time += delta * bob_freq
 	_bob_amount = lerpf(_bob_amount, target_bob_amt, minf(1.0, delta * 9.0))
 
-	var bob_y := sin(_bob_time) * bob_amp * _bob_amount
-	var bob_x := cos(_bob_time * 0.5) * bob_amp * 0.55 * _bob_amount
-	var heavy_pitch_dip := (sin(_bob_time) * 0.016 - 0.012) * _bob_amount if _last_feel_heavy else 0.0
+	var bob_y := sin(_bob_time) * bob_amp * _bob_amount * shake_scale
+	var bob_x := cos(_bob_time * 0.5) * bob_amp * 0.55 * _bob_amount * shake_scale
+	var heavy_pitch_dip := (sin(_bob_time) * 0.016 - 0.012) * _bob_amount * shake_scale if _last_feel_heavy else 0.0
 
-	var target_roll := -_last_feel_strafe * (0.036 if _last_feel_sprinting else 0.026)
+	var target_roll := -_last_feel_strafe * (0.036 if _last_feel_sprinting else 0.026) * shake_scale
 	_roll_angle = lerpf(_roll_angle, target_roll, minf(1.0, delta * 10.0))
 
 	var target_fov := first_person_fov
@@ -203,7 +204,7 @@ func _process(delta: float) -> void:
 	_current_fov = lerpf(_current_fov, target_fov, minf(1.0, delta * 8.0))
 	_camera.fov = _current_fov
 
-	var shake_power := clampf(_proximity_shake * 0.65 + _trauma * _trauma, 0.0, 1.0)
+	var shake_power := clampf(_proximity_shake * 0.65 + _trauma * _trauma, 0.0, 1.0) * shake_scale
 	var shake_x := (sin(_shake_time * 31.7) * 0.6 + sin(_shake_time * 53.3) * 0.4) * 0.014 * shake_power
 	var shake_y := (sin(_shake_time * 41.1) * 0.6 + cos(_shake_time * 61.9) * 0.4) * 0.014 * shake_power
 	var shake_roll := sin(_shake_time * 29.3) * 0.018 * shake_power
@@ -234,8 +235,10 @@ func _process_jumpscare(delta: float) -> void:
 	else:
 		to_player = to_player.normalized()
 
-	var shake_offset := Vector3(
-		sin(_shake_time * 83.0) * 0.055, cos(_shake_time * 71.0) * 0.048, sin(_shake_time * 67.0) * 0.030
+	var shake_scale := 0.2 if (SettingsManager != null and SettingsManager.reduce_camera_shake) else 1.0
+	var shake_offset := (
+		Vector3(sin(_shake_time * 83.0) * 0.055, cos(_shake_time * 71.0) * 0.048, sin(_shake_time * 67.0) * 0.030)
+		* shake_scale
 	)
 	var cam_pos := head_pos + to_player * 0.62 + Vector3(0.0, -0.05, 0.0) + shake_offset
 	_camera.global_position = cam_pos

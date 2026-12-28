@@ -84,6 +84,7 @@ var _evac_active: bool = false
 var _tx_active: bool = false
 var _tx_complete: bool = false
 var _shortcut_unlocked: bool = false
+var _quarantine_unlocked: bool = false
 var _pulse_time: float = 0.0
 
 
@@ -120,7 +121,8 @@ func update_map_state(
 	evac_active: bool = false,
 	tx_active: bool = false,
 	tx_complete: bool = false,
-	shortcut_unlocked: bool = false
+	shortcut_unlocked: bool = false,
+	quarantine_unlocked: bool = false
 ) -> void:
 	_player_pos = player_pos
 	_player_forward = player_forward
@@ -131,6 +133,7 @@ func update_map_state(
 	_tx_active = tx_active
 	_tx_complete = tx_complete
 	_shortcut_unlocked = shortcut_unlocked
+	_quarantine_unlocked = quarantine_unlocked
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -182,12 +185,14 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var pulse := 0.5 + 0.5 * sin(_pulse_time * 4.5)
 
-	# Zone 7: Zona Karantina Subjek 09 (highlights green once breaker is active)
-	var q_fill := Color(0.06, 0.28, 0.24, 0.88) if _breaker_active else Color(0.14, 0.08, 0.09, 0.84)
-	var q_border := Color(0.28, 0.96, 0.78, 0.75 + 0.25 * pulse) if _breaker_active else Color(0.86, 0.34, 0.28, 0.85)
+	# Zone 7: Zona Karantina Subjek 09 (highlights green once Quarantine Keycard is collected)
+	var q_fill := Color(0.06, 0.28, 0.24, 0.88) if _quarantine_unlocked else Color(0.14, 0.08, 0.09, 0.84)
+	var q_border := (
+		Color(0.28, 0.96, 0.78, 0.75 + 0.25 * pulse) if _quarantine_unlocked else Color(0.86, 0.34, 0.28, 0.85)
+	)
 	var q_rect := _world_box_to_rect(0.0, -27.0, 24.0, 14.0, map_rect)
 	draw_rect(q_rect, q_fill, true)
-	draw_rect(q_rect, q_border, false, 1.8 if _breaker_active else 1.2)
+	draw_rect(q_rect, q_border, false, 1.8 if _quarantine_unlocked else 1.2)
 
 	# Breached isolation cell outline inside Quarantine
 	var cell_rect := _world_box_to_rect(0.0, -27.5, 7.2, 6.2, map_rect)
@@ -215,9 +220,9 @@ func _draw() -> void:
 			)
 
 	if font != null:
-		var q_txt := "KARANTINA [TERBUKA]" if _breaker_active else "KARANTINA [TERKUNCI]"
+		var q_txt := "KARANTINA [TERBUKA]" if _quarantine_unlocked else "KARANTINA [TERKUNCI]"
 		var qtw := font.get_string_size(q_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		var q_col := Color(0.45, 1.0, 0.84, 1.0) if _breaker_active else Color(1.0, 0.58, 0.44, 0.95)
+		var q_col := Color(0.45, 1.0, 0.84, 1.0) if _quarantine_unlocked else Color(1.0, 0.58, 0.44, 0.95)
 		draw_string(
 			font,
 			Vector2(q_rect.get_center().x - qtw * 0.5, q_rect.position.y + 15.0),

@@ -5,6 +5,7 @@
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
 [ext_resource type="Shader" path="res://assets/shaders/bodycam_glitch.gdshader" id="5_bodycam"]
 [ext_resource type="Script" path="res://scripts/ui/facility_map_canvas.gd" id="6_map_canvas"]
+[ext_resource type="PackedScene" path="res://scenes/ui/keypad_modal.tscn" id="7_keypad"]
 
 [sub_resource type="Shader" id="Shader_injured_vignette"]
 code = "shader_type canvas_item;
@@ -159,13 +160,13 @@ mouse_filter = 2
 modulate = Color(0.45, 0.9, 1, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 15
-text = "BABAK 1/3 | SKOR: 0 | BERKAS B-04: 0/3"
+text = "TAHAP 1/4 | BERKAS B-04: 0/3"
 
 [node name="ScoreLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 20
-text = "Skor: 0 / 600"
+text = "Skor Investigasi: 0"
 
 [node name="TimerLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
 layout_mode = 2
@@ -229,14 +230,17 @@ text = "1. Ambil unit senter di Lift Aman dan mulai inspeksi fasilitas."
 [node name="RadioBanner" type="PanelContainer" parent="Root"]
 visible = false
 layout_mode = 1
-anchors_preset = 5
+anchors_preset = 7
 anchor_left = 0.5
+anchor_top = 1.0
 anchor_right = 0.5
-offset_left = -245.0
-offset_top = 64.0
-offset_right = 245.0
-offset_bottom = 148.0
+anchor_bottom = 1.0
+offset_left = -390.0
+offset_top = -156.0
+offset_right = 390.0
+offset_bottom = -64.0
 grow_horizontal = 2
+grow_vertical = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -400,6 +404,28 @@ theme_override_constants/outline_size = 4
 horizontal_alignment = 1
 text = ""
 
+[node name="ContextActionLabel" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = 60.0
+offset_right = 240.0
+offset_bottom = 90.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+modulate = Color(1, 0.72, 0.24, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 18
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+text = ""
+
 [node name="BatteryPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 2
@@ -482,7 +508,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | R: Tepuk | G: Overcharge | M: Denah | Tab: Dossier | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Overcharge | M: Denah | Tab: Dossier | E: Interaksi"
 
 [node name="GlitchWarningLabel" type="Label" parent="Root"]
 visible = false
@@ -536,9 +562,9 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -360.0
-offset_top = -156.0
+offset_top = -194.0
 offset_right = 360.0
-offset_bottom = -126.0
+offset_bottom = -164.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -600,7 +626,7 @@ mouse_filter = 2
 modulate = Color(0.76, 0.84, 0.90, 0.88)
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
-text = "LIFT: HIJAU | BREAKER: KUNING | DATA: CYAN | TX: BIRU | L2: GARIS"
+text = "LIFT: HIJAU | BREAKER: KUNING | CAS: CYAN | PINTASAN: MERAH/HIJAU | TX: BIRU"
 
 [node name="DamageFlash" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -753,6 +779,10 @@ size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 16
 text = "[E] / [ESC] Tutup"
+
+[node name="KeypadModal" parent="Root" instance=ExtResource("7_keypad")]
+visible = false
+layout_mode = 1
 
 [node name="EndRoundOverlay" type="ColorRect" parent="Root"]
 visible = false

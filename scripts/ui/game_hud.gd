@@ -5,6 +5,7 @@ signal play_again_pressed
 signal end_main_menu_pressed
 signal lore_modal_closed
 signal dossier_closed
+signal keypad_closed
 
 const RADIO_BRIEFING_TEXT: String = (
 	"DISPATCH [UNIT 04]: Suplai daya Sub-Level B-04 terputus. Alokasi inventaris terbatas pada satu unit senter. "
@@ -12,6 +13,8 @@ const RADIO_BRIEFING_TEXT: String = (
 )
 
 @onready var prompt_label: Label = $Root/PromptLabel
+@onready var context_action_label: Label = get_node_or_null("Root/ContextActionLabel") as Label
+@onready var keypad_modal: KeypadModal = get_node_or_null("Root/KeypadModal") as KeypadModal
 @onready var status_label: Label = $Root/BatteryPanel/Margin/VBox/StatusLabel
 @onready var battery_bar: ProgressBar = $Root/BatteryPanel/Margin/VBox/Row/BatteryBar
 @onready var stamina_bar: ProgressBar = get_node_or_null("Root/BatteryPanel/Margin/VBox/StaminaBar") as ProgressBar
@@ -150,6 +153,8 @@ func _ready() -> void:
 		lore_close_button.pressed.connect(close_lore_note)
 	if dossier_close_button:
 		dossier_close_button.pressed.connect(close_dossier)
+	if keypad_modal:
+		keypad_modal.modal_closed.connect(func() -> void: keypad_closed.emit())
 	if AudioManager != null:
 		AudioManager.connect_ui_buttons(self)
 
@@ -161,7 +166,7 @@ func update_hud(
 	battery: float,
 	is_charging: bool,
 	score: int = 0,
-	quota: int = 600,
+	_quota: int = 600,
 	round_time: float = 0.0,
 	carried_name: String = "",
 	carried_value: int = 0,
@@ -176,16 +181,15 @@ func update_hud(
 	story_files: int = 0,
 	story_files_total: int = 3,
 	evac_active: bool = false,
-	evac_timer: float = 60.0,
+	evac_timer: float = 75.0,
 	tx_active: bool = false,
 	tx_progress: float = 0.0,
-	tx_complete: bool = false
+	tx_complete: bool = false,
+	stalker_light_adapted: bool = false
 ) -> void:
 	var hud_active := (not _jumpscare_mode) and (end_round_overlay == null or not end_round_overlay.visible)
 	if shift_credits_label:
-		shift_credits_label.text = (
-			"BABAK %d/3 | SKOR: %d | BERKAS B-04: %d/%d" % [current_act, score, story_files, story_files_total]
-		)
+		shift_credits_label.text = ("TAHAP %d/4 | BERKAS B-04: %d/%d" % [current_act, story_files, story_files_total])
 		shift_credits_label.modulate = Color(1.0, 0.36, 0.28, 1.0) if evac_active else Color(0.45, 0.9, 1.0, 1.0)
 	if evac_banner:
 		evac_banner.visible = hud_active and evac_active
@@ -227,26 +231,28 @@ func update_hud(
 			and (end_round_overlay == null or not end_round_overlay.visible)
 		)
 
-	if glitch_warning_label:
-		var show_glitch := (
-			has_flashlight
-			and needs_slap
-			and not _jumpscare_mode
-			and not is_lore_modal_open()
-			and (end_round_overlay == null or not end_round_overlay.visible)
-		)
-		glitch_warning_label.visible = show_glitch
-		if show_glitch:
-			glitch_warning_label.text = (
-				"SENTER OVERHEAT! TEKAN [R] DINGINKAN!" if is_overheated else "SENTER KEDIP! TEKAN [R] TAMPAR!"
-			)
+	var modal_blocking := is_lore_modal_open() or is_dossier_open() or is_keypad_open()
+	var show_ctx := has_flashlight and hud_active and not modal_blocking
+	if context_action_label:
+		if show_ctx and stalker_light_adapted:
+			context_action_label.text = "[F] OVERCHARGE UV"
+			context_action_label.modulate = Color(0.42, 0.94, 1.0, 1.0)
+			context_action_label.visible = true
+		elif show_ctx and (battery < 30.0 or needs_slap or is_overheated):
+			context_action_label.text = "[R] TEPUK SENTER"
 			_glitch_pulse_time += get_process_delta_time()
-			var gp := 0.55 + 0.45 * sin(_glitch_pulse_time * 9.5)
-			glitch_warning_label.modulate = Color(1.0, 0.28, 0.20, gp)
+			var cp := 0.65 + 0.35 * sin(_glitch_pulse_time * 9.0)
+			context_action_label.modulate = Color(1.0, 0.42, 0.20, cp)
+			context_action_label.visible = true
+		else:
+			context_action_label.visible = false
+
+	if glitch_warning_label:
+		glitch_warning_label.visible = false
 
 	if score_label:
-		score_label.text = "Skor: %d / %d" % [score, quota]
-		score_label.modulate = Color(0.45, 1.0, 0.55, 1.0) if score >= quota else Color(1.0, 1.0, 1.0, 1.0)
+		score_label.text = "Skor Investigasi: %d" % score
+		score_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 	if intel_label:
 		intel_label.text = "Log Insiden: %d / %d" % [intel_count, intel_total]
@@ -267,12 +273,7 @@ func update_hud(
 			carry_label.modulate = Color(1.0, 0.78, 0.28, 1.0) if carried_heavy else Color(0.55, 0.92, 1.0, 1.0)
 
 	if quota_banner:
-		quota_banner.visible = (
-			(not _jumpscare_mode)
-			and (not evac_active)
-			and score >= quota
-			and (end_round_overlay == null or not end_round_overlay.visible)
-		)
+		quota_banner.visible = false
 
 	var clamped_bat := clampf(battery, 0.0, 100.0)
 	if battery_bar:
@@ -457,7 +458,11 @@ func show_end_round(
 	var overlay_tint := Color(0.02, 0.03, 0.025, 0.82)
 	var signal_txt := "STATUS: KONTRAK DITUTUP // PT. KARSA LOGISTIK MALAM"
 	var title_txt := "KONTRAK TERPENUHI"
-	var narrative := "Lift tiba di permukaan. Seluruh arsip B-04 disita manajemen PT. Karsa. Kebenaran tetap terkubur."
+	var narrative := (
+		"Lift tiba di permukaan. Seluruh arsip B-04 disita manajemen PT. Karsa. "
+		+ "Kebenaran soal Hendra tetap terkubur.\n"
+		+ "AKHIR CHAPTER 1: SEKTOR B-04 - BERSAMBUNG KE SEKTOR B-05"
+	)
 
 	if resolved == "transmission":
 		accent_col = Color(0.32, 0.92, 1.0, 1.0)
@@ -465,14 +470,18 @@ func show_end_round(
 		overlay_tint = Color(0.01, 0.03, 0.05, 0.84)
 		signal_txt = "TRANSMISI KELUAR // SINYAL PUBLIK TERKONFIRMASI"
 		title_txt = "TRANSMISI TERBUKA"
-		narrative = "Sinyal keluar terkonfirmasi. Dokumen PROYEK B-04 tersebar ke publik sebelum karantina menutup sektor."
+		narrative = (
+			"Sinyal keluar terkonfirmasi. Bukti eksperimen PROYEK B-04 tersebar ke publik "
+			+ "sebelum karantina menutup sektor.\n"
+			+ "AKHIR CHAPTER 1: SEKTOR B-04 - BERSAMBUNG KE SEKTOR B-05"
+		)
 	elif resolved == "lost_contact":
 		accent_col = Color(0.95, 0.24, 0.20, 1.0)
 		bg_panel_col = Color(0.09, 0.03, 0.035, 0.90)
 		overlay_tint = Color(0.05, 0.015, 0.018, 0.86)
 		signal_txt = "NO SIGNAL // KAMERA B-04 TERPUTUS"
 		title_txt = "HILANG KONTAK"
-		narrative = "Kru dinyatakan hilang di Sub-Level B-04. Manajemen menjadwalkan shift pengganti besok malam."
+		narrative = "Kru dinyatakan hilang di Sub-Level B-04. PT. Karsa menyegel lift dan menghentikan laporan insiden."
 
 	end_round_overlay.color = overlay_tint
 	if end_static_fx:
@@ -587,7 +596,8 @@ func update_navigation(
 	evac_active: bool = false,
 	tx_active: bool = false,
 	tx_complete: bool = false,
-	shortcut_unlocked: bool = false
+	shortcut_unlocked: bool = false,
+	quarantine_unlocked: bool = false
 ) -> void:
 	if room_name_label:
 		room_name_label.text = FacilityMapCanvas.resolve_room_name(player_pos)
@@ -601,7 +611,8 @@ func update_navigation(
 			evac_active,
 			tx_active,
 			tx_complete,
-			shortcut_unlocked
+			shortcut_unlocked,
+			quarantine_unlocked
 		)
 
 
@@ -709,6 +720,27 @@ func is_dossier_open() -> bool:
 	return dossier_modal != null and dossier_modal.visible
 
 
+func open_keypad(door: Node) -> void:
+	if keypad_modal == null:
+		return
+	close_lore_note()
+	close_dossier()
+	if prompt_label:
+		prompt_label.visible = false
+	if context_action_label:
+		context_action_label.visible = false
+	keypad_modal.open_for_door(door)
+
+
+func close_keypad() -> void:
+	if keypad_modal != null and keypad_modal.is_open():
+		keypad_modal.close_modal()
+
+
+func is_keypad_open() -> bool:
+	return keypad_modal != null and keypad_modal.is_open()
+
+
 func set_jumpscare_mode(active: bool) -> void:
 	_jumpscare_mode = active
 	if score_panel:
@@ -737,9 +769,12 @@ func set_jumpscare_mode(active: bool) -> void:
 		hide_radio_briefing()
 		close_lore_note()
 		close_dossier()
+		close_keypad()
 		set_facility_map_open(false)
 		set_solo_injured(false)
 		set_downed_bodycam(false)
+		if context_action_label:
+			context_action_label.visible = false
 		if glitch_warning_label:
 			glitch_warning_label.visible = false
 
