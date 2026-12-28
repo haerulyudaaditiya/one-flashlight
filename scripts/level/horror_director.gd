@@ -168,14 +168,16 @@ func _rpc_distant_sound(world_pos: Vector3, fake_steps: bool) -> void:
 	AudioManager.play_sfx_3d(&"sfx_footstep_heavy", world_pos, 26.0, 0.08, -1.5)
 	var tw := create_tween()
 	tw.tween_interval(0.45)
-	tw.tween_callback(func() -> void:
-		if AudioManager != null:
-			AudioManager.play_sfx_3d(&"sfx_footstep_heavy", world_pos, 26.0, 0.08, -1.0)
+	tw.tween_callback(
+		func() -> void:
+			if AudioManager != null:
+				AudioManager.play_sfx_3d(&"sfx_footstep_heavy", world_pos, 26.0, 0.08, -1.0)
 	)
 	tw.tween_interval(0.45)
-	tw.tween_callback(func() -> void:
-		if AudioManager != null:
-			AudioManager.play_sfx_3d(&"sfx_footstep_heavy", world_pos, 26.0, 0.08, -0.5)
+	tw.tween_callback(
+		func() -> void:
+			if AudioManager != null:
+				AudioManager.play_sfx_3d(&"sfx_footstep_heavy", world_pos, 26.0, 0.08, -0.5)
 	)
 
 

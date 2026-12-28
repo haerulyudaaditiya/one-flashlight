@@ -26,11 +26,18 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var radio_banner: Control = get_node_or_null("Root/RadioBanner") as Control
 @onready var radio_body: Label = get_node_or_null("Root/RadioBanner/Margin/VBox/RadioBody") as Label
 @onready var lore_modal: ColorRect = get_node_or_null("Root/LoreModal") as ColorRect
-@onready var lore_location_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreLocationLabel") as Label
-@onready var lore_title_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreTitleLabel") as Label
-@onready var lore_body_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreBodyLabel") as Label
-@onready var lore_intel_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreIntelLabel") as Label
-@onready var lore_close_button: Button = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreCloseButton") as Button
+@onready var lore_location_label: Label = (
+	get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreLocationLabel") as Label
+)
+@onready
+var lore_title_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreTitleLabel") as Label
+@onready
+var lore_body_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreBodyLabel") as Label
+@onready
+var lore_intel_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreIntelLabel") as Label
+@onready var lore_close_button: Button = (
+	get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreCloseButton") as Button
+)
 @onready var quota_banner: Label = $Root/QuotaBanner
 @onready var evac_banner: Control = get_node_or_null("Root/EvacuationBanner") as Control
 @onready var evac_timer_label: Label = get_node_or_null("Root/EvacuationBanner/Margin/EvacuationTimerLabel") as Label
@@ -49,19 +56,40 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var room_name_label: Label = get_node_or_null("Root/RoomBadgePanel/Margin/RoomNameLabel") as Label
 @onready var map_hint_label: Label = get_node_or_null("Root/MapHintLabel") as Label
 @onready var facility_map_overlay: Control = get_node_or_null("Root/FacilityMapOverlay") as Control
-@onready var facility_map_canvas: FacilityMapCanvas = get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/FacilityMapCanvas") as FacilityMapCanvas
+@onready var facility_map_canvas: FacilityMapCanvas = (
+	get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/FacilityMapCanvas") as FacilityMapCanvas
+)
 @onready var injured_vignette: ColorRect = get_node_or_null("Root/InjuredVignette") as ColorRect
 @onready var injured_warning_label: Label = get_node_or_null("Root/InjuredWarningLabel") as Label
 @onready var objective_panel: Control = get_node_or_null("Root/ObjectivePanel") as Control
-@onready var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/VBox/ObjectiveTextLabel") as Label
+@onready
+var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/VBox/ObjectiveTextLabel") as Label
 @onready var dossier_modal: ColorRect = get_node_or_null("Root/DossierModal") as ColorRect
-@onready var dossier_counter_label: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Header/CounterLabel") as Label
-@onready var dossier_list: VBoxContainer = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/ListScroll/DossierList") as VBoxContainer
-@onready var dossier_detail_status: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/StatusLabel") as Label
-@onready var dossier_detail_title: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/TitleLabel") as Label
-@onready var dossier_detail_location: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/LocationLabel") as Label
-@onready var dossier_detail_body: Label = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/BodyLabel") as Label
-@onready var dossier_close_button: Button = get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Footer/CloseButton") as Button
+@onready var dossier_counter_label: Label = (
+	get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Header/CounterLabel") as Label
+)
+@onready var dossier_list: VBoxContainer = (
+	get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/ListScroll/DossierList") as VBoxContainer
+)
+@onready var dossier_detail_status: Label = (
+	get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/StatusLabel")
+	as Label
+)
+@onready var dossier_detail_title: Label = (
+	get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/TitleLabel")
+	as Label
+)
+@onready var dossier_detail_location: Label = (
+	get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/LocationLabel")
+	as Label
+)
+@onready var dossier_detail_body: Label = (
+	get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/Scroll/VBox/BodyLabel")
+	as Label
+)
+@onready var dossier_close_button: Button = (
+	get_node_or_null("Root/DossierModal/Center/Panel/Margin/VBox/Footer/CloseButton") as Button
+)
 @onready var battery_panel: Control = get_node_or_null("Root/BatteryPanel") as Control
 @onready var crosshair: Control = get_node_or_null("Root/Crosshair") as Control
 @onready var controls_hint: Control = get_node_or_null("Root/ControlsHint") as Control
@@ -70,15 +98,21 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
 @onready var end_static_fx: ColorRect = get_node_or_null("Root/EndRoundOverlay/EndStaticFX") as ColorRect
 @onready var end_panel: PanelContainer = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel") as PanelContainer
-@onready var end_accent_bar: ColorRect = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndAccentBar") as ColorRect
-@onready var end_signal_label: Label = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndSignalLabel") as Label
+@onready var end_accent_bar: ColorRect = (
+	get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndAccentBar") as ColorRect
+)
+@onready var end_signal_label: Label = (
+	get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndSignalLabel") as Label
+)
 @onready var end_title_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitleLabel
 @onready var end_summary_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel
-@onready var titles_panel: Control = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel") as Control
-@onready var titles_label: Label = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin/TitlesLabel") as Label
+@onready
+var titles_panel: Control = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel") as Control
+@onready var titles_label: Label = (
+	get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin/TitlesLabel") as Label
+)
 @onready var play_again_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/PlayAgainButton
 @onready var end_main_menu_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/MainMenuButton
-
 
 var _flash_tween: Tween = null
 var _radio_tween: Tween = null
@@ -141,9 +175,9 @@ func update_hud(
 	needs_slap: bool = false,
 	stamina: float = 100.0,
 	is_exhausted: bool = false,
-	shift_num: int = 1,
-	max_shifts: int = 3,
-	credits: int = 0,
+	_shift_num: int = 1,
+	_max_shifts: int = 3,
+	_credits: int = 0,
 	flares: int = 0,
 	has_radar: bool = false,
 	radar_dist: float = -1.0,
@@ -159,7 +193,9 @@ func update_hud(
 ) -> void:
 	var hud_active := (not _jumpscare_mode) and (end_round_overlay == null or not end_round_overlay.visible)
 	if shift_credits_label:
-		shift_credits_label.text = "BABAK %d/3 | SKOR: %d | BERKAS B-04: %d/%d" % [current_act, score, story_files, story_files_total]
+		shift_credits_label.text = (
+			"BABAK %d/3 | SKOR: %d | BERKAS B-04: %d/%d" % [current_act, score, story_files, story_files_total]
+		)
 		shift_credits_label.modulate = Color(1.0, 0.36, 0.28, 1.0) if evac_active else Color(0.45, 0.9, 1.0, 1.0)
 	if evac_banner:
 		evac_banner.visible = hud_active and evac_active
@@ -193,7 +229,9 @@ func update_hud(
 	if stamina_bar:
 		var clamped_stam := clampf(stamina, 0.0, 100.0)
 		var show_stam := clamped_stam < 99.5 or is_exhausted
-		stamina_bar.visible = show_stam and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+		stamina_bar.visible = (
+			show_stam and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+		)
 		stamina_bar.value = clamped_stam
 		if _stamina_fill_style != null:
 			if is_exhausted:
@@ -205,7 +243,12 @@ func update_hud(
 				_stamina_fill_style.bg_color = Color(0.68, 0.90, 0.98, 0.95)
 	if prompt_label:
 		prompt_label.text = prompt_text
-		prompt_label.visible = (not _jumpscare_mode) and not is_lore_modal_open() and not prompt_text.is_empty() and (end_round_overlay == null or not end_round_overlay.visible)
+		prompt_label.visible = (
+			(not _jumpscare_mode)
+			and not is_lore_modal_open()
+			and not prompt_text.is_empty()
+			and (end_round_overlay == null or not end_round_overlay.visible)
+		)
 
 	if glitch_warning_label:
 		var show_glitch := (
@@ -217,7 +260,9 @@ func update_hud(
 		)
 		glitch_warning_label.visible = show_glitch
 		if show_glitch:
-			glitch_warning_label.text = "SENTER OVERHEAT! TEKAN [R] DINGINKAN!" if is_overheated else "SENTER KEDIP! TEKAN [R] TAMPAR!"
+			glitch_warning_label.text = (
+				"SENTER OVERHEAT! TEKAN [R] DINGINKAN!" if is_overheated else "SENTER KEDIP! TEKAN [R] TAMPAR!"
+			)
 			_glitch_pulse_time += get_process_delta_time()
 			var gp := 0.55 + 0.45 * sin(_glitch_pulse_time * 9.5)
 			glitch_warning_label.modulate = Color(1.0, 0.28, 0.20, gp)
@@ -228,7 +273,9 @@ func update_hud(
 
 	if intel_label:
 		intel_label.text = "Log Insiden: %d / %d" % [intel_count, intel_total]
-		intel_label.modulate = Color(0.45, 1.0, 0.58, 1.0) if intel_count >= intel_total else Color(1.0, 0.84, 0.45, 1.0)
+		intel_label.modulate = (
+			Color(0.45, 1.0, 0.58, 1.0) if intel_count >= intel_total else Color(1.0, 0.84, 0.45, 1.0)
+		)
 
 	if timer_label:
 		timer_label.text = _format_time(round_time)
@@ -243,7 +290,12 @@ func update_hud(
 			carry_label.modulate = Color(1.0, 0.78, 0.28, 1.0) if carried_heavy else Color(0.55, 0.92, 1.0, 1.0)
 
 	if quota_banner:
-		quota_banner.visible = (not _jumpscare_mode) and (not evac_active) and score >= quota and (end_round_overlay == null or not end_round_overlay.visible)
+		quota_banner.visible = (
+			(not _jumpscare_mode)
+			and (not evac_active)
+			and score >= quota
+			and (end_round_overlay == null or not end_round_overlay.visible)
+		)
 
 	var clamped_bat := clampf(battery, 0.0, 100.0)
 	if battery_bar:
@@ -314,10 +366,11 @@ func hide_cold_open(fade_out: bool = true) -> void:
 		return
 	_cold_open_tween = create_tween()
 	_cold_open_tween.tween_property(cold_open_overlay, "modulate:a", 0.0, 0.45)
-	_cold_open_tween.tween_callback(func() -> void:
-		if cold_open_overlay != null:
-			cold_open_overlay.visible = false
-			cold_open_overlay.modulate.a = 1.0
+	_cold_open_tween.tween_callback(
+		func() -> void:
+			if cold_open_overlay != null:
+				cold_open_overlay.visible = false
+				cold_open_overlay.modulate.a = 1.0
 	)
 
 
@@ -338,9 +391,10 @@ func show_radio_briefing(duration: float = 5.0, custom_text: String = "") -> voi
 	_radio_tween.tween_property(radio_body, "visible_ratio", 1.0, type_time)
 	_radio_tween.tween_interval(hold_time)
 	_radio_tween.tween_property(radio_banner, "modulate:a", 0.0, 0.5)
-	_radio_tween.tween_callback(func() -> void:
-		if radio_banner != null:
-			radio_banner.visible = false
+	_radio_tween.tween_callback(
+		func() -> void:
+			if radio_banner != null:
+				radio_banner.visible = false
 	)
 
 
@@ -399,13 +453,18 @@ func add_panic_ping(peer_id: int, nick: String, world_pos: Vector3, duration: fl
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.text = "[!] TOLONG!\n%s" % nick
 	panic_ping_layer.add_child(badge)
-	_active_pings.append({
-		"peer_id": peer_id,
-		"nick": nick,
-		"world_pos": world_pos + Vector3(0.0, 1.85, 0.0),
-		"time_left": duration,
-		"node": badge,
-	})
+	(
+		_active_pings
+		. append(
+			{
+				"peer_id": peer_id,
+				"nick": nick,
+				"world_pos": world_pos + Vector3(0.0, 1.85, 0.0),
+				"time_left": duration,
+				"node": badge,
+			}
+		)
+	)
 
 
 func update_panic_pings(delta: float, camera: Camera3D, viewer_pos: Vector3) -> void:
@@ -438,11 +497,17 @@ func update_panic_pings(delta: float, camera: Camera3D, viewer_pos: Vector3) -> 
 		var is_behind := camera.is_position_behind(wpos)
 		if is_behind:
 			screen_pos = vp_size - screen_pos
-		var offscreen := is_behind or screen_pos.x < pad or screen_pos.x > vp_size.x - pad or screen_pos.y < pad or screen_pos.y > vp_size.y - pad
+		var offscreen := (
+			is_behind
+			or screen_pos.x < pad
+			or screen_pos.x > vp_size.x - pad
+			or screen_pos.y < pad
+			or screen_pos.y > vp_size.y - pad
+		)
 		var arrow := ""
 		if offscreen:
 			var center := vp_size * 0.5
-			var dir := (screen_pos - center)
+			var dir := screen_pos - center
 			if dir.length_squared() < 0.01:
 				dir = Vector2.DOWN
 			if absf(dir.x) > absf(dir.y):
@@ -467,11 +532,11 @@ func clear_panic_pings() -> void:
 func show_end_round(
 	is_victory: bool,
 	score: int,
-	quota: int,
+	_quota: int,
 	round_time: float,
 	can_retry: bool,
-	intel_count: int = 0,
-	intel_total: int = 5,
+	_intel_count: int = 0,
+	_intel_total: int = 5,
 	funny_titles: Array = [],
 	_is_inter_shift: bool = false,
 	_shift_num: int = 1,
@@ -557,9 +622,10 @@ func show_end_round(
 		end_title_label.modulate = Color(0.94, 0.98, 1.0, 1.0) if resolved == "transmission" else accent_col
 	if end_summary_label:
 		var tx_status := "TERKIRIM (100%)" if transmission_complete else "TIDAK DIKIRIM"
-		end_summary_label.text = "%s\n\nSkor Akhir: %d\nBerkas B-04: %d / %d\nStatus Transmisi: %s\nWaktu Bertahan: %s" % [
-			narrative, score, story_files_collected, story_files_total, tx_status, _format_time(round_time)
-		]
+		end_summary_label.text = (
+			"%s\n\nSkor Akhir: %d\nBerkas B-04: %d / %d\nStatus Transmisi: %s\nWaktu Bertahan: %s"
+			% [narrative, score, story_files_collected, story_files_total, tx_status, _format_time(round_time)]
+		)
 	if titles_panel and titles_label:
 		if funny_titles.is_empty():
 			titles_panel.visible = false
@@ -623,7 +689,9 @@ func toggle_facility_map() -> bool:
 func set_facility_map_open(open: bool) -> void:
 	if facility_map_overlay == null:
 		return
-	facility_map_overlay.visible = open and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	facility_map_overlay.visible = (
+		open and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	)
 	if facility_map_overlay.visible and facility_map_canvas != null:
 		facility_map_canvas.queue_redraw()
 
@@ -737,7 +805,11 @@ func select_dossier_index(idx: int) -> void:
 	if dossier_detail_location:
 		dossier_detail_location.text = "SEKTOR: %s" % loc_txt
 	if dossier_detail_title:
-		dossier_detail_title.text = str(e.get("title", "ARSIP RAHASIA")) if is_unlocked else "BERKAS %02d: TERENKRIPSI" % (_selected_dossier_index + 1)
+		dossier_detail_title.text = (
+			str(e.get("title", "ARSIP RAHASIA"))
+			if is_unlocked
+			else "BERKAS %02d: TERENKRIPSI" % (_selected_dossier_index + 1)
+		)
 	if dossier_detail_body:
 		dossier_detail_body.text = (
 			str(e.get("body", ""))

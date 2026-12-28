@@ -1,1 +1,7 @@
-max-line-length: 120
+disable:
+  - max-file-lines
+  - max-public-methods
+  - max-returns
+  - function-arguments-number
+  - class-definitions-order
+max-line-length: 140

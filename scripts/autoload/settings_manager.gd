@@ -31,10 +31,38 @@ const DEFAULT_DIVISION_ID: int = 0
 const MAX_CALLSIGN_LENGTH: int = 18
 
 const SUIT_PRESETS: Array[Dictionary] = [
-	{"name": "Kuning Karsa", "tint": Color(1.0, 0.98, 0.92), "chest": Color(0.68, 0.56, 0.16), "strip": Color(0.95, 0.78, 0.22), "sleeve": Color(0.68, 0.56, 0.16), "bottom": Color(0.14, 0.13, 0.10)},
-	{"name": "Oranye Evakuasi", "tint": Color(1.0, 0.62, 0.42), "chest": Color(0.76, 0.34, 0.10), "strip": Color(0.98, 0.52, 0.16), "sleeve": Color(0.74, 0.34, 0.11), "bottom": Color(0.15, 0.11, 0.09)},
-	{"name": "Hijau Biohazard", "tint": Color(0.58, 0.88, 0.62), "chest": Color(0.18, 0.36, 0.22), "strip": Color(0.36, 0.86, 0.44), "sleeve": Color(0.20, 0.38, 0.24), "bottom": Color(0.09, 0.13, 0.10)},
-	{"name": "Abu Taktis", "tint": Color(0.52, 0.56, 0.62), "chest": Color(0.20, 0.22, 0.25), "strip": Color(0.66, 0.72, 0.78), "sleeve": Color(0.20, 0.22, 0.25), "bottom": Color(0.09, 0.10, 0.12)},
+	{
+		"name": "Kuning Karsa",
+		"tint": Color(1.0, 0.98, 0.92),
+		"chest": Color(0.68, 0.56, 0.16),
+		"strip": Color(0.95, 0.78, 0.22),
+		"sleeve": Color(0.68, 0.56, 0.16),
+		"bottom": Color(0.14, 0.13, 0.10)
+	},
+	{
+		"name": "Oranye Evakuasi",
+		"tint": Color(1.0, 0.62, 0.42),
+		"chest": Color(0.76, 0.34, 0.10),
+		"strip": Color(0.98, 0.52, 0.16),
+		"sleeve": Color(0.74, 0.34, 0.11),
+		"bottom": Color(0.15, 0.11, 0.09)
+	},
+	{
+		"name": "Hijau Biohazard",
+		"tint": Color(0.58, 0.88, 0.62),
+		"chest": Color(0.18, 0.36, 0.22),
+		"strip": Color(0.36, 0.86, 0.44),
+		"sleeve": Color(0.20, 0.38, 0.24),
+		"bottom": Color(0.09, 0.13, 0.10)
+	},
+	{
+		"name": "Abu Taktis",
+		"tint": Color(0.52, 0.56, 0.62),
+		"chest": Color(0.20, 0.22, 0.25),
+		"strip": Color(0.66, 0.72, 0.78),
+		"sleeve": Color(0.20, 0.22, 0.25),
+		"bottom": Color(0.09, 0.10, 0.12)
+	},
 ]
 const HEADGEAR_NAMES: Array[String] = [
 	"Visor Standar",
@@ -90,18 +118,22 @@ func load_settings() -> void:
 	bgm_volume = clampf(float(cfg.get_value("audio", "bgm_volume", DEFAULT_BGM_VOLUME)), 0.0, 1.0)
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
 	mouse_sensitivity = clampf(
-		float(cfg.get_value("controls", "mouse_sensitivity", DEFAULT_SENSITIVITY)),
-		MIN_SENSITIVITY,
-		MAX_SENSITIVITY
+		float(cfg.get_value("controls", "mouse_sensitivity", DEFAULT_SENSITIVITY)), MIN_SENSITIVITY, MAX_SENSITIVITY
 	)
 	psx_shader_enabled = bool(cfg.get_value("video", "psx_shader_enabled", DEFAULT_PSX_SHADER_ENABLED))
 	fullscreen = bool(cfg.get_value("video", "fullscreen", DEFAULT_FULLSCREEN))
 	graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", DEFAULT_GRAPHICS_QUALITY)), 0, 2)
 	brightness = clampf(float(cfg.get_value("video", "brightness", DEFAULT_BRIGHTNESS)), MIN_BRIGHTNESS, MAX_BRIGHTNESS)
 	player_callsign = sanitize_callsign(str(cfg.get_value("profile", "player_callsign", DEFAULT_PLAYER_CALLSIGN)))
-	suit_color_id = clampi(int(cfg.get_value("profile", "suit_color_id", DEFAULT_SUIT_COLOR_ID)), 0, SUIT_PRESETS.size() - 1)
-	headgear_id = clampi(int(cfg.get_value("profile", "headgear_id", DEFAULT_HEADGEAR_ID)), 0, HEADGEAR_NAMES.size() - 1)
-	division_id = clampi(int(cfg.get_value("profile", "division_id", DEFAULT_DIVISION_ID)), 0, DIVISION_NAMES.size() - 1)
+	suit_color_id = clampi(
+		int(cfg.get_value("profile", "suit_color_id", DEFAULT_SUIT_COLOR_ID)), 0, SUIT_PRESETS.size() - 1
+	)
+	headgear_id = clampi(
+		int(cfg.get_value("profile", "headgear_id", DEFAULT_HEADGEAR_ID)), 0, HEADGEAR_NAMES.size() - 1
+	)
+	division_id = clampi(
+		int(cfg.get_value("profile", "division_id", DEFAULT_DIVISION_ID)), 0, DIVISION_NAMES.size() - 1
+	)
 	var cfg_version := int(cfg.get_value("meta", "config_version", 1))
 	if cfg_version < CONFIG_VERSION:
 		brightness = DEFAULT_BRIGHTNESS
@@ -227,13 +259,7 @@ func sanitize_callsign(raw: String) -> String:
 	return clean if not clean.is_empty() else DEFAULT_PLAYER_CALLSIGN
 
 
-func set_player_profile(
-	callsign: String,
-	suit_id: int,
-	hg_id: int,
-	div_id: int,
-	auto_save: bool = true
-) -> void:
+func set_player_profile(callsign: String, suit_id: int, hg_id: int, div_id: int, auto_save: bool = true) -> void:
 	player_callsign = sanitize_callsign(callsign)
 	suit_color_id = clampi(suit_id, 0, SUIT_PRESETS.size() - 1)
 	headgear_id = clampi(hg_id, 0, HEADGEAR_NAMES.size() - 1)
@@ -298,8 +324,6 @@ func _apply_bus_volume(bus_name: StringName, linear_val: float) -> void:
 func _apply_window_mode() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var target_mode := (
-		DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-	)
+	var target_mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != target_mode:
 		DisplayServer.window_set_mode(target_mode)

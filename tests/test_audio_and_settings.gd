@@ -1,0 +1,92 @@
+extends SceneTree
+
+const AUDIO_EXTENSIONS: Array[String] = [".wav", ".ogg", ".mp3"]
+
+var _passed: int = 0
+var _failed: int = 0
+
+
+func _initialize() -> void:
+	_check_audio_assets()
+	_check_settings_defaults()
+	print("Audio and settings: %d passed, %d failed" % [_passed, _failed])
+	quit(1 if _failed > 0 else 0)
+
+
+func _expect(condition: bool, label: String) -> void:
+	if condition:
+		_passed += 1
+		print("PASS: %s" % label)
+	else:
+		_failed += 1
+		push_error("FAIL: %s" % label)
+		print("FAIL: %s" % label)
+
+
+func _find_audio_file(dir_path: String, stream_name: StringName) -> bool:
+	for ext: String in AUDIO_EXTENSIONS:
+		var full_path: String = dir_path + String(stream_name) + ext
+		if ResourceLoader.exists(full_path):
+			return true
+	return false
+
+
+func _check_audio_assets() -> void:
+	var audio_script := load("res://scripts/autoload/audio_manager.gd") as GDScript
+	if audio_script == null:
+		_expect(false, "Load audio_manager.gd")
+		return
+	var constants: Dictionary = audio_script.get_script_constant_map()
+	var bgm_dir: String = str(constants.get("BGM_DIR", ""))
+	var sfx_dir: String = str(constants.get("SFX_DIR", ""))
+	var bgm_names: Array = constants.get("BGM_NAMES", [])
+	var sfx_names: Array = constants.get("SFX_NAMES", [])
+
+	_expect(not bgm_names.is_empty(), "BGM_NAMES is non-empty")
+	_expect(not sfx_names.is_empty(), "SFX_NAMES is non-empty")
+
+	for track_name in bgm_names:
+		var exists := _find_audio_file(bgm_dir, track_name)
+		_expect(exists, "BGM exists: %s" % String(track_name))
+
+	for sfx_name in sfx_names:
+		var exists := _find_audio_file(sfx_dir, sfx_name)
+		_expect(exists, "SFX exists: %s" % String(sfx_name))
+
+
+func _check_settings_defaults() -> void:
+	var settings_script := load("res://scripts/autoload/settings_manager.gd") as GDScript
+	if settings_script == null:
+		_expect(false, "Load settings_manager.gd")
+		return
+	var c: Dictionary = settings_script.get_script_constant_map()
+
+	var master_vol := float(c.get("DEFAULT_MASTER_VOLUME", -1.0))
+	var bgm_vol := float(c.get("DEFAULT_BGM_VOLUME", -1.0))
+	var sfx_vol := float(c.get("DEFAULT_SFX_VOLUME", -1.0))
+	_expect(master_vol >= 0.0 and master_vol <= 1.0, "DEFAULT_MASTER_VOLUME in [0, 1]")
+	_expect(bgm_vol >= 0.0 and bgm_vol <= 1.0, "DEFAULT_BGM_VOLUME in [0, 1]")
+	_expect(sfx_vol >= 0.0 and sfx_vol <= 1.0, "DEFAULT_SFX_VOLUME in [0, 1]")
+
+	var min_sens := float(c.get("MIN_SENSITIVITY", 0.0))
+	var def_sens := float(c.get("DEFAULT_SENSITIVITY", 0.0))
+	var max_sens := float(c.get("MAX_SENSITIVITY", 0.0))
+	_expect(min_sens > 0.0 and def_sens >= min_sens and def_sens <= max_sens, "DEFAULT_SENSITIVITY within valid bounds")
+
+	var min_bri := float(c.get("MIN_BRIGHTNESS", 0.0))
+	var def_bri := float(c.get("DEFAULT_BRIGHTNESS", 0.0))
+	var max_bri := float(c.get("MAX_BRIGHTNESS", 0.0))
+	_expect(min_bri > 0.0 and def_bri >= min_bri and def_bri <= max_bri, "DEFAULT_BRIGHTNESS within valid bounds")
+
+	var def_quality := int(c.get("DEFAULT_GRAPHICS_QUALITY", -1))
+	_expect(def_quality >= 0 and def_quality <= 2, "DEFAULT_GRAPHICS_QUALITY in [0, 2]")
+
+	var callsign := str(c.get("DEFAULT_PLAYER_CALLSIGN", ""))
+	_expect(not callsign.is_empty(), "DEFAULT_PLAYER_CALLSIGN is non-empty")
+
+	var suit_presets: Array = c.get("SUIT_PRESETS", [])
+	var headgear_names: Array = c.get("HEADGEAR_NAMES", [])
+	var division_names: Array = c.get("DIVISION_NAMES", [])
+	_expect(not suit_presets.is_empty(), "SUIT_PRESETS is non-empty")
+	_expect(not headgear_names.is_empty(), "HEADGEAR_NAMES is non-empty")
+	_expect(not division_names.is_empty(), "DIVISION_NAMES is non-empty")

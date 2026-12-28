@@ -194,9 +194,10 @@ func stop_bgm(fade_sec: float = 0.5) -> void:
 	_bgm_tween = create_tween().set_parallel(true)
 	_bgm_tween.tween_property(active_ref, "volume_db", SILENT_DB, fade_sec)
 	_bgm_tween.tween_property(inactive_ref, "volume_db", SILENT_DB, fade_sec)
-	_bgm_tween.chain().tween_callback(func() -> void:
-		active_ref.stop()
-		inactive_ref.stop()
+	_bgm_tween.chain().tween_callback(
+		func() -> void:
+			active_ref.stop()
+			inactive_ref.stop()
 	)
 
 
@@ -204,7 +205,9 @@ func play_ui(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: float 
 	play_sfx_2d(sfx_name, pitch_jitter, volume_db, base_pitch)
 
 
-func play_sfx_2d(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: float = 0.0, base_pitch: float = 1.0) -> void:
+func play_sfx_2d(
+	sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: float = 0.0, base_pitch: float = 1.0
+) -> void:
 	var stream := get_stream(sfx_name)
 	if stream == null or _ui_pool.is_empty():
 		return
@@ -212,7 +215,9 @@ func play_sfx_2d(sfx_name: StringName, pitch_jitter: float = 0.04, volume_db: fl
 	_ui_cursor = (_ui_cursor + 1) % _ui_pool.size()
 	player.stream = stream
 	player.volume_db = volume_db
-	player.pitch_scale = maxf(0.1, base_pitch + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0))
+	player.pitch_scale = maxf(
+		0.1, base_pitch + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0)
+	)
 	player.play()
 
 
@@ -233,7 +238,9 @@ func play_sfx_3d(
 	player.global_position = world_pos
 	player.max_distance = max_distance
 	player.volume_db = volume_db
-	player.pitch_scale = maxf(0.1, base_pitch + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0))
+	player.pitch_scale = maxf(
+		0.1, base_pitch + (randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 0.0)
+	)
 	player.play()
 
 

@@ -48,6 +48,4 @@ func set_collected(collected: bool) -> void:
 		_dot_mat.emission_energy_multiplier = 0.65 if collected else 1.1
 	if world_label != null:
 		world_label.text = "LOG [TERBACA]" if collected else "LOG INSIDEN"
-		world_label.modulate = (
-			Color(0.50, 0.95, 0.62, 0.85) if collected else Color(1.0, 0.86, 0.45, 1.0)
-		)
+		world_label.modulate = (Color(0.50, 0.95, 0.62, 0.85) if collected else Color(1.0, 0.86, 0.45, 1.0))

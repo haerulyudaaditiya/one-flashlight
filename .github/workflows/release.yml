@@ -44,7 +44,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target_ref || github.ref }}
@@ -73,11 +73,11 @@ jobs:
             exit 1
           fi
 
-          ARCHIVE_NAME="godot-3d-multiplayer-template-${RELEASE_TAG}.zip"
+          ARCHIVE_NAME="one-flashlight-${RELEASE_TAG}.zip"
           mkdir -p dist
           git archive \
             --format=zip \
-            --prefix="godot-3d-multiplayer-template-${RELEASE_TAG}/" \
+            --prefix="one-flashlight-${RELEASE_TAG}/" \
             --output="dist/${ARCHIVE_NAME}" \
             "${RELEASE_SHA}"
           (cd dist && sha256sum "${ARCHIVE_NAME}" > "${ARCHIVE_NAME}.sha256")

@@ -43,7 +43,12 @@ func get_movement_animation(_velocity: Vector3) -> StringName:
 	if horiz_speed > 0.25:
 		if _character != null and _character.get("carrying_heavy_loot") == true:
 			return &"crouch_walk"
-		if _character != null and _character.has_method("_is_running") and _character._is_running() and _character.is_on_floor():
+		if (
+			_character != null
+			and _character.has_method("_is_running")
+			and _character._is_running()
+			and _character.is_on_floor()
+		):
 			return &"run"
 		return &"walk"
 

@@ -133,8 +133,12 @@ func _sync_occupant(peer_id: int, instant: bool) -> void:
 	if _door_tween != null and _door_tween.is_valid():
 		_door_tween.kill()
 	_door_tween = create_tween()
-	_door_tween.tween_property(door_pivot, "rotation_degrees:y", -72.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_door_tween.tween_property(door_pivot, "rotation_degrees:y", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_door_tween.tween_property(door_pivot, "rotation_degrees:y", -72.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(
+		Tween.EASE_OUT
+	)
+	_door_tween.tween_property(door_pivot, "rotation_degrees:y", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(
+		Tween.EASE_IN
+	)
 
 
 func _resolve_sender_id() -> int:

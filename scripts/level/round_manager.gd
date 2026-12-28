@@ -7,7 +7,15 @@ signal noise_emitted(origin: Vector3, radius: float, priority: int)
 signal round_state_changed(state: int, score: int, quota: int, round_time: float)
 signal lore_state_changed(collected_count: int, total_count: int)
 signal meta_state_changed(shift: int, credits: int, earned: int, upgrades_dict: Dictionary, flares: int)
-signal story_state_changed(act: int, files_collected: int, evac_active: bool, evac_timer: float, tx_active: bool, tx_progress: float, tx_complete: bool)
+signal story_state_changed(
+	act: int,
+	files_collected: int,
+	evac_active: bool,
+	evac_timer: float,
+	tx_active: bool,
+	tx_progress: float,
+	tx_complete: bool
+)
 signal panic_ping_received(peer_id: int, nick: String, world_pos: Vector3, duration: float)
 signal damage_flash_requested
 signal jumpscare_requested(victim_peer_id: int)
@@ -37,7 +45,10 @@ const EMERGENCY_LOCKER_FLARES: int = 2
 const STORY_FILE_RADIO_MESSAGES: Array[String] = [
 	"ARSIP 1/3: Subjek 09 bukan anomali luar. Ia bekas kepala teknisi shift B-04 yang tidak pernah dievakuasi.",
 	"ARSIP 2/3: Manajemen PT. Karsa sengaja memutus daya lift pukul 04:00 untuk menguji reaksi cahaya UV.",
-	"ARSIP 3/3 LENGKAP: Protokol Karantina Otomatis aktif! Kembali ke Lift dalam 60 detik, atau unggah bukti di Terminal Transmisi Ruang CCTV!",
+	(
+		"ARSIP 3/3 LENGKAP: Protokol Karantina Otomatis aktif! Kembali ke Lift dalam 60 detik, "
+		+ "atau unggah bukti di Terminal Transmisi Ruang CCTV!"
+	),
 ]
 const TRANSMISSION_COMPLETE_RADIO: String = "TRANSMISI 100%: Bukti PROYEK B-04 terkirim ke publik! Segera lari ke Lift!"
 const SHIFT_QUOTA_MULTIPLIERS: Array[float] = [1.0]
@@ -213,10 +224,14 @@ func register_player(peer_id: int, nick: String) -> void:
 			quota_score = new_quota
 			_broadcast_round_state()
 		elif _is_peer_connected(peer_id):
-			_sync_round_state.rpc_id(peer_id, round_state, current_score, quota_score, round_time, player_stats, last_ending_type)
+			_sync_round_state.rpc_id(
+				peer_id, round_state, current_score, quota_score, round_time, player_stats, last_ending_type
+			)
 			_sync_lore_state.rpc_id(peer_id, collected_lore_ids)
 		if _is_peer_connected(peer_id):
-			_sync_meta_state.rpc_id(peer_id, current_shift, team_credits, last_shift_credits_earned, upgrades, flare_count, cumulative_stats)
+			_sync_meta_state.rpc_id(
+				peer_id, current_shift, team_credits, last_shift_credits_earned, upgrades, flare_count, cumulative_stats
+			)
 			_sync_story_state.rpc_id(
 				peer_id,
 				current_act,
@@ -325,7 +340,9 @@ func request_claim_emergency_locker() -> void:
 		return
 	var sender_id := _resolve_sender_id()
 	var player := _get_player_by_id(sender_id)
-	var locker := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/EmergencyLocker") as Node3D
+	var locker := (
+		get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/EmergencyLocker") as Node3D
+	)
 	if player == null or locker == null or player.is_downed or player.is_hiding:
 		return
 	if player.global_position.distance_to(locker.global_position) > INTERACT_MAX_DISTANCE:
@@ -392,7 +409,9 @@ func request_start_transmission() -> void:
 		return
 	var sender_id := _resolve_sender_id()
 	var player := _get_player_by_id(sender_id)
-	var term := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal") as Node3D
+	var term := (
+		get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal") as Node3D
+	)
 	if player == null or term == null or player.is_downed or player.is_hiding:
 		return
 	if player.global_position.distance_to(term.global_position) > INTERACT_MAX_DISTANCE:
@@ -446,7 +465,15 @@ func _sync_story_state(
 	emergency_locker_claimed = locker_claimed
 	_apply_story_world_visuals()
 	_update_extract_button_visual()
-	story_state_changed.emit(current_act, story_files_collected, evacuation_active, evacuation_timer, transmission_active, transmission_progress, transmission_complete)
+	story_state_changed.emit(
+		current_act,
+		story_files_collected,
+		evacuation_active,
+		evacuation_timer,
+		transmission_active,
+		transmission_progress,
+		transmission_complete
+	)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -454,7 +481,10 @@ func _sync_evac_tick(evac_time: float, tx_act: bool, tx_prog: float) -> void:
 	evacuation_timer = evac_time
 	transmission_active = tx_act
 	transmission_progress = tx_prog
-	var term := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal") as TransmissionTerminal
+	var term := (
+		get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal")
+		as TransmissionTerminal
+	)
 	if term != null:
 		term.update_terminal_state(evacuation_active, transmission_active, transmission_progress, transmission_complete)
 
@@ -491,7 +521,10 @@ func _apply_story_world_visuals() -> void:
 			if child is StoryFile:
 				var sf := child as StoryFile
 				sf.set_story_state(current_act >= 2, collected_story_file_ids.has(sf.file_id))
-	var term := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal") as TransmissionTerminal
+	var term := (
+		get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/TransmissionTerminal")
+		as TransmissionTerminal
+	)
 	if term != null:
 		term.update_terminal_state(evacuation_active, transmission_active, transmission_progress, transmission_complete)
 	var locker := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/EmergencyLocker")
@@ -533,7 +566,9 @@ func request_throw_flare(throw_origin: Vector3, throw_dir: Vector3) -> void:
 	if item_container == null:
 		return
 
-	var safe_dir := throw_dir.normalized() if throw_dir.length_squared() > 0.001 else -player.global_transform.basis.z.normalized()
+	var safe_dir := (
+		throw_dir.normalized() if throw_dir.length_squared() > 0.001 else -player.global_transform.basis.z.normalized()
+	)
 	var head_anchor := player.global_position + Vector3(0.0, 1.35, 0.0)
 	var safe_origin := throw_origin if throw_origin.distance_to(head_anchor) <= 1.6 else head_anchor
 	var spawn_pos := safe_origin + safe_dir * 0.42
@@ -598,7 +633,9 @@ func _spawn_round_loot() -> void:
 	var total_value: int = 0
 	var spawn_idx: int = 0
 
-	var heavy_needed: int = maxi(2, ceili(float(min_total - light_markers.size() * LootItem.LIGHT_VALUE) / float(LootItem.HEAVY_VALUE)))
+	var heavy_needed: int = maxi(
+		2, ceili(float(min_total - light_markers.size() * LootItem.LIGHT_VALUE) / float(LootItem.HEAVY_VALUE))
+	)
 	heavy_needed = mini(heavy_needed, heavy_markers.size())
 
 	var light_names := LootItem.LIGHT_NAMES.duplicate()
@@ -617,25 +654,23 @@ func _spawn_round_loot() -> void:
 	while l_cursor < light_markers.size() and (total_value < min_total or spawn_idx < 6):
 		var m := light_markers[l_cursor]
 		spawn_idx += 1
-		_instantiate_loot(item_container, m, LootItem.LootTier.LIGHT, light_names[l_cursor % light_names.size()], spawn_idx)
+		_instantiate_loot(
+			item_container, m, LootItem.LootTier.LIGHT, light_names[l_cursor % light_names.size()], spawn_idx
+		)
 		total_value += LootItem.LIGHT_VALUE
 		l_cursor += 1
 
 	while total_value < min_total and h_cursor < heavy_markers.size():
 		var m := heavy_markers[h_cursor]
 		spawn_idx += 1
-		_instantiate_loot(item_container, m, LootItem.LootTier.HEAVY, heavy_names[h_cursor % heavy_names.size()], spawn_idx)
+		_instantiate_loot(
+			item_container, m, LootItem.LootTier.HEAVY, heavy_names[h_cursor % heavy_names.size()], spawn_idx
+		)
 		total_value += LootItem.HEAVY_VALUE
 		h_cursor += 1
 
 
-func _instantiate_loot(
-	item_container: Node,
-	marker: Marker3D,
-	loot_tier: int,
-	item_name: String,
-	idx: int
-) -> void:
+func _instantiate_loot(item_container: Node, marker: Marker3D, loot_tier: int, item_name: String, idx: int) -> void:
 	var loot := LOOT_SCENE.instantiate() as LootItem
 	loot.name = "Loot_%d" % idx
 	loot.position = marker.global_position if marker.is_inside_tree() else marker.position
@@ -737,34 +772,72 @@ func get_dossier_entries() -> Array[Dictionary]:
 		for child in lore_root.get_children():
 			if child is LoreNote:
 				var note := child as LoreNote
-				entries.append({
-					"id": note.note_id,
-					"title": note.note_title,
-					"location": note.note_location,
-					"body": note.note_body,
-					"intel_value": note.intel_value,
-					"unlocked": collected_lore_ids.has(note.note_id),
-				})
+				(
+					entries
+					. append(
+						{
+							"id": note.note_id,
+							"title": note.note_title,
+							"location": note.note_location,
+							"body": note.note_body,
+							"intel_value": note.intel_value,
+							"unlocked": collected_lore_ids.has(note.note_id),
+						}
+					)
+				)
 	if entries.is_empty():
 		var fallback := [
-			["log_01", "MEMO ANGGARAN #04: PEMOTONGAN PERALATAN", "GUDANG", "Alokasi peralatan dikurangi menjadi satu unit senter per tim.", 50],
-			["log_02", "LOG AKUSTIK #12: SENSITIVITAS SUARA", "RUANG SERVER", "Sensor merekam aktivitas merespons benturan pintu dan kargo berat.", 50],
-			["log_03", "CATATAN KEAMANAN #19: KELEMAHAN CAHAYA", "KANTOR", "Subjek #09 menghentikan pergerakan saat terkena sorotan cahaya langsung.", 50],
-			["log_04", "BERKAS PROYEK B-04: SUBJEK #09", "LAB B-04", "Sel karantina barat terbuka saat pemadaman listrik pukul 02:14.", 50],
-			["log_05", "ARSIP RAHASIA DIREKTUR: PROTOKOL B-04", "RUANG PENGAWAS", "Subjek #09 dipertahankan secara sengaja untuk menekan biaya operasional shift malam.", 100],
+			[
+				"log_01",
+				"MEMO ANGGARAN #04: PEMOTONGAN PERALATAN",
+				"GUDANG",
+				"Alokasi peralatan dikurangi menjadi satu unit senter per tim.",
+				50
+			],
+			[
+				"log_02",
+				"LOG AKUSTIK #12: SENSITIVITAS SUARA",
+				"RUANG SERVER",
+				"Sensor merekam aktivitas merespons benturan pintu dan kargo berat.",
+				50
+			],
+			[
+				"log_03",
+				"CATATAN KEAMANAN #19: KELEMAHAN CAHAYA",
+				"KANTOR",
+				"Subjek #09 menghentikan pergerakan saat terkena sorotan cahaya langsung.",
+				50
+			],
+			[
+				"log_04",
+				"BERKAS PROYEK B-04: SUBJEK #09",
+				"LAB B-04",
+				"Sel karantina barat terbuka saat pemadaman listrik pukul 02:14.",
+				50
+			],
+			[
+				"log_05",
+				"ARSIP RAHASIA DIREKTUR: PROTOKOL B-04",
+				"RUANG PENGAWAS",
+				"Subjek #09 dipertahankan secara sengaja untuk menekan biaya operasional shift malam.",
+				100
+			],
 		]
 		for row in fallback:
-			entries.append({
-				"id": row[0],
-				"title": row[1],
-				"location": row[2],
-				"body": row[3],
-				"intel_value": row[4],
-				"unlocked": collected_lore_ids.has(row[0]),
-			})
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return str(a.get("id", "")) < str(b.get("id", ""))
-	)
+			(
+				entries
+				. append(
+					{
+						"id": row[0],
+						"title": row[1],
+						"location": row[2],
+						"body": row[3],
+						"intel_value": row[4],
+						"unlocked": collected_lore_ids.has(row[0]),
+					}
+				)
+			)
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.get("id", "")) < str(b.get("id", "")))
 	return entries
 
 
@@ -802,9 +875,7 @@ func _broadcast_panic_ping(peer_id: int, nick: String, world_pos: Vector3, durat
 
 
 func compute_funny_titles(
-	stats_override: Dictionary = {},
-	solo_override: Variant = null,
-	intel_override: int = -1
+	stats_override: Dictionary = {}, solo_override: Variant = null, intel_override: int = -1
 ) -> Array[Dictionary]:
 	var stats := stats_override if not stats_override.is_empty() else player_stats
 	var out: Array[Dictionary] = []
@@ -825,11 +896,25 @@ func compute_funny_titles(
 		var hold_t := float(st.get("flashlight_hold_time", 0.0))
 
 		if loot_val >= 500 or heavy_cnt >= 1:
-			out.append({"title": "Karyawan Paling Menguntungkan", "nick": nick, "detail": "%d unit (%d kargo berat)" % [loot_val, heavy_cnt]})
+			out.append(
+				{
+					"title": "Karyawan Paling Menguntungkan",
+					"nick": nick,
+					"detail": "%d unit (%d kargo berat)" % [loot_val, heavy_cnt]
+				}
+			)
 		if intel >= 2:
-			out.append({"title": "Akses Arsip Tidak Terotorisasi", "nick": nick, "detail": "%d / %d berkas terbuka" % [intel, TOTAL_LORE_NOTES]})
+			out.append(
+				{
+					"title": "Akses Arsip Tidak Terotorisasi",
+					"nick": nick,
+					"detail": "%d / %d berkas terbuka" % [intel, TOTAL_LORE_NOTES]
+				}
+			)
 		if slaps >= 2:
-			out.append({"title": "Penyalahgunaan Peralatan", "nick": nick, "detail": "%dx benturan manual senter" % slaps})
+			out.append(
+				{"title": "Penyalahgunaan Peralatan", "nick": nick, "detail": "%dx benturan manual senter" % slaps}
+			)
 		if panics >= 1:
 			out.append({"title": "Pelanggaran Prosedur Suara", "nick": nick, "detail": "%dx sinyal darurat" % panics})
 		if downed >= 1:
@@ -837,7 +922,9 @@ func compute_funny_titles(
 		if out.is_empty() and hold_t >= 5.0:
 			out.append({"title": "Monopoli Inventaris", "nick": nick, "detail": "%.0f dtk penguasaan senter" % hold_t})
 		if out.is_empty():
-			out.append({"title": "Evaluasi Shift Standar", "nick": nick, "detail": "durasi operasi %.0f dtk" % round_time})
+			out.append(
+				{"title": "Evaluasi Shift Standar", "nick": nick, "detail": "durasi operasi %.0f dtk" % round_time}
+			)
 		if out.size() > 2:
 			out.resize(2)
 		return out
@@ -876,13 +963,29 @@ func compute_funny_titles(
 			best_panic_nick = nick
 
 	if not best_hold_nick.is_empty():
-		out.append({"title": "Monopoli Inventaris", "nick": best_hold_nick, "detail": "%.0f dtk penguasaan senter" % best_hold})
+		out.append(
+			{"title": "Monopoli Inventaris", "nick": best_hold_nick, "detail": "%.0f dtk penguasaan senter" % best_hold}
+		)
 	if not best_loot_nick.is_empty():
-		out.append({"title": "Karyawan Paling Menguntungkan", "nick": best_loot_nick, "detail": "+%d unit (%d kargo berat)" % [best_loot, best_heavy]})
+		out.append(
+			{
+				"title": "Karyawan Paling Menguntungkan",
+				"nick": best_loot_nick,
+				"detail": "+%d unit (%d kargo berat)" % [best_loot, best_heavy]
+			}
+		)
 	if not best_down_nick.is_empty():
-		out.append({"title": "Risiko Asuransi Tertinggi", "nick": best_down_nick, "detail": "%dx insiden medis" % best_down})
+		out.append(
+			{"title": "Risiko Asuransi Tertinggi", "nick": best_down_nick, "detail": "%dx insiden medis" % best_down}
+		)
 	if not best_panic_nick.is_empty():
-		out.append({"title": "Pelanggaran Prosedur Suara", "nick": best_panic_nick, "detail": "%dx sinyal darurat" % best_panic})
+		out.append(
+			{
+				"title": "Pelanggaran Prosedur Suara",
+				"nick": best_panic_nick,
+				"detail": "%dx sinyal darurat" % best_panic
+			}
+		)
 	if out.is_empty():
 		out.append({"title": "Kepatuhan Operasional Standar", "nick": "Unit 04", "detail": "tanpa deviasi tercatat"})
 	return out
@@ -924,7 +1027,9 @@ func _accumulate_cumulative_stats() -> void:
 		dst["nick"] = src.get("nick", dst.get("nick", ""))
 		dst["loot_value_deposited"] = int(dst.get("loot_value_deposited", 0)) + int(src.get("loot_value_deposited", 0))
 		dst["heavy_loot_count"] = int(dst.get("heavy_loot_count", 0)) + int(src.get("heavy_loot_count", 0))
-		dst["flashlight_hold_time"] = float(dst.get("flashlight_hold_time", 0.0)) + float(src.get("flashlight_hold_time", 0.0))
+		dst["flashlight_hold_time"] = (
+			float(dst.get("flashlight_hold_time", 0.0)) + float(src.get("flashlight_hold_time", 0.0))
+		)
 		dst["times_downed"] = int(dst.get("times_downed", 0)) + int(src.get("times_downed", 0))
 		dst["panic_pings_used"] = int(dst.get("panic_pings_used", 0)) + int(src.get("panic_pings_used", 0))
 		dst["slaps_used"] = int(dst.get("slaps_used", 0)) + int(src.get("slaps_used", 0))
@@ -932,17 +1037,19 @@ func _accumulate_cumulative_stats() -> void:
 
 func _broadcast_meta_state() -> void:
 	if multiplayer.has_multiplayer_peer():
-		_sync_meta_state.rpc(current_shift, team_credits, last_shift_credits_earned, upgrades.duplicate(true), flare_count, cumulative_stats.duplicate(true))
+		_sync_meta_state.rpc(
+			current_shift,
+			team_credits,
+			last_shift_credits_earned,
+			upgrades.duplicate(true),
+			flare_count,
+			cumulative_stats.duplicate(true)
+		)
 
 
 @rpc("authority", "call_local", "reliable")
 func _sync_meta_state(
-	shift: int,
-	credits: int,
-	earned: int,
-	new_upgrades: Dictionary,
-	flares: int,
-	new_cum_stats: Dictionary
+	shift: int, credits: int, earned: int, new_upgrades: Dictionary, flares: int, new_cum_stats: Dictionary
 ) -> void:
 	current_shift = shift
 	team_credits = credits
@@ -1326,12 +1433,7 @@ func _broadcast_round_state() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _sync_round_state(
-	new_state: int,
-	new_score: int,
-	new_quota: int,
-	new_time: float,
-	new_stats: Dictionary,
-	ending_type: String = ""
+	new_state: int, new_score: int, new_quota: int, new_time: float, new_stats: Dictionary, ending_type: String = ""
 ) -> void:
 	var prev_state := round_state
 	var prev_score := current_score
@@ -1351,7 +1453,10 @@ func _sync_round_state(
 			if prev_state != RoundState.PLAYING:
 				AudioManager.play_bgm(&"bgm_evac" if evacuation_active else &"bgm_facility", 0.8)
 			if new_score > prev_score:
-				var deposit_box := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/LootDepositBox") as Node3D
+				var deposit_box := (
+					get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/LootDepositBox")
+					as Node3D
+				)
 				if deposit_box != null:
 					AudioManager.play_sfx_3d(&"sfx_loot_deposit", deposit_box.global_position, 24.0, 0.04, 0.0)
 				else:

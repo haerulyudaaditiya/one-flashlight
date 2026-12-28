@@ -289,9 +289,11 @@ func _tick_steal(delta: float, rm: RoundManager) -> void:
 		_repath_timer = REPATH_INTERVAL
 		_set_nav_target(_target_item.global_position)
 	_move_toward_nav(SPEED_STEAL, delta)
-	_update_stuck_guard(delta, func() -> void:
-		_steal_cooldown = 3.0
-		change_state(GremlinState.SCAVENGE_PATROL)
+	_update_stuck_guard(
+		delta,
+		func() -> void:
+			_steal_cooldown = 3.0
+			change_state(GremlinState.SCAVENGE_PATROL)
 	)
 
 
@@ -306,9 +308,11 @@ func _tick_flee_nest(delta: float) -> void:
 		change_state(GremlinState.SCAVENGE_PATROL)
 		return
 	_move_toward_nav(SPEED_FLEE_NEST, delta)
-	_update_stuck_guard(delta, func() -> void:
-		_nest_target = _pick_nest_waypoint()
-		_set_nav_target(_nest_target)
+	_update_stuck_guard(
+		delta,
+		func() -> void:
+			_nest_target = _pick_nest_waypoint()
+			_set_nav_target(_nest_target)
 	)
 
 
@@ -320,9 +324,11 @@ func _tick_panic(delta: float) -> void:
 		_panic_target = _pick_farthest_waypoint_from_players()
 		_set_nav_target(_panic_target)
 	_move_toward_nav(SPEED_PANIC, delta)
-	_update_stuck_guard(delta, func() -> void:
-		_panic_target = _pick_farthest_waypoint_from_players()
-		_set_nav_target(_panic_target)
+	_update_stuck_guard(
+		delta,
+		func() -> void:
+			_panic_target = _pick_farthest_waypoint_from_players()
+			_set_nav_target(_panic_target)
 	)
 
 

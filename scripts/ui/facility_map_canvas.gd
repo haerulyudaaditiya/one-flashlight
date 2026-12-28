@@ -17,19 +17,84 @@ const STORY_FILE_POINTS: Array[Dictionary] = [
 ]
 
 const L1_ROOMS: Array[Dictionary] = [
-	{"rect": Vector4(-27.0, 5.0, 18.4, 18.4), "label": "GENERATOR", "fill": Color(0.09, 0.11, 0.13, 0.78), "border": Color(0.45, 0.56, 0.62, 0.8)},
-	{"rect": Vector4(-24.5, -6.75, 3.4, 5.9), "label": "", "fill": Color(0.08, 0.09, 0.11, 0.78), "border": Color(0.36, 0.44, 0.50, 0.7)},
-	{"rect": Vector4(-24.5, -19.5, 3.4, 20.4), "label": "", "fill": Color(0.08, 0.09, 0.11, 0.78), "border": Color(0.36, 0.44, 0.50, 0.7)},
-	{"rect": Vector4(24.5, -19.5, 3.4, 20.4), "label": "", "fill": Color(0.08, 0.09, 0.11, 0.78), "border": Color(0.36, 0.44, 0.50, 0.7)},
-	{"rect": Vector4(-9.85, -19.5, 26.7, 3.4), "label": "TEROWONGAN", "fill": Color(0.08, 0.09, 0.11, 0.78), "border": Color(0.36, 0.44, 0.50, 0.7)},
-	{"rect": Vector4(31.0, -19.0, 10.4, 10.4), "label": "CCTV", "fill": Color(0.09, 0.12, 0.16, 0.82), "border": Color(0.42, 0.62, 0.82, 0.85)},
-	{"rect": Vector4(-12.0, -11.0, 12.4, 14.4), "label": "SERVER", "fill": Color(0.08, 0.12, 0.18, 0.84), "border": Color(0.40, 0.65, 0.90, 0.85)},
-	{"rect": Vector4(0.0, -11.0, 12.4, 14.4), "label": "GUDANG", "fill": Color(0.11, 0.11, 0.12, 0.82), "border": Color(0.55, 0.52, 0.46, 0.85)},
-	{"rect": Vector4(12.0, -11.0, 12.4, 14.4), "label": "KANTOR", "fill": Color(0.10, 0.13, 0.12, 0.82), "border": Color(0.48, 0.62, 0.56, 0.85)},
-	{"rect": Vector4(-12.0, -2.0, 12.4, 4.4), "label": "", "fill": Color(0.08, 0.10, 0.12, 0.78), "border": Color(0.38, 0.46, 0.54, 0.72)},
-	{"rect": Vector4(12.0, -2.0, 12.4, 4.4), "label": "", "fill": Color(0.08, 0.10, 0.12, 0.78), "border": Color(0.38, 0.46, 0.54, 0.72)},
-	{"rect": Vector4(0.0, 4.0, 12.4, 16.0), "label": "ATRIUM", "fill": Color(0.09, 0.11, 0.13, 0.82), "border": Color(0.48, 0.58, 0.66, 0.85)},
-	{"rect": Vector4(0.0, 15.0, 7.8, 6.0), "label": "LIFT", "fill": Color(0.08, 0.24, 0.14, 0.90), "border": Color(0.30, 0.92, 0.50, 0.95)},
+	{
+		"rect": Vector4(-27.0, 5.0, 18.4, 18.4),
+		"label": "GENERATOR",
+		"fill": Color(0.09, 0.11, 0.13, 0.78),
+		"border": Color(0.45, 0.56, 0.62, 0.8)
+	},
+	{
+		"rect": Vector4(-24.5, -6.75, 3.4, 5.9),
+		"label": "",
+		"fill": Color(0.08, 0.09, 0.11, 0.78),
+		"border": Color(0.36, 0.44, 0.50, 0.7)
+	},
+	{
+		"rect": Vector4(-24.5, -19.5, 3.4, 20.4),
+		"label": "",
+		"fill": Color(0.08, 0.09, 0.11, 0.78),
+		"border": Color(0.36, 0.44, 0.50, 0.7)
+	},
+	{
+		"rect": Vector4(24.5, -19.5, 3.4, 20.4),
+		"label": "",
+		"fill": Color(0.08, 0.09, 0.11, 0.78),
+		"border": Color(0.36, 0.44, 0.50, 0.7)
+	},
+	{
+		"rect": Vector4(-9.85, -19.5, 26.7, 3.4),
+		"label": "TEROWONGAN",
+		"fill": Color(0.08, 0.09, 0.11, 0.78),
+		"border": Color(0.36, 0.44, 0.50, 0.7)
+	},
+	{
+		"rect": Vector4(31.0, -19.0, 10.4, 10.4),
+		"label": "CCTV",
+		"fill": Color(0.09, 0.12, 0.16, 0.82),
+		"border": Color(0.42, 0.62, 0.82, 0.85)
+	},
+	{
+		"rect": Vector4(-12.0, -11.0, 12.4, 14.4),
+		"label": "SERVER",
+		"fill": Color(0.08, 0.12, 0.18, 0.84),
+		"border": Color(0.40, 0.65, 0.90, 0.85)
+	},
+	{
+		"rect": Vector4(0.0, -11.0, 12.4, 14.4),
+		"label": "GUDANG",
+		"fill": Color(0.11, 0.11, 0.12, 0.82),
+		"border": Color(0.55, 0.52, 0.46, 0.85)
+	},
+	{
+		"rect": Vector4(12.0, -11.0, 12.4, 14.4),
+		"label": "KANTOR",
+		"fill": Color(0.10, 0.13, 0.12, 0.82),
+		"border": Color(0.48, 0.62, 0.56, 0.85)
+	},
+	{
+		"rect": Vector4(-12.0, -2.0, 12.4, 4.4),
+		"label": "",
+		"fill": Color(0.08, 0.10, 0.12, 0.78),
+		"border": Color(0.38, 0.46, 0.54, 0.72)
+	},
+	{
+		"rect": Vector4(12.0, -2.0, 12.4, 4.4),
+		"label": "",
+		"fill": Color(0.08, 0.10, 0.12, 0.78),
+		"border": Color(0.38, 0.46, 0.54, 0.72)
+	},
+	{
+		"rect": Vector4(0.0, 4.0, 12.4, 16.0),
+		"label": "ATRIUM",
+		"fill": Color(0.09, 0.11, 0.13, 0.82),
+		"border": Color(0.48, 0.58, 0.66, 0.85)
+	},
+	{
+		"rect": Vector4(0.0, 15.0, 7.8, 6.0),
+		"label": "LIFT",
+		"fill": Color(0.08, 0.24, 0.14, 0.90),
+		"border": Color(0.30, 0.92, 0.50, 0.95)
+	},
 ]
 
 const L2_RECTS: Array[Dictionary] = [
@@ -168,13 +233,29 @@ func _draw() -> void:
 		if not lbl.is_empty() and font != null:
 			var fsz := 10
 			var tw := font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
-			draw_string(font, Vector2(rr.get_center().x - tw * 0.5, rr.get_center().y + 4.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(0.86, 0.92, 0.96, 0.90))
+			draw_string(
+				font,
+				Vector2(rr.get_center().x - tw * 0.5, rr.get_center().y + 4.0),
+				lbl,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				fsz,
+				Color(0.86, 0.92, 0.96, 0.90)
+			)
 
 	if font != null:
 		var lab_txt := "LAB B-04 [TERBUKA]" if _breaker_active else "LAB B-04 [TERKUNCI]"
 		var ltw := font.get_string_size(lab_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		var lab_col := Color(0.45, 1.0, 0.84, 1.0) if _breaker_active else Color(1.0, 0.58, 0.44, 0.95)
-		draw_string(font, Vector2(lab_outer.get_center().x - ltw * 0.5, lab_outer.position.y + 16.0), lab_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lab_col)
+		draw_string(
+			font,
+			Vector2(lab_outer.get_center().x - ltw * 0.5, lab_outer.position.y + 16.0),
+			lab_txt,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			10,
+			lab_col
+		)
 
 	# L2 Catwalk & Director overlay
 	var l2_col := Color(0.95, 0.78, 0.34, 0.55)
@@ -186,7 +267,15 @@ func _draw() -> void:
 		var slbl := str(seg["label"])
 		if not slbl.is_empty() and font != null:
 			var stw := font.get_string_size(slbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-			draw_string(font, Vector2(sr.get_center().x - stw * 0.5, sr.position.y + 11.0), slbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.98, 0.84, 0.45, 0.90))
+			draw_string(
+				font,
+				Vector2(sr.get_center().x - stw * 0.5, sr.position.y + 11.0),
+				slbl,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				9,
+				Color(0.98, 0.84, 0.45, 0.90)
+			)
 
 	# Power Breaker beacon
 	var brk_pt := _world_to_canvas(BREAKER_POS.x, BREAKER_POS.z, map_rect)
@@ -198,7 +287,15 @@ func _draw() -> void:
 	if font != null:
 		var brk_txt := "BREAKER"
 		var btw := font.get_string_size(brk_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-		draw_string(font, brk_pt + Vector2(-btw - 7.0, 3.0), brk_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.86, 0.42, 0.95) if not _breaker_active else Color(0.45, 1.0, 0.62, 0.95))
+		draw_string(
+			font,
+			brk_pt + Vector2(-btw - 7.0, 3.0),
+			brk_txt,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			9,
+			Color(1.0, 0.86, 0.42, 0.95) if not _breaker_active else Color(0.45, 1.0, 0.62, 0.95)
+		)
 
 	# Lift safe icon dot (shifted below label)
 	var lift_pt := _world_to_canvas(LIFT_POS.x, LIFT_POS.z + 2.1, map_rect)
@@ -216,12 +313,14 @@ func _draw() -> void:
 			var sf_col: Color = sf["color"]
 			var sf_pt := _world_to_canvas(sf_pos.x, sf_pos.z, map_rect)
 			var dsz := 5.0 + pulse * 1.4
-			var diamond := PackedVector2Array([
-				sf_pt + Vector2(0.0, -dsz),
-				sf_pt + Vector2(dsz, 0.0),
-				sf_pt + Vector2(0.0, dsz),
-				sf_pt + Vector2(-dsz, 0.0),
-			])
+			var diamond := PackedVector2Array(
+				[
+					sf_pt + Vector2(0.0, -dsz),
+					sf_pt + Vector2(dsz, 0.0),
+					sf_pt + Vector2(0.0, dsz),
+					sf_pt + Vector2(-dsz, 0.0),
+				]
+			)
 			draw_circle(sf_pt, 8.0 + pulse * 3.0, Color(sf_col.r, sf_col.g, sf_col.b, 0.20 + 0.18 * pulse))
 			draw_colored_polygon(diamond, sf_col)
 			if font != null:
@@ -258,4 +357,12 @@ func _draw() -> void:
 
 	# Compass label
 	if font != null:
-		draw_string(font, map_rect.position + Vector2(6.0, 12.0), "U", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.68, 0.84, 0.92, 0.85))
+		draw_string(
+			font,
+			map_rect.position + Vector2(6.0, 12.0),
+			"U",
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			11,
+			Color(0.68, 0.84, 0.92, 0.85)
+		)
