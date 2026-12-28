@@ -4,28 +4,10 @@
 [ext_resource type="Script" uid="uid://v8j54rbc0ik" path="res://scripts/player/3d_godot_robot.gd" id="2_mexc5"]
 [ext_resource type="PackedScene" path="res://assets/characters/player/hazmat_crew/idle.fbx" id="3_hazmat"]
 [ext_resource type="Script" uid="uid://bj7yrijm7bppq" path="res://scripts/player/spring_arm_offset.gd" id="4_ygggd"]
-[ext_resource type="FontFile" uid="uid://diapabmalpcrj" path="res://assets/fonts/Kurland.ttf" id="16_xgf8p"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_mx45w"]
 radius = 0.35
 height = 1.78
-
-[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_wb3a5"]
-properties/0/path = NodePath(".:position")
-properties/0/spawn = true
-properties/0/replication_mode = 1
-properties/1/path = NodePath("PlayerNick/Nickname:text")
-properties/1/spawn = true
-properties/1/replication_mode = 1
-properties/2/path = NodePath("HazmatBody:rotation")
-properties/2/spawn = true
-properties/2/replication_mode = 1
-properties/3/path = NodePath("SpringArmOffset:rotation")
-properties/3/spawn = true
-properties/3/replication_mode = 2
-properties/4/path = NodePath("SpringArmOffset/SpringArm3D:rotation")
-properties/4/spawn = true
-properties/4/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D" unique_id=1972894128 node_paths=PackedStringArray("_body", "_spring_arm_offset")]
 transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0, 0)
@@ -106,24 +88,3 @@ offset_top = 2.0
 offset_right = 7.0
 offset_bottom = 10.0
 mouse_filter = 2
-
-[node name="PlayerNick" type="Node3D" parent="." unique_id=438524062]
-
-[node name="Nickname" type="Label3D" parent="PlayerNick" unique_id=978269633]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
-billboard = 1
-outline_modulate = Color(0, 0, 0, 0.301961)
-text = "player name"
-font = ExtResource("16_xgf8p")
-
-[node name="DivisionLabel" type="Label3D" parent="PlayerNick" unique_id=978269634]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.84, 0)
-billboard = 1
-modulate = Color(0.76, 0.8, 0.85, 0.92)
-outline_modulate = Color(0, 0, 0, 0.5)
-text = "DIVISI SALVAGE"
-font = ExtResource("16_xgf8p")
-font_size = 20
-
-[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=1634180657]
-replication_config = SubResource("SceneReplicationConfig_wb3a5")

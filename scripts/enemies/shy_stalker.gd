@@ -51,8 +51,6 @@ const BREAKER_WAKE_MIN_DIST: float = 14.0
 const SUBJEK_PBR_MAT: StandardMaterial3D = preload("res://assets/characters/enemies/subjek_09/subjek_09_pbr.tres")
 const SUBJEK_ANIM_LIB: AnimationLibrary = preload("res://assets/characters/enemies/subjek_09/subjek_09_anims.res")
 
-@export var synced_position: Vector3 = Vector3.ZERO
-@export var synced_rotation_y: float = 0.0
 @export var current_state: int = AIState.PATROL:
 	set(value):
 		var prev := current_state
@@ -62,16 +60,10 @@ const SUBJEK_ANIM_LIB: AnimationLibrary = preload("res://assets/characters/enemi
 @export var is_light_adapted: bool = false
 @export var is_shielding_beam: bool = false
 @export var is_dormant: bool = false
-@export var attack_anim_trigger: int = 0:
-	set(value):
-		var changed := value != attack_anim_trigger
-		attack_anim_trigger = value
-		if is_node_ready() and changed and value > 0:
-			_attack_anim_timer = 0.85
-			_play_stalker_anim(&"attack", 0.12, 1.15, true)
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-var shift_speed_multiplier: float = 1.0
+var speed_multiplier: float = 1.0
+var footstep_sounds_played: int = 0
 
 var _waypoints: Array[Vector3] = []
 var _current_waypoint_index: int = 0
@@ -81,7 +73,7 @@ var _investigate_arrived: bool = false
 var _investigate_wait_timer: float = 0.0
 var _investigate_target_duration: float = INVESTIGATE_WAIT_DURATION
 
-var _chase_target_peer_id: int = 0
+var _chasing_player: bool = false
 var _lost_los_timer: float = 0.0
 var _last_seen_player_pos: Vector3 = Vector3.ZERO
 
@@ -93,7 +85,6 @@ var _state_timer: float = 0.0
 var _retreat_duration: float = RETREAT_DURATION
 var _retreat_source_pos: Vector3 = Vector3.ZERO
 var _footstep_timer: float = 0.0
-var footstep_sounds_played: int = 0
 
 var _perception_timer: float = 0.0
 var _repath_timer: float = 0.0
@@ -105,9 +96,6 @@ var _stun_shudder_time: float = 0.0
 var _idle_audio_timer: float = 3.0
 var _attack_anim_timer: float = 0.0
 var _current_anim: StringName = &""
-var _last_remote_pos: Vector3 = Vector3.ZERO
-var _has_last_remote_pos: bool = false
-var _remote_horiz_speed: float = 0.0
 var _anim_player: AnimationPlayer = null
 var _rig_skeleton: Skeleton3D = null
 var _head_bone_marker: Node3D = null
@@ -127,33 +115,17 @@ var _breach_bang_timer: float = 0.0
 @onready var head_marker: Node3D = get_node_or_null("VisualPivot/ModelRoot/HeadMarker") as Node3D
 
 
-func _enter_tree() -> void:
-	set_multiplayer_authority(1)
-
-
 func _ready() -> void:
 	_setup_subjek09_rig()
 	_cache_waypoints()
 
-	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
-		synced_position = global_position
-		synced_rotation_y = rotation.y
-	else:
-		if synced_position != Vector3.ZERO:
-			global_position = synced_position
-		rotation.y = synced_rotation_y
-
 	if hitbox_area and not hitbox_area.body_entered.is_connected(_on_hitbox_body_entered):
 		hitbox_area.body_entered.connect(_on_hitbox_body_entered)
 
-	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	if is_server_side:
-		var round_mgr := _get_round_manager()
-		if round_mgr != null and not round_mgr.noise_emitted.is_connected(_on_noise_emitted):
-			round_mgr.noise_emitted.connect(_on_noise_emitted)
-		change_state(AIState.PATROL)
-	else:
-		_apply_visuals(0.0)
+	var round_mgr := _get_round_manager()
+	if round_mgr != null and not round_mgr.noise_emitted.is_connected(_on_noise_emitted):
+		round_mgr.noise_emitted.connect(_on_noise_emitted)
+	change_state(AIState.PATROL)
 
 
 func _setup_subjek09_rig() -> void:
@@ -233,9 +205,7 @@ func get_head_global_position() -> Vector3:
 
 
 func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dormant: bool = false) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
-	shift_speed_multiplier = maxf(0.5, speed_mult)
+	speed_multiplier = maxf(0.5, speed_mult)
 	is_dormant = start_dormant
 	_retreat_duration = RETREAT_DURATION
 	_footstep_timer = 0.0
@@ -249,7 +219,7 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dorm
 	_investigate_arrived = false
 	_investigate_wait_timer = 0.0
 	_investigate_target_duration = INVESTIGATE_WAIT_DURATION
-	_chase_target_peer_id = 0
+	_chasing_player = false
 	_lost_los_timer = 0.0
 	_last_seen_player_pos = spawn_pos
 	_beam_exposure_time = 0.0
@@ -263,15 +233,12 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dorm
 	_repath_timer = 0.0
 	_attack_cooldown = 0.0
 	_attack_anim_timer = 0.0
-	attack_anim_trigger = 0
 	_stuck_timer = 0.0
 	_stuck_check_pos = spawn_pos
 	_breach_door = null
 	_pre_breach_state = AIState.PATROL
 	_breach_timer = 0.0
 	_breach_bang_timer = 0.0
-	synced_position = spawn_pos
-	synced_rotation_y = 0.0
 	change_state(AIState.PATROL)
 	_pick_next_patrol_waypoint()
 
@@ -288,7 +255,7 @@ func change_state(new_state: int) -> void:
 			_investigate_arrived = false
 			_investigate_wait_timer = 0.0
 			_active_noise_priority = -1
-			_chase_target_peer_id = 0
+			_chasing_player = false
 			_lost_los_timer = 0.0
 			_pick_next_patrol_waypoint()
 		AIState.INVESTIGATE_NOISE:
@@ -296,16 +263,17 @@ func change_state(new_state: int) -> void:
 			_investigate_wait_timer = 0.0
 			_set_nav_target(_active_noise_origin)
 		AIState.CHASE:
+			_chasing_player = true
 			_lost_los_timer = 0.0
 			_active_noise_priority = -1
-			var chase_target := _get_player_by_id(_chase_target_peer_id)
+			var chase_target := _get_local_player()
 			if chase_target != null:
 				_last_seen_player_pos = chase_target.global_position
 		AIState.STUNNED_SHY:
 			velocity.x = 0.0
 			velocity.z = 0.0
 			_beam_exposure_time = 0.0
-			_chase_target_peer_id = 0
+			_chasing_player = false
 			_active_noise_priority = -1
 		AIState.RETREAT:
 			_beam_exposure_time = 0.0
@@ -322,17 +290,12 @@ func change_state(new_state: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	if not is_server_side:
-		return
-
 	var round_mgr := _get_round_manager()
 	if round_mgr != null and round_mgr.round_state != RoundManager.RoundState.PLAYING:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_apply_gravity(delta)
 		move_and_slide()
-		_sync_transform()
 		return
 
 	if is_dormant:
@@ -340,7 +303,6 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 		_apply_gravity(delta)
 		move_and_slide()
-		_sync_transform()
 		return
 
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
@@ -353,7 +315,6 @@ func _physics_process(delta: float) -> void:
 			is_light_adapted = false
 			is_shielding_beam = false
 
-	# Light counterplay checked every physics tick while vulnerable.
 	if current_state != AIState.STUNNED_SHY and current_state != AIState.RETREAT:
 		if _is_exposed_to_flashlight():
 			if is_light_adapted:
@@ -367,7 +328,6 @@ func _physics_process(delta: float) -> void:
 					var fl := _get_shared_flashlight()
 					_retreat_source_pos = fl.global_position if fl != null else global_position
 					change_state(AIState.STUNNED_SHY)
-					_sync_transform()
 					return
 		else:
 			is_shielding_beam = false
@@ -391,23 +351,9 @@ func _physics_process(delta: float) -> void:
 	_apply_gravity(delta)
 	move_and_slide()
 	_check_hitbox_overlaps()
-	_sync_transform()
 
 
 func _process(delta: float) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		var t := minf(1.0, delta * 18.0)
-		global_position = global_position.lerp(synced_position, t)
-		rotation.y = lerp_angle(rotation.y, synced_rotation_y, t)
-		if _has_last_remote_pos and delta > 0.0001:
-			_remote_horiz_speed = (
-				Vector2(global_position.x - _last_remote_pos.x, global_position.z - _last_remote_pos.z).length() / delta
-			)
-		else:
-			_has_last_remote_pos = true
-			_remote_horiz_speed = 0.0
-		_last_remote_pos = global_position
-
 	_apply_visuals(delta)
 	_tick_idle_audio(delta)
 	_tick_footstep_audio(delta)
@@ -467,8 +413,7 @@ func _tick_footstep_audio(delta: float) -> void:
 	var rm := _get_round_manager()
 	if rm == null or rm.round_state != RoundManager.RoundState.PLAYING:
 		return
-	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	var horiz_speed := Vector2(velocity.x, velocity.z).length() if is_server_side else _remote_horiz_speed
+	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 	if horiz_speed <= 0.35:
 		_footstep_timer = minf(_footstep_timer, 0.15)
 		return
@@ -488,19 +433,14 @@ func _tick_footstep_audio(delta: float) -> void:
 
 
 func force_retreat_from(source_pos: Vector3, duration: float = 3.5) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
 	_retreat_source_pos = source_pos
-	_chase_target_peer_id = 0
+	_chasing_player = false
 	_breach_door = null
 	change_state(AIState.RETREAT)
 	_retreat_duration = maxf(0.5, duration)
-	_sync_transform()
 
 
 func wake_from_breaker(activator_pos: Vector3) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
 	if not is_dormant:
 		return
 	is_dormant = false
@@ -515,35 +455,23 @@ func wake_from_breaker(activator_pos: Vector3) -> void:
 	_active_noise_priority = 3
 	_investigate_target_duration = INVESTIGATE_WAIT_DURATION
 	change_state(AIState.INVESTIGATE_NOISE)
-	_sync_transform()
-	if multiplayer.has_multiplayer_peer():
-		_play_wake_alert_sfx.rpc(chosen_wp)
-	else:
-		_play_wake_alert_sfx(chosen_wp)
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_stalker_alert", chosen_wp, 36.0, 0.04, 2.0)
 
 
 func _pick_breaker_wake_waypoint(activator_pos: Vector3) -> Vector3:
 	var best_wp := Vector3.INF
 	var best_dist := INF
-	var players_container := get_node_or_null("/root/Level/PlayersContainer")
+	var pl := _get_local_player()
 	for wp in _waypoints:
 		if absf(wp.y - activator_pos.y) > 1.5:
 			continue
 		var d_act := _horizontal_distance(wp, activator_pos)
 		if d_act < BREAKER_WAKE_MIN_DIST:
 			continue
-		var safe_from_all := true
-		if players_container != null:
-			for ch in players_container.get_children():
-				var pl := ch as Character
-				if (
-					pl != null
-					and not pl.is_downed
-					and _horizontal_distance(wp, pl.global_position) < BREAKER_WAKE_MIN_DIST
-				):
-					safe_from_all = false
-					break
-		if safe_from_all and d_act < best_dist:
+		if pl != null and not pl.is_downed and _horizontal_distance(wp, pl.global_position) < BREAKER_WAKE_MIN_DIST:
+			continue
+		if d_act < best_dist:
 			best_dist = d_act
 			best_wp = wp
 	if best_wp != Vector3.INF:
@@ -551,19 +479,11 @@ func _pick_breaker_wake_waypoint(activator_pos: Vector3) -> Vector3:
 	return _get_farthest_waypoint(activator_pos)
 
 
-@rpc("authority", "call_local", "reliable")
-func _play_wake_alert_sfx(alert_pos: Vector3) -> void:
-	if AudioManager != null:
-		AudioManager.play_sfx_3d(&"sfx_stalker_alert", alert_pos, 36.0, 0.04, 2.0)
-
-
 func _tick_patrol(delta: float) -> void:
 	_perception_timer -= delta
 	if _perception_timer <= 0.0:
 		_perception_timer = PERCEPTION_INTERVAL
-		var target := _find_detectable_player()
-		if target != null:
-			_chase_target_peer_id = str(target.name).to_int()
+		if _find_detectable_player() != null:
 			change_state(AIState.CHASE)
 			return
 
@@ -580,7 +500,7 @@ func _tick_patrol(delta: float) -> void:
 		_pick_next_patrol_waypoint()
 		goal = _waypoints[_current_waypoint_index % _waypoints.size()]
 
-	_steer_toward_nav(SPEED_PATROL * shift_speed_multiplier, delta)
+	_steer_toward_nav(SPEED_PATROL * speed_multiplier, delta)
 	if _check_blocking_door():
 		return
 	_check_stuck(delta, true)
@@ -590,9 +510,7 @@ func _tick_investigate_noise(delta: float) -> void:
 	_perception_timer -= delta
 	if _perception_timer <= 0.0:
 		_perception_timer = PERCEPTION_INTERVAL
-		var target := _find_detectable_player()
-		if target != null:
-			_chase_target_peer_id = str(target.name).to_int()
+		if _find_detectable_player() != null:
 			change_state(AIState.CHASE)
 			return
 
@@ -606,7 +524,7 @@ func _tick_investigate_noise(delta: float) -> void:
 			velocity.x = 0.0
 			velocity.z = 0.0
 		else:
-			_steer_toward_nav(SPEED_INVESTIGATE * shift_speed_multiplier, delta)
+			_steer_toward_nav(SPEED_INVESTIGATE * speed_multiplier, delta)
 			if _check_blocking_door():
 				return
 			if _check_stuck(delta, false):
@@ -624,7 +542,7 @@ func _tick_investigate_noise(delta: float) -> void:
 
 
 func _tick_chase(delta: float) -> void:
-	var target := _get_player_by_id(_chase_target_peer_id)
+	var target := _get_local_player()
 	var round_mgr := _get_round_manager()
 	if target == null or target.is_downed:
 		change_state(AIState.PATROL)
@@ -646,11 +564,11 @@ func _tick_chase(delta: float) -> void:
 		if _repath_timer <= 0.0:
 			_repath_timer = REPATH_INTERVAL
 			_set_nav_target(exit_pos)
-		_steer_toward_nav(SPEED_CHASE * shift_speed_multiplier, delta)
+		_steer_toward_nav(SPEED_CHASE * speed_multiplier, delta)
 		if _check_blocking_door():
 			return
 		if _horizontal_distance(global_position, exit_pos) <= 1.65:
-			locker.force_release_peer(_chase_target_peer_id, true)
+			locker.force_release(true)
 			_attack_cooldown = 0.0
 			_try_attack_player(target)
 		return
@@ -671,7 +589,7 @@ func _tick_chase(delta: float) -> void:
 			)
 			_active_noise_priority = 2
 			_investigate_target_duration = LAST_KNOWN_SEARCH_DURATION
-			_chase_target_peer_id = 0
+			_chasing_player = false
 			change_state(AIState.INVESTIGATE_NOISE)
 			return
 
@@ -680,7 +598,7 @@ func _tick_chase(delta: float) -> void:
 		_repath_timer = REPATH_INTERVAL
 		_set_nav_target(target.global_position)
 
-	_steer_toward_nav(SPEED_CHASE * shift_speed_multiplier, delta)
+	_steer_toward_nav(SPEED_CHASE * speed_multiplier, delta)
 	if _check_blocking_door():
 		return
 	_check_stuck(delta, true)
@@ -697,7 +615,7 @@ func _tick_retreat(delta: float) -> void:
 	if _state_timer >= _retreat_duration:
 		change_state(AIState.PATROL)
 		return
-	_steer_toward_nav(SPEED_RETREAT * shift_speed_multiplier, delta)
+	_steer_toward_nav(SPEED_RETREAT * speed_multiplier, delta)
 	_check_blocking_door()
 
 
@@ -736,7 +654,7 @@ func _resume_after_breach() -> void:
 	_breach_door = null
 	_stuck_timer = 0.0
 	_stuck_check_pos = global_position
-	if resume == AIState.CHASE and _chase_target_peer_id > 0:
+	if resume == AIState.CHASE and _chasing_player:
 		current_state = AIState.CHASE
 		_state_timer = 0.0
 		_lost_los_timer = 0.0
@@ -806,8 +724,7 @@ func _is_player_hidden_safely(p: Character) -> bool:
 	if locker != null and locker.entered_seen_by_enemy:
 		return false
 	var fl := _get_shared_flashlight()
-	var p_id := str(p.name).to_int()
-	if fl != null and fl.holder_peer_id == p_id and fl.is_on and fl.battery > 0.0:
+	if fl != null and fl.is_held and fl.is_on and fl.battery > 0.0:
 		return false
 	return true
 
@@ -870,8 +787,6 @@ func _check_stuck(delta: float, repath_on_stuck: bool) -> bool:
 
 
 func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
 	if is_dormant:
 		return
 	var round_mgr := _get_round_manager()
@@ -913,13 +828,10 @@ func _record_normal_stun() -> void:
 
 
 func force_overcharge_stun(source_pos: Vector3) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
 	_retreat_source_pos = source_pos
 	is_shielding_beam = false
 	_breach_door = null
 	change_state(AIState.STUNNED_SHY)
-	_sync_transform()
 
 
 func _is_exposed_to_flashlight() -> bool:
@@ -930,51 +842,34 @@ func _is_exposed_to_flashlight() -> bool:
 
 
 func _find_detectable_player() -> Character:
-	var players_container := get_node_or_null("/root/Level/PlayersContainer")
-	if players_container == null:
+	var p := _get_local_player()
+	if p == null or p.is_downed:
 		return null
 	var round_mgr := _get_round_manager()
+	if round_mgr != null and round_mgr.is_position_in_safe_zone(p.global_position):
+		return null
+	if p.is_hiding:
+		if _is_player_hidden_safely(p):
+			return null
+		var locker := round_mgr.get_locker_by_id(p.hiding_locker_id) if round_mgr != null else null
+		var check_pos := locker.get_exit_position() if locker != null else p.global_position
+		var h_dist := global_position.distance_to(check_pos)
+		if h_dist <= DETECT_RANGE_LIT and _has_los_to_point(check_pos + Vector3(0.0, 1.35, 0.0), p.get_rid()):
+			return p
+		return null
+
+	var dist := global_position.distance_to(p.global_position)
+	var detect_range := DETECT_RANGE_DARK
 	var fl := _get_shared_flashlight()
-	var best_player: Character = null
-	var best_dist: float = INF
-
-	for child in players_container.get_children():
-		var p := child as Character
-		if p == null or p.is_downed:
-			continue
-		if round_mgr != null and round_mgr.is_position_in_safe_zone(p.global_position):
-			continue
-		if p.is_hiding:
-			if _is_player_hidden_safely(p):
-				continue
-			var locker := round_mgr.get_locker_by_id(p.hiding_locker_id) if round_mgr != null else null
-			var check_pos := locker.get_exit_position() if locker != null else p.global_position
-			var h_dist := global_position.distance_to(check_pos)
-			if (
-				h_dist <= DETECT_RANGE_LIT
-				and h_dist < best_dist
-				and _has_los_to_point(check_pos + Vector3(0.0, 1.35, 0.0), p.get_rid())
-			):
-				best_dist = h_dist
-				best_player = p
-			continue
-		var dist := global_position.distance_to(p.global_position)
-		var detect_range := DETECT_RANGE_DARK
-		if fl != null and fl.is_on and fl.battery > 0.0:
-			var p_id := str(p.name).to_int()
-			var fl_near := (
-				fl.holder_peer_id == p_id
-				or fl.global_position.distance_to(p.global_position) <= FLASHLIGHT_NEAR_PLAYER_RADIUS
-			)
-			if fl_near and not fl.is_point_in_beam(get_head_global_position(), [get_rid()]):
-				detect_range = DETECT_RANGE_LIT
-		if dist > detect_range or dist >= best_dist:
-			continue
-		if _has_line_of_sight(p):
-			best_dist = dist
-			best_player = p
-
-	return best_player
+	if fl != null and fl.is_on and fl.battery > 0.0:
+		var fl_near := fl.is_held or fl.global_position.distance_to(p.global_position) <= FLASHLIGHT_NEAR_PLAYER_RADIUS
+		if fl_near and not fl.is_point_in_beam(get_head_global_position(), [get_rid()]):
+			detect_range = DETECT_RANGE_LIT
+	if dist > detect_range:
+		return null
+	if _has_line_of_sight(p):
+		return p
+	return null
 
 
 func _has_los_to_point(target_pos: Vector3, extra_exclude_rid: RID = RID()) -> bool:
@@ -1026,8 +921,7 @@ func _check_hitbox_overlaps() -> void:
 
 
 func _try_attack_player(player: Character) -> void:
-	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	if not is_server_side or _attack_cooldown > 0.0 or is_dormant:
+	if _attack_cooldown > 0.0 or is_dormant:
 		return
 	if current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT:
 		return
@@ -1042,15 +936,13 @@ func _try_attack_player(player: Character) -> void:
 		return
 
 	_attack_cooldown = ATTACK_COOLDOWN_DURATION
-	attack_anim_trigger += 1
 	_attack_anim_timer = 0.85
 	_play_stalker_anim(&"attack", 0.12, 1.15, true)
-	var peer_id := str(player.name).to_int()
-	round_mgr.handle_player_hit_by_enemy(peer_id)
+	round_mgr.handle_player_hit_by_enemy()
 
 	if round_mgr.round_state == RoundManager.RoundState.PLAYING and current_state != AIState.RETREAT:
 		_retreat_source_pos = player.global_position
-		_chase_target_peer_id = 0
+		_chasing_player = false
 		change_state(AIState.PATROL)
 		var away := _get_farthest_waypoint(player.global_position)
 		_set_nav_target(away)
@@ -1086,18 +978,12 @@ func _set_nav_target(pos: Vector3) -> void:
 		nav_agent.target_position = pos
 
 
-func _sync_transform() -> void:
-	synced_position = global_position
-	synced_rotation_y = rotation.y
-
-
 func _apply_visuals(delta: float) -> void:
 	if _attack_anim_timer > 0.0:
 		_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
 
 	var target_root_pos := Vector3.ZERO
-	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	var horiz_speed := Vector2(velocity.x, velocity.z).length() if is_server_side else _remote_horiz_speed
+	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 
 	if is_dormant:
 		_play_stalker_anim(&"idle", 0.25, 1.0)
@@ -1145,8 +1031,8 @@ func _get_shared_flashlight() -> SharedFlashlight:
 	return get_node_or_null("/root/Level/Environment/ItemContainer/SharedFlashlight") as SharedFlashlight
 
 
-func _get_player_by_id(peer_id: int) -> Character:
-	var players_container := get_node_or_null("/root/Level/PlayersContainer")
-	if players_container == null:
+func _get_local_player() -> Character:
+	var pc := get_node_or_null("/root/Level/PlayersContainer")
+	if pc == null or pc.get_child_count() == 0:
 		return null
-	return players_container.get_node_or_null(str(peer_id)) as Character
+	return pc.get_child(0) as Character

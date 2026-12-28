@@ -14,28 +14,12 @@ const SURGE_LIGHT_NAMES: Array[String] = [
 
 var events_triggered: int = 0
 var last_event_type: StringName = &""
-var _min_interval: float = MIN_INTERVAL
-var _max_interval: float = MAX_INTERVAL
 
 var _event_timer: float = 28.0
 
 
-func _enter_tree() -> void:
-	set_multiplayer_authority(1)
-
-
-func reset_for_new_round(shift_num: int = 1) -> void:
-	match shift_num:
-		2:
-			_min_interval = 18.0
-			_max_interval = 32.0
-		3:
-			_min_interval = 12.0
-			_max_interval = 22.0
-		_:
-			_min_interval = MIN_INTERVAL
-			_max_interval = MAX_INTERVAL
-	_event_timer = randf_range(_min_interval, _max_interval)
+func reset_for_new_round() -> void:
+	_event_timer = randf_range(MIN_INTERVAL, MAX_INTERVAL)
 	events_triggered = 0
 	last_event_type = &""
 	var fv := _get_facility_visuals()
@@ -44,27 +28,22 @@ func reset_for_new_round(shift_num: int = 1) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
-		return
 	var rm := _get_round_manager()
 	if rm == null or rm.round_state != RoundManager.RoundState.PLAYING:
 		return
 
-	var outside_players := _get_players_outside_safe_zone(rm)
-	if outside_players.is_empty():
+	var player := _get_local_player()
+	if player == null or player.is_downed or rm.is_position_in_safe_zone(player.global_position):
 		_event_timer = maxf(_event_timer, 4.0)
 		return
 
 	_event_timer -= delta
 	if _event_timer <= 0.0:
-		var anchor: Character = outside_players[randi() % outside_players.size()]
-		trigger_random_scare(anchor)
-		_event_timer = randf_range(_min_interval, _max_interval)
+		trigger_random_scare(player)
+		_event_timer = randf_range(MIN_INTERVAL, MAX_INTERVAL)
 
 
 func trigger_random_scare(anchor_player: Character = null) -> StringName:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return &""
 	var anchor_pos := anchor_player.global_position if anchor_player != null else Vector3(0.0, 0.1, 2.0)
 	var options: Array[StringName] = [&"power_surge", &"phantom_slam", &"distant_pipes"]
 	options.shuffle()
@@ -82,8 +61,6 @@ func trigger_random_scare(anchor_player: Character = null) -> StringName:
 
 
 func trigger_power_surge(light_name: String = "") -> bool:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return false
 	var chosen := light_name
 	if chosen.is_empty():
 		chosen = SURGE_LIGHT_NAMES[randi() % SURGE_LIGHT_NAMES.size()]
@@ -92,16 +69,14 @@ func trigger_power_surge(light_name: String = "") -> bool:
 		return false
 	events_triggered += 1
 	last_event_type = &"power_surge"
-	if multiplayer.has_multiplayer_peer():
-		_rpc_power_surge.rpc(chosen, POWER_SURGE_DURATION)
-	else:
-		_rpc_power_surge(chosen, POWER_SURGE_DURATION)
+	var light := fv.get_surge_light(chosen)
+	fv.trigger_light_surge(chosen, POWER_SURGE_DURATION)
+	if light != null and AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_breaker_pull", light.global_position, 22.0, 0.25, -8.0)
 	return true
 
 
 func trigger_phantom_slam(anchor_pos: Vector3 = Vector3.INF) -> bool:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return false
 	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
 	if doors_root == null:
 		return false
@@ -134,32 +109,15 @@ func trigger_phantom_slam(anchor_pos: Vector3 = Vector3.INF) -> bool:
 
 
 func trigger_distant_pipes(anchor_pos: Vector3) -> bool:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return false
 	var sound_pos := _pick_distant_point(anchor_pos)
 	var fake_steps := (randi() % 2) == 1
 	events_triggered += 1
 	last_event_type = &"distant_pipes"
-	if multiplayer.has_multiplayer_peer():
-		_rpc_distant_sound.rpc(sound_pos, fake_steps)
-	else:
-		_rpc_distant_sound(sound_pos, fake_steps)
+	_play_distant_sound(sound_pos, fake_steps)
 	return true
 
 
-@rpc("authority", "call_local", "reliable")
-func _rpc_power_surge(light_name: String, duration: float) -> void:
-	var fv := _get_facility_visuals()
-	if fv == null:
-		return
-	var light := fv.get_surge_light(light_name)
-	fv.trigger_light_surge(light_name, duration)
-	if light != null and AudioManager != null:
-		AudioManager.play_sfx_3d(&"sfx_breaker_pull", light.global_position, 22.0, 0.25, -8.0)
-
-
-@rpc("authority", "call_local", "reliable")
-func _rpc_distant_sound(world_pos: Vector3, fake_steps: bool) -> void:
+func _play_distant_sound(world_pos: Vector3, fake_steps: bool) -> void:
 	if AudioManager == null:
 		return
 	if not fake_steps:
@@ -196,16 +154,11 @@ func _pick_distant_point(anchor_pos: Vector3) -> Vector3:
 	return anchor_pos + Vector3(12.0, 0.2, 0.0)
 
 
-func _get_players_outside_safe_zone(rm: RoundManager) -> Array[Character]:
-	var out: Array[Character] = []
+func _get_local_player() -> Character:
 	var pc := get_node_or_null("/root/Level/PlayersContainer")
-	if pc == null:
-		return out
-	for child in pc.get_children():
-		var p := child as Character
-		if p != null and not p.is_downed and not rm.is_position_in_safe_zone(p.global_position):
-			out.append(p)
-	return out
+	if pc == null or pc.get_child_count() == 0:
+		return null
+	return pc.get_child(0) as Character
 
 
 func _get_facility_visuals() -> FacilityVisuals:

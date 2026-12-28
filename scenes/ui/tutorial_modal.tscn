@@ -145,7 +145,7 @@ text = "[RMB]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Lempar Senter ke Rekan / Lantai"
+text = "Lempar Senter ke Lantai"
 autowrap_mode = 3
 
 [node name="K_Slap" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
@@ -161,19 +161,6 @@ theme_override_font_sizes/font_size = 15
 text = "Tepuk Senter Darurat"
 autowrap_mode = 3
 
-[node name="K_Ping" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 15
-text = "[Q]"
-
-[node name="D_Ping" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
-text = "Teriak / Ping Panik (Panggil Rekan)"
-autowrap_mode = 3
-
 [node name="K_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
@@ -184,7 +171,7 @@ text = "[Esc]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Menu Jeda (T Obrolan, Tab Dossier B-04)"
+text = "Menu Jeda (M Denah, Tab Dossier B-04)"
 autowrap_mode = 3
 
 [node name="RulesCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]
@@ -213,13 +200,13 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
 theme_override_font_sizes/font_size = 16
-text = "1. SATU SENTER BERSAMA"
+text = "1. SATU SENTER UV"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
 theme_override_font_sizes/font_size = 14
-text = "Tim hanya punya 1 senter fisik. Oper lewat lemparan (RMB) & isi ulang di Charging Dock Elevator."
+text = "Anda hanya membawa 1 senter fisik. Lempar (RMB) bila perlu dan isi ulang di Charging Dock Elevator."
 autowrap_mode = 3
 
 [node name="Rule2" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]

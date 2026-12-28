@@ -11,29 +11,6 @@ height = 2.0
 height = 2.0
 radius = 0.85
 
-[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_stalker"]
-properties/0/path = NodePath(".:synced_position")
-properties/0/spawn = true
-properties/0/replication_mode = 2
-properties/1/path = NodePath(".:synced_rotation_y")
-properties/1/spawn = true
-properties/1/replication_mode = 2
-properties/2/path = NodePath(".:current_state")
-properties/2/spawn = true
-properties/2/replication_mode = 2
-properties/3/path = NodePath(".:is_light_adapted")
-properties/3/spawn = true
-properties/3/replication_mode = 2
-properties/4/path = NodePath(".:is_shielding_beam")
-properties/4/spawn = true
-properties/4/replication_mode = 2
-properties/5/path = NodePath(".:attack_anim_trigger")
-properties/5/spawn = true
-properties/5/replication_mode = 2
-properties/6/path = NodePath(".:is_dormant")
-properties/6/spawn = true
-properties/6/replication_mode = 2
-
 [node name="ShyStalker" type="CharacterBody3D"]
 collision_layer = 8
 collision_mask = 3
@@ -69,6 +46,3 @@ transform = Transform3D(-108.333, 0, -9.47077e-06, 0, 108.333, 0, 9.47077e-06, 0
 
 [node name="HeadMarker" type="Marker3D" parent="VisualPivot/ModelRoot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, -0.05)
-
-[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
-replication_config = SubResource("SceneReplicationConfig_stalker")

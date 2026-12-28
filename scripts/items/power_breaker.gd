@@ -21,10 +21,6 @@ var _idle_spark_timer: float = 2.4
 @onready var spark_particles: CPUParticles3D = $SparkParticles
 
 
-func _enter_tree() -> void:
-	set_multiplayer_authority(1)
-
-
 func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 0
@@ -45,33 +41,20 @@ func _process(delta: float) -> void:
 
 
 func reset_for_new_round() -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
 	is_activated = false
-	if multiplayer.has_multiplayer_peer():
-		_sync_breaker_state.rpc(false, false)
-	else:
-		_sync_breaker_state(false, false)
+	_apply_visuals(false)
 
 
-func sync_to_peer(peer_id: int) -> void:
-	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
-		return
-	_sync_breaker_state.rpc_id(peer_id, is_activated, false)
-
-
-@rpc("any_peer", "call_local", "reliable")
-func request_activate() -> void:
-	if not multiplayer.is_server() or is_activated:
+func activate(player: Character = null) -> void:
+	if is_activated:
 		return
 	var rm := _get_round_manager()
 	if rm != null and rm.round_state != RoundManager.RoundState.PLAYING:
 		return
-	var sender_id := _resolve_sender_id()
-	var player := _get_player_by_id(sender_id)
-	if player == null or player.is_downed or player.is_hiding:
+	var actor := player if player != null else _get_local_player()
+	if actor == null or actor.is_downed or actor.is_hiding:
 		return
-	if player.global_position.distance_to(global_position) > 3.5:
+	if actor.global_position.distance_to(global_position) > 3.5:
 		return
 
 	is_activated = true
@@ -85,27 +68,15 @@ func request_activate() -> void:
 		rm.on_power_breaker_activated()
 	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
 	if stalker != null and stalker.is_dormant:
-		stalker.wake_from_breaker(player.global_position)
-	_sync_breaker_state.rpc(true, true)
+		stalker.wake_from_breaker(actor.global_position)
 
-
-@rpc("authority", "call_local", "reliable")
-func _sync_breaker_state(active: bool, play_fx: bool) -> void:
-	is_activated = active
-	_apply_visuals(play_fx)
-	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
-	if fm != null and fm.has_method("set_breaker_power_active"):
-		fm.call("set_breaker_power_active", active)
-	if not play_fx:
-		return
+	_apply_visuals(true)
 	if spark_particles != null:
 		spark_particles.restart()
 	if AudioManager != null:
 		AudioManager.play_sfx_3d(&"sfx_breaker_pull", global_position, 30.0, 0.04, 1.5)
-	if multiplayer.has_multiplayer_peer():
-		var lp := _get_player_by_id(multiplayer.get_unique_id())
-		if lp != null and lp.global_position.distance_to(global_position) <= 10.0:
-			lp.add_camera_trauma(0.24)
+	if actor.global_position.distance_to(global_position) <= 10.0:
+		actor.add_camera_trauma(0.24)
 	var hud := get_node_or_null("/root/Level/GameHUD") as GameHUD
 	if hud != null:
 		hud.show_radio_briefing(5.0, DISPATCH_MESSAGE)
@@ -140,19 +111,12 @@ func _apply_visuals(animate: bool) -> void:
 		lever_pivot.rotation_degrees.x = target_x
 
 
-func _resolve_sender_id() -> int:
-	var sender := multiplayer.get_remote_sender_id()
-	if sender == 0 and multiplayer.is_server():
-		return multiplayer.get_unique_id()
-	return sender
-
-
 func _get_round_manager() -> RoundManager:
 	return get_node_or_null("/root/Level/RoundManager") as RoundManager
 
 
-func _get_player_by_id(peer_id: int) -> Character:
+func _get_local_player() -> Character:
 	var pc := get_node_or_null("/root/Level/PlayersContainer")
-	if pc == null:
+	if pc == null or pc.get_child_count() == 0:
 		return null
-	return pc.get_node_or_null(str(peer_id)) as Character
+	return pc.get_child(0) as Character

@@ -17,7 +17,6 @@ var _led_red_mat: StandardMaterial3D = null
 var _prop_mats: Dictionary = {}
 var _surged_lights: Dictionary = {}
 var _surge_spark_mat: StandardMaterial3D = null
-var _cable_emissive_mat: StandardMaterial3D = null
 var _evacuation_lighting: bool = false
 var _evac_lights: Array[OmniLight3D] = []
 var _evac_orig_colors: Dictionary = {}
@@ -29,7 +28,6 @@ func _ready() -> void:
 	_cache_emergency_lights()
 	_build_environmental_storytelling()
 	_build_environmental_decals()
-	_build_power_cables()
 	_build_ssr_puddles()
 	_build_ambient_dust_particles()
 
@@ -1286,97 +1284,6 @@ func set_elevator_descent_flash(active: bool, time_val: float = 0.0) -> void:
 			red_light.light_energy = 1.2 + pulse * 3.4
 	if main_light != null:
 		main_light.light_energy = 1.1 if active else 3.0
-
-
-func set_breaker_power_active(active: bool) -> void:
-	if _cable_emissive_mat == null:
-		return
-	if active:
-		_cable_emissive_mat.albedo_color = Color(0.24, 0.88, 0.68, 1.0)
-		_cable_emissive_mat.emission = Color(0.22, 0.86, 0.66, 1.0)
-		_cable_emissive_mat.emission_energy_multiplier = 0.65
-	else:
-		_cable_emissive_mat.albedo_color = Color(0.95, 0.62, 0.14, 1.0)
-		_cable_emissive_mat.emission = Color(0.95, 0.58, 0.12, 1.0)
-		_cable_emissive_mat.emission_energy_multiplier = 0.55
-
-
-func _build_power_cables() -> void:
-	if get_node_or_null("PowerCableGuide") != null:
-		return
-	var root_node := Node3D.new()
-	root_node.name = "PowerCableGuide"
-	add_child(root_node)
-
-	var mat_conduit := StandardMaterial3D.new()
-	mat_conduit.albedo_color = Color(0.10, 0.11, 0.13, 1.0)
-	mat_conduit.roughness = 0.72
-	mat_conduit.metallic = 0.25
-
-	_cable_emissive_mat = StandardMaterial3D.new()
-	_cable_emissive_mat.albedo_color = Color(0.95, 0.62, 0.14, 1.0)
-	_cable_emissive_mat.emission_enabled = true
-	_cable_emissive_mat.emission = Color(0.95, 0.58, 0.12, 1.0)
-	_cable_emissive_mat.emission_energy_multiplier = 0.55
-	_cable_emissive_mat.roughness = 0.40
-
-	var pts: Array[Vector3] = [
-		Vector3(-2.2, 0.04, 11.6),
-		Vector3(-2.2, 0.04, 6.2),
-		Vector3(-5.6, 0.04, 6.2),
-		Vector3(-5.6, 0.04, -0.4),
-		Vector3(-12.6, 0.04, -0.4),
-		Vector3(-12.6, 0.04, -4.4),
-		Vector3(-17.55, 0.04, -4.4),
-		Vector3(-17.55, 0.04, -14.2),
-		Vector3(-17.65, 1.45, -14.2),
-	]
-
-	for i in range(pts.size() - 1):
-		var a := pts[i]
-		var b := pts[i + 1]
-		var seg_vec := b - a
-		var length := seg_vec.length()
-		if length < 0.02:
-			continue
-		var mid := (a + b) * 0.5
-		var up_ref := Vector3.UP if absf(seg_vec.normalized().dot(Vector3.UP)) < 0.92 else Vector3.FORWARD
-		var xform := Transform3D(Basis.looking_at(seg_vec.normalized(), up_ref), mid)
-
-		var cable := MeshInstance3D.new()
-		cable.name = "CableSeg_%d" % i
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.06, 0.04, length + 0.04)
-		bm.material = mat_conduit
-		cable.mesh = bm
-		cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cable.transform = xform
-		root_node.add_child(cable)
-
-		var strip := MeshInstance3D.new()
-		strip.name = "CableGlow_%d" % i
-		var sm := BoxMesh.new()
-		sm.size = Vector3(0.022, 0.015, length)
-		sm.material = _cable_emissive_mat
-		strip.mesh = sm
-		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		strip.transform = Transform3D(xform.basis, mid + Vector3(0.0, 0.022, 0.0))
-		root_node.add_child(strip)
-
-	# Small node collars at route turns for industrial silhouette
-	var collar_mesh := CylinderMesh.new()
-	collar_mesh.top_radius = 0.06
-	collar_mesh.bottom_radius = 0.06
-	collar_mesh.height = 0.055
-	collar_mesh.radial_segments = 10
-	collar_mesh.material = _cable_emissive_mat
-	for i in range(pts.size() - 1):
-		var marker := MeshInstance3D.new()
-		marker.name = "CableNode_%d" % i
-		marker.mesh = collar_mesh
-		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		marker.position = pts[i] + Vector3(0.0, 0.012, 0.0)
-		root_node.add_child(marker)
 
 
 func _build_ssr_puddles() -> void:

@@ -6,7 +6,6 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/options_modal.tscn" id="5_options"]
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="6_oswald"]
 [ext_resource type="PackedScene" path="res://scenes/ui/credits_modal.tscn" id="7_credits"]
-[ext_resource type="PackedScene" path="res://scenes/ui/character_custom_modal.tscn" id="8_character"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_panel"]
 bg_color = Color(0.038, 0.046, 0.062, 0.80)
@@ -101,16 +100,7 @@ mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
 theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
 theme_override_font_sizes/font_size = 20
-text = "MAIN"
-alignment = 0
-
-[node name="CharacterButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 20
-text = "KARAKTER"
+text = "MULAI CERITA"
 alignment = 0
 
 [node name="TutorialButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
@@ -150,144 +140,6 @@ theme_override_font_sizes/font_size = 20
 text = "KELUAR"
 alignment = 0
 
-[node name="PlayPanel" type="PanelContainer" parent="Margin"]
-visible = false
-custom_minimum_size = Vector2(410, 0)
-layout_mode = 2
-size_flags_horizontal = 0
-size_flags_vertical = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_menu_panel")
-
-[node name="Inner" type="MarginContainer" parent="Margin/PlayPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 18
-
-[node name="VBox" type="VBoxContainer" parent="Margin/PlayPanel/Inner"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="HeaderLabel" type="Label" parent="Margin/PlayPanel/Inner/VBox"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
-theme_override_font_sizes/font_size = 24
-text = "PILIH MODE BERMAIN"
-
-[node name="NickRow" type="HBoxContainer" parent="Margin/PlayPanel/Inner/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Label" type="Label" parent="Margin/PlayPanel/Inner/VBox/NickRow"]
-custom_minimum_size = Vector2(88, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "Nama"
-
-[node name="NickInput" type="LineEdit" parent="Margin/PlayPanel/Inner/VBox/NickRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
-placeholder_text = "NamaPemain"
-max_length = 20
-
-[node name="SkinRow" type="HBoxContainer" parent="Margin/PlayPanel/Inner/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Label" type="Label" parent="Margin/PlayPanel/Inner/VBox/SkinRow"]
-custom_minimum_size = Vector2(88, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "Seragam"
-
-[node name="SkinInput" type="OptionButton" parent="Margin/PlayPanel/Inner/VBox/SkinRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
-
-[node name="SoloButton" type="Button" parent="Margin/PlayPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
-theme_override_font_sizes/font_size = 20
-text = "MAIN SOLO"
-
-[node name="HSepLan" type="HSeparator" parent="Margin/PlayPanel/Inner/VBox"]
-layout_mode = 2
-
-[node name="LanLabel" type="Label" parent="Margin/PlayPanel/Inner/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.78, 0.94, 1)
-theme_override_font_sizes/font_size = 13
-text = "LAN MULTIPLAYER (2–4 PEMAIN)"
-
-[node name="HostButton" type="Button" parent="Margin/PlayPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 40)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.58, 0.82, 0.98, 1)
-theme_override_font_sizes/font_size = 18
-text = "BUAT ROOM LAN"
-
-[node name="JoinRow" type="HBoxContainer" parent="Margin/PlayPanel/Inner/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="AddressInput" type="LineEdit" parent="Margin/PlayPanel/Inner/VBox/JoinRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
-text = "127.0.0.1"
-placeholder_text = "127.0.0.1"
-
-[node name="JoinButton" type="Button" parent="Margin/PlayPanel/Inner/VBox/JoinRow"]
-custom_minimum_size = Vector2(124, 40)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.58, 0.82, 0.98, 1)
-theme_override_font_sizes/font_size = 17
-text = "GABUNG LAN"
-
-[node name="HostIpHintLabel" type="Label" parent="Margin/PlayPanel/Inner/VBox"]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.71, 0.78, 0.9)
-theme_override_font_sizes/font_size = 12
-text = "IP LAN PC ini: -"
-
-[node name="LanRoomsHeader" type="Label" parent="Margin/PlayPanel/Inner/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.86, 0.76, 0.45, 0.95)
-theme_override_font_sizes/font_size = 12
-text = "Room LAN Aktif (Klik untuk Gabung):"
-
-[node name="LanRoomsScroll" type="ScrollContainer" parent="Margin/PlayPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 72)
-layout_mode = 2
-horizontal_scroll_mode = 0
-
-[node name="LanRoomsList" type="VBoxContainer" parent="Margin/PlayPanel/Inner/VBox/LanRoomsScroll"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 4
-
-[node name="EmptyLanLabel" type="Label" parent="Margin/PlayPanel/Inner/VBox/LanRoomsScroll/LanRoomsList"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.67, 0.74, 0.85)
-theme_override_font_sizes/font_size = 12
-text = "Mencari room LAN di jaringan..."
-
-[node name="PlayBackButton" type="Button" parent="Margin/PlayPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 38)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 16
-text = "KEMBALI"
-
 [node name="TutorialModal" parent="." instance=ExtResource("4_tutorial")]
 visible = false
 layout_mode = 1
@@ -300,17 +152,8 @@ layout_mode = 1
 visible = false
 layout_mode = 1
 
-[node name="CharacterCustomModal" parent="." instance=ExtResource("8_character")]
-visible = false
-layout_mode = 1
-
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/PlayButton" to="." method="_on_play_button_pressed"]
-[connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/CharacterButton" to="." method="_on_character_button_pressed"]
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/TutorialButton" to="." method="_on_tutorial_button_pressed"]
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/OptionsButton" to="." method="_on_options_button_pressed"]
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/CreditsButton" to="." method="_on_credits_button_pressed"]
 [connection signal="pressed" from="Margin/RootMenuPanel/Inner/VBox/ExitButton" to="." method="_on_quit_pressed"]
-[connection signal="pressed" from="Margin/PlayPanel/Inner/VBox/SoloButton" to="." method="_on_solo_pressed"]
-[connection signal="pressed" from="Margin/PlayPanel/Inner/VBox/HostButton" to="." method="_on_host_pressed"]
-[connection signal="pressed" from="Margin/PlayPanel/Inner/VBox/JoinRow/JoinButton" to="." method="_on_join_pressed"]
-[connection signal="pressed" from="Margin/PlayPanel/Inner/VBox/PlayBackButton" to="." method="_on_play_back_pressed"]
