@@ -21,7 +21,7 @@ const ATTACK_LUNGE_DURATION: float = 0.22
 const ATTACK_LUNGE_SPEED: float = 9.5
 const ATTACK_HIT_RANGE: float = 2.35
 const ATTACK_WHIFF_RECOVERY: float = 0.55
-const HIT1_STAGGER_DURATION: float = 2.5
+const HIT1_STAGGER_DURATION: float = 2.0
 
 const BEAM_EXPOSURE_TRIGGER: float = 0.65
 const STUN_DURATION: float = 0.6

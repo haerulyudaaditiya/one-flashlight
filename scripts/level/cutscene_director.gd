@@ -4,6 +4,8 @@ extends Node
 signal cutscene_finished(cutscene_id: StringName)
 
 const LETTERBOX_HEIGHT: float = 72.0
+const INTRO_SHOT_COUNT: int = 4
+const INTRO_LIFT_SHOT_DURATION: float = 2.5
 
 var _playing: bool = false
 var _active_id: StringName = &""
@@ -171,9 +173,9 @@ func play_intro_cutscene(
 		if _facility_ref.has_method("set_elevator_descent_flash"):
 			_facility_ref.call("set_elevator_descent_flash", true, 0.0)
 
-	var shot1_start := Vector3(-4.5, 3.0, 10.2)
-	var shot1_end := Vector3(-2.6, 2.1, 10.8)
-	var shot1_target := Vector3(0.0, 1.55, 12.6)
+	var shot1_start := Vector3(0.0, 1.75, 2.0)
+	var shot1_end := Vector3(0.0, 1.65, -11.5)
+	var shot1_target := Vector3(0.0, 1.50, -20.0)
 	var has_blend := from_fov > 1.0 and _camera != null
 
 	_set_subtitle("04:18 WIB. SUB-LEVEL B-04.")
@@ -193,67 +195,46 @@ func play_intro_cutscene(
 				_camera.fov = lerpf(from_fov, 62.0, e),
 			0.0,
 			1.0,
-			0.4
+			0.35
 		)
 	else:
 		if _camera != null:
 			_camera.fov = 62.0
 		_apply_camera_shot(0.0, shot1_start, shot1_end, shot1_target)
 
-	# Shot 1 (3.6s): Lobby Lift and dim elevator gate
-	_tween.tween_method(_apply_camera_shot.bind(shot1_start, shot1_end, shot1_target), 0.0, 1.0, 3.6)
+	# Shot 1 (3.8s): Atmospheric dark Spine corridor dolly
+	_tween.tween_callback(_play_sfx_2d.bind(&"sfx_pipe_knock", 0.05, -2.0, 1.0))
+	_tween.tween_method(_apply_camera_shot.bind(shot1_start, shot1_end, shot1_target), 0.0, 1.0, 3.8)
 
-	# Shot 2 (3.8s): Outside Pos Keamanan glass & active CCTV monitor
-	_tween.tween_callback(func() -> void: _set_subtitle("Pos Keamanan terkunci. Monitor CCTV masih aktif."))
-	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(0.6, 2.0, 0.5), Vector3(-0.8, 1.8, -2.2), Vector3(-6.0, 1.5, -2.5)),
-		0.0,
-		1.0,
-		3.8
-	)
-
-	# Shot 3 (4.0s): Generator room & flickering dead power panel
+	# Shot 2 (3.5s): Generator room & dead power panel
 	_tween.tween_callback(
 		func() -> void:
-			_set_subtitle("Daya sektor padam. Panel utama mati.")
+			_set_subtitle("Daya sektor padam. Sinyal shift sebelumnya terputus.")
 			_play_sfx_2d(&"sfx_radio_static", 0.04, -10.0, 0.92)
 	)
 	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(-15.5, 2.4, 5.2), Vector3(-19.8, 1.85, 2.6), Vector3(-23.6, 1.55, 2.0)),
+		_apply_camera_shot.bind(Vector3(-15.2, 2.3, 5.0), Vector3(-19.4, 1.85, 2.6), Vector3(-23.6, 1.55, 2.0)),
+		0.0,
+		1.0,
+		3.5
+	)
+
+	# Shot 3 (4.0s): Cracked Quarantine glass & Subjek 09 silhouette passing
+	_tween.tween_callback(_begin_intro_shot_c)
+	_tween.tween_method(
+		_apply_camera_shot.bind(Vector3(5.4, 1.95, -23.4), Vector3(4.0, 1.65, -25.4), Vector3(0.0, 1.50, -28.0)),
 		0.0,
 		1.0,
 		4.0
 	)
 
-	# Shot 4 (4.2s): Dark misty Spine corridor
-	_tween.tween_callback(
-		func() -> void:
-			_set_subtitle("Sinyal tim shift sebelumnya terputus.")
-			_play_sfx_2d(&"sfx_pipe_knock", 0.05, -2.0, 1.0)
-	)
-	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(0.0, 2.1, 1.5), Vector3(0.0, 1.85, -13.5), Vector3(0.0, 1.55, -21.0)),
-		0.0,
-		1.0,
-		4.2
-	)
-
-	# Shot 5 (4.4s): Cracked Quarantine cell glass with Subjek 09 silhouette passing
-	_tween.tween_callback(_begin_intro_shot_c)
-	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(5.4, 2.0, -23.4), Vector3(4.0, 1.65, -25.4), Vector3(0.0, 1.5, -28.0)),
-		0.0,
-		1.0,
-		4.4
-	)
-
-	# Shot 6 (3.8s): Inside descending Safe Lift -> handoff to Player.Camera3D
+	# Shot 4 (2.5s): Descending Safe Lift -> handoff to Player.Camera3D
 	_tween.tween_callback(_begin_intro_shot_d)
 	_tween.tween_method(
 		_apply_camera_shot.bind(Vector3(0.0, 1.68, 15.8), Vector3(0.0, 1.55, 15.0), Vector3(0.0, 1.25, 12.8)),
 		0.0,
 		1.0,
-		3.5
+		INTRO_LIFT_SHOT_DURATION - 0.3
 	)
 	_tween.tween_callback(func() -> void: _play_sfx_2d(&"sfx_elevator_ding", 0.0, -1.5, 1.0))
 	_tween.tween_interval(0.3)

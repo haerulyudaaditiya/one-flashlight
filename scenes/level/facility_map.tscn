@@ -40,6 +40,7 @@
 [ext_resource type="PackedScene" path="res://scenes/items/lore_note.tscn" id="46_uuerp"]
 [ext_resource type="Script" path="res://scripts/items/lore_note.gd" id="47_egopq"]
 [ext_resource type="PackedScene" path="res://scenes/items/quest_key_item.tscn" id="51_questkey"]
+[ext_resource type="PackedScene" path="res://scenes/items/medkit_pickup.tscn" id="52_medkit"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gaphc"]
 albedo_color = Color(0.82, 0.78, 0.7, 1)
@@ -3121,16 +3122,19 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.1, -29)
 
 [node name="Interactables" type="Node3D" parent="Markers" unique_id=102091580]
 
-[node name="LootDepositBox" type="StaticBody3D" parent="Markers/Interactables" unique_id=358069412]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.3, 0.5, 13.4)
-collision_layer = 4
-collision_mask = 0
+[node name="Medkits" type="Node3D" parent="Markers/Interactables"]
 
-[node name="Mesh" type="MeshInstance3D" parent="Markers/Interactables/LootDepositBox" unique_id=328393806]
-mesh = SubResource("BoxMesh_c2xor")
+[node name="Medkit_Decon" parent="Markers/Interactables/Medkits" instance=ExtResource("52_medkit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.3, 0.9, -16.5)
+medkit_id = "medkit_decon"
 
-[node name="Collision" type="CollisionShape3D" parent="Markers/Interactables/LootDepositBox" unique_id=866604280]
-shape = SubResource("BoxShape3D_hcd12")
+[node name="Medkit_Security" parent="Markers/Interactables/Medkits" instance=ExtResource("52_medkit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0.9, -4.7)
+medkit_id = "medkit_security"
+
+[node name="Medkit_Gudang" parent="Markers/Interactables/Medkits" instance=ExtResource("52_medkit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0.08, -9.2)
+medkit_id = "medkit_gudang"
 
 [node name="ChargingDock" type="StaticBody3D" parent="Markers/Interactables" unique_id=992117882]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5, 0.6, 6.5)

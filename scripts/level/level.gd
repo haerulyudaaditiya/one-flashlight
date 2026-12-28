@@ -74,6 +74,8 @@ func _ready() -> void:
 		game_hud.lore_modal_closed.connect(_update_mouse_mode)
 		game_hud.dossier_closed.connect(_on_dossier_closed)
 		game_hud.keypad_closed.connect(_update_mouse_mode)
+		game_hud.inventory_closed.connect(_on_inventory_closed)
+		game_hud.inventory_use_medkit_pressed.connect(_on_inventory_use_medkit)
 
 	if SettingsManager != null:
 		SettingsManager.graphics_quality_changed.connect(_apply_graphics_quality)
@@ -135,8 +137,8 @@ func _process(delta: float) -> void:
 			fm.call("set_elevator_descent_flash", true, _elevator_intro_timer)
 		var intro_p := _get_local_player()
 		if intro_p != null:
-			intro_p.add_camera_trauma(0.10 * delta * 6.0)
-		if _elevator_intro_timer >= COLD_OPEN_DURATION:
+			intro_p.add_camera_trauma(0.08 * delta * 6.0)
+		if not _is_cutscene_playing() and _elevator_intro_timer >= COLD_OPEN_DURATION:
 			enter_lift_stage_b()
 	elif _lift_stage_b_active:
 		_lift_stage_b_timer += delta
@@ -206,7 +208,7 @@ func _process(delta: float) -> void:
 		0.45
 		if (
 			local_player != null
-			and local_player.solo_injured
+			and local_player.is_critically_injured()
 			and round_manager != null
 			and not round_manager.is_round_ended()
 		)
@@ -229,7 +231,7 @@ func _process(delta: float) -> void:
 	if (
 		in_game
 		and local_player != null
-		and local_player.solo_injured
+		and local_player.is_critically_injured()
 		and round_manager != null
 		and round_manager.round_state == RoundManager.RoundState.PLAYING
 		and not _jumpscare_active
@@ -280,7 +282,7 @@ func _process(delta: float) -> void:
 				local_player.is_exhausted if local_player else false,
 				fl_overheated,
 				round_manager.current_act if round_manager else 1,
-				round_manager.story_files_collected if round_manager else 0,
+				round_manager.get_evidence_count() if round_manager else 0,
 				RoundManager.TOTAL_STORY_FILES,
 				round_manager.evacuation_active if round_manager else false,
 				round_manager.evacuation_timer if round_manager else RoundManager.EVACUATION_DURATION,
@@ -358,13 +360,16 @@ func _process(delta: float) -> void:
 				and not round_manager.is_round_ended()
 			)
 			game_hud.set_downed_bodycam(is_downed_now)
-			var is_injured_now := (
-				local_player != null
-				and local_player.solo_injured
-				and round_manager != null
-				and not round_manager.is_round_ended()
-			)
-			game_hud.set_solo_injured(is_injured_now)
+			if local_player != null:
+				game_hud.update_health_vignette(local_player.health, Character.MAX_HEALTH)
+				game_hud.update_medkit_and_heal_ui(
+					local_player.count_inventory_item("medkit"),
+					local_player.is_healing,
+					local_player.get_heal_progress()
+				)
+			else:
+				game_hud.update_health_vignette(Character.MAX_HEALTH, Character.MAX_HEALTH)
+				game_hud.update_medkit_and_heal_ui(0, false, 0.0)
 
 
 func start_single_player_game() -> void:
@@ -376,6 +381,8 @@ func start_single_player_game() -> void:
 	else:
 		_has_intro_from_cam = false
 	_ensure_player_spawned()
+	if DisplayServer.get_name() != "headless" and menu_camera != null:
+		menu_camera.current = true
 	_ensure_flashlight_spawned()
 	if _menu_fade_tween != null and _menu_fade_tween.is_valid():
 		_menu_fade_tween.kill()
@@ -385,7 +392,7 @@ func start_single_player_game() -> void:
 	else:
 		main_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_menu_fade_tween = create_tween()
-		_menu_fade_tween.tween_property(main_menu, "modulate:a", 0.0, 0.4).set_ease(Tween.EASE_OUT)
+		_menu_fade_tween.tween_property(main_menu, "modulate:a", 0.0, 0.35).set_ease(Tween.EASE_OUT)
 		_menu_fade_tween.tween_callback(
 			func() -> void:
 				main_menu.hide_menu()
@@ -505,8 +512,10 @@ func _reset_session_ui() -> void:
 		game_hud.close_lore_note()
 		game_hud.close_dossier()
 		game_hud.close_keypad()
+		game_hud.close_inventory()
 		game_hud.set_facility_map_open(false)
-		game_hud.set_solo_injured(false)
+		game_hud.update_health_vignette(Character.MAX_HEALTH, Character.MAX_HEALTH)
+		game_hud.update_medkit_and_heal_ui(0, false, 0.0)
 		game_hud.hide_end_round()
 	main_menu.show_menu()
 	_activate_menu_camera()
@@ -541,6 +550,18 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
+	if game_hud != null and game_hud.is_inventory_open():
+		var is_tab_close := (
+			event is InputEventKey
+			and (event as InputEventKey).pressed
+			and not (event as InputEventKey).echo
+			and (event as InputEventKey).keycode == KEY_TAB
+		)
+		if event.is_action_pressed("pause") or is_tab_close:
+			close_inventory_modal()
+			get_viewport().set_input_as_handled()
+		return
+
 	if game_hud != null and game_hud.is_dossier_open():
 		var is_tab_close := (
 			event is InputEventKey
@@ -572,6 +593,17 @@ func _input(event: InputEvent) -> void:
 
 	if is_gameplay_input_blocked():
 		return
+
+	if (
+		event is InputEventKey
+		and (event as InputEventKey).pressed
+		and not (event as InputEventKey).echo
+		and (event as InputEventKey).keycode == KEY_TAB
+	):
+		if _is_in_session and not main_menu.is_menu_visible():
+			open_inventory_modal()
+			get_viewport().set_input_as_handled()
+			return
 
 	if event.is_action_pressed("toggle_map"):
 		if _is_in_session and not main_menu.is_menu_visible():
@@ -718,6 +750,7 @@ func _on_end_play_again_pressed() -> void:
 		game_hud.close_lore_note()
 		game_hud.close_dossier()
 		game_hud.close_keypad()
+		game_hud.close_inventory()
 		game_hud.set_facility_map_open(false)
 	if round_manager != null and _is_in_session:
 		round_manager.start_new_round()
@@ -781,6 +814,35 @@ func close_keypad_modal() -> void:
 	if game_hud != null and game_hud.is_keypad_open():
 		game_hud.close_keypad()
 		_update_mouse_mode()
+
+
+func open_inventory_modal() -> void:
+	var lp := _get_local_player()
+	if game_hud == null or lp == null:
+		return
+	Engine.time_scale = 1.0
+	get_tree().paused = true
+	game_hud.open_inventory(lp.get_inventory_items(), lp.health, Character.MAX_HEALTH, lp.is_healing)
+	game_hud.visible = true
+	_update_mouse_mode()
+
+
+func close_inventory_modal() -> void:
+	if game_hud != null and game_hud.is_inventory_open():
+		game_hud.close_inventory()
+
+
+func _on_inventory_closed() -> void:
+	if not pause_menu.is_menu_visible():
+		get_tree().paused = false
+	_update_mouse_mode()
+
+
+func _on_inventory_use_medkit() -> void:
+	close_inventory_modal()
+	var lp := _get_local_player()
+	if lp != null:
+		lp.start_healing()
 
 
 func _on_dossier_closed() -> void:
@@ -1091,6 +1153,7 @@ func is_gameplay_input_blocked() -> bool:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
+	var reading_inv := game_hud != null and game_hud.is_inventory_open()
 	var using_keypad := game_hud != null and game_hud.is_keypad_open()
 	return (
 		pause_menu.is_menu_visible()
@@ -1098,6 +1161,7 @@ func is_gameplay_input_blocked() -> bool:
 		or _jumpscare_active
 		or reading_lore
 		or reading_dossier
+		or reading_inv
 		or using_keypad
 		or _elevator_intro_active
 		or _is_cutscene_playing()
@@ -1157,6 +1221,7 @@ func _update_mouse_mode() -> void:
 	var ended := round_manager != null and round_manager.is_round_ended()
 	var reading_lore := game_hud != null and game_hud.is_lore_modal_open()
 	var reading_dossier := game_hud != null and game_hud.is_dossier_open()
+	var reading_inv := game_hud != null and game_hud.is_inventory_open()
 	var using_keypad := game_hud != null and game_hud.is_keypad_open()
 	var ui_requires_cursor := (
 		main_menu.is_menu_visible()
@@ -1164,6 +1229,7 @@ func _update_mouse_mode() -> void:
 		or ended
 		or reading_lore
 		or reading_dossier
+		or reading_inv
 		or using_keypad
 		or not _is_in_session
 	)

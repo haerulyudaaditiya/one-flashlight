@@ -6,6 +6,8 @@ signal end_main_menu_pressed
 signal lore_modal_closed
 signal dossier_closed
 signal keypad_closed
+signal inventory_closed
+signal inventory_use_medkit_pressed
 
 const RADIO_BRIEFING_TEXT: String = "Daya sektor mati. Periksa Ruang Generator."
 
@@ -66,6 +68,35 @@ var lore_intel_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/
 )
 @onready var injured_vignette: ColorRect = get_node_or_null("Root/InjuredVignette") as ColorRect
 @onready var injured_warning_label: Label = get_node_or_null("Root/InjuredWarningLabel") as Label
+@onready var medkit_hint_label: Label = get_node_or_null("Root/MedkitHintLabel") as Label
+@onready var heal_progress_panel: Control = get_node_or_null("Root/HealProgressPanel") as Control
+@onready var heal_bar: ProgressBar = get_node_or_null("Root/HealProgressPanel/Margin/VBox/HealBar") as ProgressBar
+@onready var inventory_overlay: ColorRect = get_node_or_null("Root/InventoryOverlay") as ColorRect
+@onready var inv_slot_count_label: Label = (
+	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Header/SlotCountLabel") as Label
+)
+@onready var inv_slot_grid: GridContainer = (
+	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/SlotGrid") as GridContainer
+)
+@onready var inv_item_category_label: Label = (
+	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox/ItemCategoryLabel")
+	as Label
+)
+@onready var inv_item_title_label: Label = (
+	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox/ItemTitleLabel")
+	as Label
+)
+@onready var inv_item_desc_label: Label = (
+	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox/ItemDescLabel")
+	as Label
+)
+@onready var inv_use_button: Button = (
+	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox/UseItemButton")
+	as Button
+)
+@onready var inv_close_button: Button = (
+	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Footer/CloseInventoryButton") as Button
+)
 @onready var objective_panel: Control = get_node_or_null("Root/ObjectivePanel") as Control
 @onready
 var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/VBox/ObjectiveTextLabel") as Label
@@ -100,21 +131,11 @@ var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/V
 @onready var controls_hint: Control = get_node_or_null("Root/ControlsHint") as Control
 @onready var glitch_warning_label: Label = get_node_or_null("Root/GlitchWarningLabel") as Label
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
-@onready var end_static_fx: ColorRect = get_node_or_null("Root/EndRoundOverlay/EndStaticFX") as ColorRect
+@onready var end_vignette: ColorRect = get_node_or_null("Root/EndRoundOverlay/EndVignette") as ColorRect
 @onready var end_panel: PanelContainer = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel") as PanelContainer
-@onready var end_accent_bar: ColorRect = (
-	get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndAccentBar") as ColorRect
-)
-@onready var end_signal_label: Label = (
-	get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndSignalLabel") as Label
-)
 @onready var end_title_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitleLabel
 @onready var end_summary_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel
-@onready
-var titles_panel: Control = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel") as Control
-@onready var titles_label: Label = (
-	get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin/TitlesLabel") as Label
-)
+@onready var end_footer_label: Label = get_node_or_null("Root/EndRoundOverlay/EndFooterLabel") as Label
 @onready var play_again_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/PlayAgainButton
 @onready var end_main_menu_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/MainMenuButton
 
@@ -130,6 +151,12 @@ var _glitch_pulse_time: float = 0.0
 var _jumpscare_mode: bool = false
 var _dossier_entries: Array = []
 var _selected_dossier_index: int = 0
+var _inventory_items: Array = []
+var _selected_inv_index: int = 0
+var _inv_health: int = 100
+var _inv_max_health: int = 100
+var _inv_is_healing: bool = false
+var _inv_slot_buttons: Array[Button] = []
 var _last_score_val: int = -1
 var _last_files_val: int = -1
 var _score_fade_tween: Tween = null
@@ -167,6 +194,11 @@ func _ready() -> void:
 		dossier_close_button.pressed.connect(close_dossier)
 	if keypad_modal:
 		keypad_modal.modal_closed.connect(func() -> void: keypad_closed.emit())
+	if inv_close_button:
+		inv_close_button.pressed.connect(close_inventory)
+	if inv_use_button:
+		inv_use_button.pressed.connect(_on_inv_use_pressed)
+	_build_inventory_slots()
 	if AudioManager != null:
 		AudioManager.connect_ui_buttons(self)
 
@@ -244,7 +276,7 @@ func update_hud(
 			and (end_round_overlay == null or not end_round_overlay.visible)
 		)
 
-	var modal_blocking := is_lore_modal_open() or is_dossier_open() or is_keypad_open()
+	var modal_blocking := is_lore_modal_open() or is_dossier_open() or is_keypad_open() or is_inventory_open()
 	var show_ctx := has_flashlight and hud_active and not modal_blocking
 	if context_action_label:
 		if show_ctx and stalker_light_adapted:
@@ -471,10 +503,10 @@ func show_end_round(
 	can_retry: bool,
 	_intel_count: int = 0,
 	_intel_total: int = 5,
-	funny_titles: Array = [],
+	_funny_titles: Array = [],
 	ending_type: String = "",
-	story_files_collected: int = 0,
-	story_files_total: int = 3,
+	_story_files_collected: int = 0,
+	_story_files_total: int = 3,
 	transmission_complete: bool = false
 ) -> void:
 	if end_round_overlay == null:
@@ -483,11 +515,16 @@ func show_end_round(
 	close_lore_note()
 	close_dossier()
 	close_keypad()
+	close_inventory()
 	set_facility_map_open(false)
 	if evac_banner:
 		evac_banner.visible = false
 	if tx_banner:
 		tx_banner.visible = false
+	if medkit_hint_label:
+		medkit_hint_label.visible = false
+	if heal_progress_panel:
+		heal_progress_panel.visible = false
 	end_round_overlay.visible = true
 	if prompt_label:
 		prompt_label.visible = false
@@ -505,84 +542,36 @@ func show_end_round(
 		else:
 			resolved = "lost_contact"
 
-	var accent_col := Color(0.45, 0.88, 0.56, 1.0)
-	var bg_panel_col := Color(0.05, 0.07, 0.06, 0.90)
-	var overlay_tint := Color(0.02, 0.03, 0.025, 0.82)
-	var signal_txt := "STATUS: KONTRAK DITUTUP // PT. KARSA LOGISTIK MALAM"
-	var title_txt := "KONTRAK TERPENUHI"
-	var narrative := (
-		"Lift tiba di permukaan. Seluruh arsip B-04 disita manajemen PT. Karsa. "
-		+ "Kebenaran soal Hendra tetap terkubur.\n"
-		+ "AKHIR CHAPTER 1: SEKTOR B-04 - BERSAMBUNG KE SEKTOR B-05"
-	)
+	var title_txt := "SELAMAT DARI SEKTOR B-04"
+	var title_col := Color(0.86, 0.84, 0.78, 1.0)
+	var narrative := "Lift membawa sisa dokumen ke permukaan. Sektor B-04 disegel kembali."
+	var overlay_tint := Color(0.02, 0.022, 0.024, 0.78)
+	var vig_tint := Color(0.05, 0.06, 0.055, 0.88)
 
 	if resolved == "transmission":
-		accent_col = Color(0.32, 0.92, 1.0, 1.0)
-		bg_panel_col = Color(0.03, 0.075, 0.11, 0.92)
-		overlay_tint = Color(0.01, 0.03, 0.05, 0.84)
-		signal_txt = "TRANSMISI KELUAR // SINYAL PUBLIK TERKONFIRMASI"
 		title_txt = "TRANSMISI TERBUKA"
-		narrative = (
-			"Sinyal keluar terkonfirmasi. Bukti eksperimen PROYEK B-04 tersebar ke publik "
-			+ "sebelum karantina menutup sektor.\n"
-			+ "AKHIR CHAPTER 1: SEKTOR B-04 - BERSAMBUNG KE SEKTOR B-05"
-		)
+		title_col = Color(0.82, 0.88, 0.90, 1.0)
+		narrative = "Bukti eksperimen terkirim keluar sebelum sinyal karantina diputus."
+		overlay_tint = Color(0.015, 0.022, 0.028, 0.78)
+		vig_tint = Color(0.03, 0.055, 0.075, 0.88)
 	elif resolved == "lost_contact":
-		accent_col = Color(0.95, 0.24, 0.20, 1.0)
-		bg_panel_col = Color(0.09, 0.03, 0.035, 0.90)
-		overlay_tint = Color(0.05, 0.015, 0.018, 0.86)
-		signal_txt = "NO SIGNAL // KAMERA B-04 TERPUTUS"
-		title_txt = "KONTAK TERPUTUS"
-		narrative = "Kru dinyatakan hilang di Sub-Level B-04. PT. Karsa menyegel lift dan menghentikan laporan insiden."
+		title_txt = "GAME OVER"
+		title_col = Color(0.78, 0.22, 0.20, 1.0)
+		narrative = "Kegelapan Sub-Level B-04 menelan jejakmu."
+		overlay_tint = Color(0.03, 0.01, 0.01, 0.78)
+		vig_tint = Color(0.24, 0.02, 0.02, 0.90)
 
 	end_round_overlay.color = overlay_tint
-	if end_static_fx:
-		end_static_fx.visible = (resolved == "lost_contact")
-	if end_panel:
-		var ps := StyleBoxFlat.new()
-		ps.bg_color = bg_panel_col
-		ps.border_width_left = 2
-		ps.border_width_top = 2
-		ps.border_width_right = 2
-		ps.border_width_bottom = 2
-		ps.border_color = accent_col
-		ps.corner_radius_top_left = 6
-		ps.corner_radius_top_right = 6
-		ps.corner_radius_bottom_right = 6
-		ps.corner_radius_bottom_left = 6
-		end_panel.add_theme_stylebox_override("panel", ps)
-	if end_accent_bar:
-		end_accent_bar.color = accent_col
-	if end_signal_label:
-		end_signal_label.text = signal_txt
-		end_signal_label.modulate = accent_col
+	if end_vignette != null and end_vignette.material is ShaderMaterial:
+		(end_vignette.material as ShaderMaterial).set_shader_parameter("tint", vig_tint)
 	if end_title_label:
 		end_title_label.text = title_txt
-		end_title_label.modulate = Color(0.94, 0.98, 1.0, 1.0) if resolved == "transmission" else accent_col
+		end_title_label.modulate = title_col
 	if end_summary_label:
-		var tx_status := "TERKIRIM (100%)" if transmission_complete else "TIDAK DIKIRIM"
-		var grade := compute_evaluation_grade(score, is_victory, story_files_collected, transmission_complete)
-		end_summary_label.text = (
-			"%s\n\nSkor Evaluasi: %d  |  Peringkat: %s\nBerkas B-04: %d / %d\nStatus Transmisi: %s\nWaktu Bertahan: %s"
-			% [narrative, score, grade, story_files_collected, story_files_total, tx_status, _format_time(round_time)]
-		)
-	if titles_panel and titles_label:
-		if funny_titles.is_empty():
-			titles_panel.visible = false
-			titles_label.text = ""
-		else:
-			var lines: PackedStringArray = ["CATATAN EVALUASI HR // SUB-LEVEL B-04"]
-			for item in funny_titles:
-				if item is Dictionary:
-					var t := str(item.get("title", ""))
-					var n := str(item.get("nick", ""))
-					var d := str(item.get("detail", ""))
-					if d.is_empty():
-						lines.append("%s: %s" % [t, n])
-					else:
-						lines.append("%s: %s (%s)" % [t, n, d])
-			titles_label.text = "\n".join(lines)
-			titles_panel.visible = true
+		end_summary_label.text = narrative
+	if end_footer_label:
+		end_footer_label.text = "Skor: %d | Waktu: %s" % [score, _format_time(round_time)]
+		end_footer_label.visible = is_victory
 	if play_again_button:
 		play_again_button.visible = can_retry
 	if play_again_button and play_again_button.visible:
@@ -594,8 +583,8 @@ func show_end_round(
 func hide_end_round() -> void:
 	if end_round_overlay:
 		end_round_overlay.visible = false
-	if end_static_fx:
-		end_static_fx.visible = false
+	if end_footer_label:
+		end_footer_label.visible = false
 
 
 func trigger_damage_flash() -> void:
@@ -688,15 +677,141 @@ func update_navigation(
 
 
 func set_solo_injured(injured: bool) -> void:
-	var show_inj := injured and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	update_health_vignette(65 if injured else 100, 100)
+
+
+func update_health_vignette(health: int, max_health: int = 100) -> void:
+	var hud_ok := not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	var show_inj := hud_ok and health > 0 and health < max_health
 	if injured_vignette:
 		injured_vignette.visible = show_inj
 		if show_inj and injured_vignette.material is ShaderMaterial:
-			_injured_pulse_time += get_process_delta_time()
-			var pulse := 0.50 + 0.16 * sin(_injured_pulse_time * 3.4)
-			(injured_vignette.material as ShaderMaterial).set_shader_parameter("intensity", pulse)
+			var strength := 0.18
+			if health <= 35:
+				_injured_pulse_time += get_process_delta_time()
+				strength = 0.42 + 0.18 * (0.5 + 0.5 * sin(_injured_pulse_time * 4.2))
+			(injured_vignette.material as ShaderMaterial).set_shader_parameter("intensity", strength)
 	if injured_warning_label:
-		injured_warning_label.visible = show_inj
+		injured_warning_label.visible = false
+
+
+func update_medkit_and_heal_ui(medkit_count: int, is_healing: bool, heal_progress: float) -> void:
+	var hud_ok := not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	if medkit_hint_label:
+		medkit_hint_label.visible = hud_ok and medkit_count > 0
+		if medkit_hint_label.visible:
+			medkit_hint_label.text = "[H] P3K: %d" % medkit_count
+	if heal_progress_panel:
+		heal_progress_panel.visible = hud_ok and is_healing
+	if heal_bar and is_healing:
+		heal_bar.value = clampf(heal_progress, 0.0, 1.0) * 100.0
+
+
+func _build_inventory_slots() -> void:
+	if inv_slot_grid == null or not _inv_slot_buttons.is_empty():
+		return
+	for i in range(8):
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(82, 74)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.clip_text = true
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.pressed.connect(select_inventory_slot.bind(i))
+		inv_slot_grid.add_child(btn)
+		_inv_slot_buttons.append(btn)
+
+
+func open_inventory(items: Array, health: int, max_health: int = 100, is_healing: bool = false) -> void:
+	if inventory_overlay == null:
+		return
+	close_lore_note()
+	close_dossier()
+	set_facility_map_open(false)
+	refresh_inventory(items, health, max_health, is_healing)
+	inventory_overlay.visible = true
+	if prompt_label:
+		prompt_label.visible = false
+	if inv_close_button:
+		inv_close_button.call_deferred("grab_focus")
+
+
+func refresh_inventory(items: Array, health: int, max_health: int = 100, is_healing: bool = false) -> void:
+	_inventory_items = items.duplicate(true)
+	_inv_health = health
+	_inv_max_health = max_health
+	_inv_is_healing = is_healing
+	if inv_slot_count_label:
+		inv_slot_count_label.text = "%d / 8" % _inventory_items.size()
+	for i in range(_inv_slot_buttons.size()):
+		var btn := _inv_slot_buttons[i]
+		if i < _inventory_items.size() and _inventory_items[i] is Dictionary:
+			var it: Dictionary = _inventory_items[i]
+			var nm := str(it.get("name", "Item"))
+			var cat := str(it.get("category", ""))
+			btn.text = nm
+			if cat == "consumable":
+				btn.modulate = Color(0.84, 0.90, 0.82, 1.0)
+			elif cat == "evidence":
+				btn.modulate = Color(0.88, 0.84, 0.72, 1.0)
+			else:
+				btn.modulate = Color(0.76, 0.84, 0.86, 1.0)
+		else:
+			btn.text = "-"
+			btn.modulate = Color(0.45, 0.45, 0.46, 0.65)
+	select_inventory_slot(clampi(_selected_inv_index, 0, 7))
+
+
+func select_inventory_slot(idx: int) -> void:
+	_selected_inv_index = clampi(idx, 0, 7)
+	if _selected_inv_index >= _inventory_items.size() or not (_inventory_items[_selected_inv_index] is Dictionary):
+		if inv_item_category_label:
+			inv_item_category_label.text = "-"
+		if inv_item_title_label:
+			inv_item_title_label.text = "Slot Kosong"
+		if inv_item_desc_label:
+			inv_item_desc_label.text = "Pilih item untuk melihat detail."
+		if inv_use_button:
+			inv_use_button.visible = false
+		return
+	var it: Dictionary = _inventory_items[_selected_inv_index]
+	var cat := str(it.get("category", ""))
+	var cat_label := "BARANG"
+	if cat == "evidence":
+		cat_label = "BUKTI B-04"
+	elif cat == "key_item":
+		cat_label = "KUNCI / AKSES"
+	elif cat == "consumable":
+		cat_label = "MEDIS"
+	if inv_item_category_label:
+		inv_item_category_label.text = cat_label
+	if inv_item_title_label:
+		inv_item_title_label.text = str(it.get("name", "Item"))
+	if inv_item_desc_label:
+		inv_item_desc_label.text = str(it.get("description", ""))
+	if inv_use_button:
+		var is_medkit := str(it.get("id", "")) == "medkit"
+		inv_use_button.visible = is_medkit
+		inv_use_button.disabled = (not is_medkit) or _inv_health >= _inv_max_health or _inv_is_healing
+
+
+func _on_inv_use_pressed() -> void:
+	if _selected_inv_index >= _inventory_items.size():
+		return
+	var it: Dictionary = _inventory_items[_selected_inv_index]
+	if str(it.get("id", "")) == "medkit":
+		inventory_use_medkit_pressed.emit()
+
+
+func close_inventory() -> void:
+	if inventory_overlay == null or not inventory_overlay.visible:
+		return
+	inventory_overlay.visible = false
+	inventory_closed.emit()
+
+
+func is_inventory_open() -> bool:
+	return inventory_overlay != null and inventory_overlay.visible
 
 
 func update_objective(stage_text: String, is_complete: bool = false) -> void:

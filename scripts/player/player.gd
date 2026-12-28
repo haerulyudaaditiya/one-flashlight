@@ -1,6 +1,8 @@
 class_name Character
 extends CharacterBody3D
 
+signal inventory_changed(items: Array)
+
 const NORMAL_SPEED: float = 3.6
 const SPRINT_SPEED: float = 6.2
 const SPRINT_NOISE_RADIUS: float = 13.0
@@ -12,6 +14,13 @@ const STAMINA_DRAIN_RATE: float = 18.0
 const STAMINA_REGEN_RATE: float = 16.0
 const STAMINA_REGEN_DELAY: float = 0.9
 const STAMINA_EXHAUSTED_DURATION: float = 1.4
+const MAX_HEALTH: int = 100
+const CRITICAL_HEALTH_THRESHOLD: int = 35
+const CRITICAL_SPEED_MULT: float = 0.90
+const HEAL_DURATION: float = 1.8
+const HEAL_AMOUNT: int = 50
+const HEAL_SPEED_MULT: float = 0.45
+const INVENTORY_SIZE: int = 8
 const JUMP_VELOCITY: float = 4.2
 const FALL_GRAVITY_MULTIPLIER: float = 1.6
 const ALLOWED_ANIMATION_STATES := {
@@ -37,6 +46,10 @@ var is_hiding: bool = false
 var hiding_locker_id: String = ""
 var is_downed: bool = false
 var solo_injured: bool = false
+var health: int = MAX_HEALTH
+var is_healing: bool = false
+var heal_timer: float = 0.0
+var inventory: Array[Dictionary] = []
 var carried_loot_name: String = ""
 var carried_loot_value: int = 0
 var carrying_heavy_loot: bool = false
@@ -208,6 +221,15 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_handle_flashlight_and_interact()
+	if Input.is_action_just_pressed("use_medkit"):
+		start_healing()
+	if is_healing:
+		heal_timer += delta
+		if heal_timer >= HEAL_DURATION:
+			is_healing = false
+			heal_timer = 0.0
+			if remove_inventory_item("medkit"):
+				heal(HEAL_AMOUNT)
 
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump"):
@@ -240,6 +262,7 @@ func _physics_process(delta: float) -> void:
 		if step_speed > 0.6:
 			var is_sprinting_step := (
 				can_sprint
+				and not is_healing
 				and not is_exhausted
 				and stamina > 0.0
 				and Input.is_action_pressed("shift")
@@ -364,10 +387,13 @@ func _move(delta: float, override_input: Vector2 = Vector2.INF) -> void:
 
 
 func _is_running() -> bool:
-	if can_sprint and not is_exhausted and stamina > 0.0 and Input.is_action_pressed("shift"):
-		_current_speed = SPRINT_SPEED * speed_multiplier
+	var health_mult := CRITICAL_SPEED_MULT if is_critically_injured() else 1.0
+	var heal_mult := HEAL_SPEED_MULT if is_healing else 1.0
+	var eff_mult := speed_multiplier * health_mult * heal_mult
+	if can_sprint and not is_healing and not is_exhausted and stamina > 0.0 and Input.is_action_pressed("shift"):
+		_current_speed = SPRINT_SPEED * eff_mult
 		return true
-	_current_speed = NORMAL_SPEED * speed_multiplier
+	_current_speed = NORMAL_SPEED * eff_mult
 	return false
 
 
@@ -380,7 +406,13 @@ func _update_stamina(delta: float, force_sprinting: bool = false) -> void:
 	var move_in := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var wants_sprint := (
 		force_sprinting
-		or (can_sprint and not is_exhausted and Input.is_action_pressed("shift") and move_in.length() > 0.1)
+		or (
+			can_sprint
+			and not is_healing
+			and not is_exhausted
+			and Input.is_action_pressed("shift")
+			and move_in.length() > 0.1
+		)
 	)
 	if wants_sprint and stamina > 0.0:
 		stamina = maxf(0.0, stamina - STAMINA_DRAIN_RATE * delta)
@@ -478,7 +510,8 @@ func teleport_to_spawn(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	is_downed = false
-	solo_injured = false
+	reset_health()
+	clear_inventory()
 	is_hiding = false
 	hiding_locker_id = ""
 	stamina = STAMINA_MAX
@@ -549,9 +582,158 @@ func apply_hit_knockback(from_pos: Vector3, invuln_sec: float = 2.5) -> void:
 	add_camera_trauma(0.35)
 
 
+func take_damage(amount: int) -> int:
+	cancel_healing()
+	health = maxi(0, health - amount)
+	solo_injured = health < MAX_HEALTH
+	return health
+
+
+func heal(amount: int) -> int:
+	health = mini(MAX_HEALTH, health + amount)
+	solo_injured = health < MAX_HEALTH
+	return health
+
+
+func reset_health() -> void:
+	health = MAX_HEALTH
+	solo_injured = false
+	cancel_healing()
+
+
+func is_critically_injured() -> bool:
+	return health > 0 and health <= CRITICAL_HEALTH_THRESHOLD
+
+
+func can_start_healing() -> bool:
+	return not is_downed and not is_hiding and not is_healing and health < MAX_HEALTH and has_inventory_item("medkit")
+
+
+func start_healing() -> bool:
+	if not can_start_healing():
+		return false
+	is_healing = true
+	heal_timer = 0.0
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_medkit_heal", 0.03, -4.0)
+	return true
+
+
+func cancel_healing() -> void:
+	is_healing = false
+	heal_timer = 0.0
+
+
+func get_heal_progress() -> float:
+	if not is_healing:
+		return 0.0
+	return clampf(heal_timer / HEAL_DURATION, 0.0, 1.0)
+
+
+static func make_evidence_item(file_id: String, fallback_title: String = "") -> Dictionary:
+	var title := fallback_title if not fallback_title.is_empty() else "Berkas Bukti B-04"
+	var desc := "Dokumen internal Sub-Level B-04.\nDapat diunggah lewat Terminal Pos Keamanan."
+	match file_id:
+		"file_server_log":
+			title = "Arsip Operasional B-04"
+			desc = "Catatan pemutusan daya otomatis pukul 04:00 WIB.\nMenunjukkan penguncian lift dilakukan manual dari atas."
+		"file_director_mandate":
+			title = "Rekam Medis Subjek 09"
+			desc = "Subjek 09 diidentifikasi sebagai Hendra, eks teknisi.\nReaksi ekstrem terhadap sorotan UV intensitas tinggi."
+		"file_bio_09":
+			title = "Sampel Biologis #09"
+			desc = "Bukti fisik eksperimen karantina PT. Karsa.\nUnggah seluruh temuan di Pos Keamanan atau keluar lewat lift."
+	return {
+		"id": file_id,
+		"name": title,
+		"category": "evidence",
+		"description": desc,
+	}
+
+
+static func make_keycard_item() -> Dictionary:
+	return {
+		"id": "quarantine_keycard",
+		"name": "Kartu Akses Karantina",
+		"category": "key_item",
+		"description": "Kartu magnetik keamanan tingkat 3.\nMembuka pintu Zona Karantina Subjek 09.",
+	}
+
+
+static func make_lift_override_item() -> Dictionary:
+	return {
+		"id": "lift_override",
+		"name": "Kunci Override Lift",
+		"category": "key_item",
+		"description": "Kunci darurat untuk memaksa operasi Lift Aman.\nGunakan pada panel Extract di lobi lift.",
+	}
+
+
+static func make_medkit_item() -> Dictionary:
+	return {
+		"id": "medkit",
+		"name": "Kotak P3K",
+		"category": "consumable",
+		"description": "Perlengkapan medis standar PT. Karsa.\nMemulihkan luka sedang selama 1.8 detik (+50 HP).",
+	}
+
+
+func add_inventory_item(item: Dictionary) -> bool:
+	if inventory.size() >= INVENTORY_SIZE:
+		return false
+	inventory.append(item.duplicate(true))
+	inventory_changed.emit(inventory)
+	return true
+
+
+func has_inventory_item(item_id: String) -> bool:
+	for it in inventory:
+		if str(it.get("id", "")) == item_id:
+			return true
+	return false
+
+
+func count_inventory_item(item_id: String) -> int:
+	var count := 0
+	for it in inventory:
+		if str(it.get("id", "")) == item_id:
+			count += 1
+	return count
+
+
+func count_inventory_category(category: String) -> int:
+	var count := 0
+	for it in inventory:
+		if str(it.get("category", "")) == category:
+			count += 1
+	return count
+
+
+func remove_inventory_item(item_id: String) -> bool:
+	for i in range(inventory.size()):
+		if str(inventory[i].get("id", "")) == item_id:
+			inventory.remove_at(i)
+			inventory_changed.emit(inventory)
+			return true
+	return false
+
+
+func clear_inventory() -> void:
+	inventory.clear()
+	inventory_changed.emit(inventory)
+
+
+func get_inventory_items() -> Array[Dictionary]:
+	return inventory.duplicate(true)
+
+
 func set_solo_injured(injured: bool) -> void:
 	var was_injured := solo_injured
 	solo_injured = injured
+	if not injured:
+		health = MAX_HEALTH
+	elif health >= MAX_HEALTH:
+		health = MAX_HEALTH - 35
 	if injured and not was_injured and _invulnerable_timer <= 0.0:
 		add_camera_trauma(0.35)
 
@@ -602,16 +784,14 @@ func _handle_flashlight_and_interact() -> void:
 			round_mgr.collect_story_file((target as StoryFile).file_id)
 		elif target is TransmissionTerminal and round_mgr != null:
 			round_mgr.start_transmission()
-		elif target is LootItem and carried_loot_name.is_empty():
-			(target as LootItem).try_pickup(self)
+		elif target is MedkitPickup:
+			(target as MedkitPickup).try_pickup(self)
 		elif target is LoreNote and round_mgr != null:
 			var note := target as LoreNote
 			var lvl := get_node_or_null("/root/Level")
 			if lvl != null and lvl.has_method("open_lore_note"):
 				lvl.open_lore_note(note)
 			round_mgr.collect_lore_note(note.note_id)
-		elif target is Node and (target as Node).name == &"LootDepositBox" and round_mgr != null:
-			round_mgr.deposit_loot()
 		elif target is CctvMonitor:
 			(target as CctvMonitor).next_channel()
 		elif target is Node and (target as Node).name == &"ExtractButton" and round_mgr != null:
@@ -672,39 +852,32 @@ func get_interact_prompt() -> String:
 	if target is QuestKeyItem:
 		return "[E] Ambil %s" % (target as QuestKeyItem).display_name
 	if target is StoryFile:
-		return "[E] Ambil %s (+250)" % (target as StoryFile).display_title
+		return "[E] Ambil %s" % (target as StoryFile).display_title
+	if target is MedkitPickup:
+		if inventory.size() >= INVENTORY_SIZE:
+			return "Tas penuh (%d/%d)" % [inventory.size(), INVENTORY_SIZE]
+		return "[E] Ambil Kotak P3K"
 	if target is TransmissionTerminal and round_mgr != null:
 		if round_mgr.transmission_complete:
 			return "Transmisi Bukti Selesai (100%)"
 		if round_mgr.transmission_active:
 			return "Mengunggah Bukti PROYEK B-04... %d%%" % roundi(round_mgr.transmission_progress * 100.0)
-		if round_mgr.evacuation_active and round_mgr.story_files_collected >= 1:
+		if round_mgr.evacuation_active and round_mgr.get_evidence_count() >= 1:
 			return "[E] Unggah Bukti PROYEK B-04 (8 detik)"
 		return "Terminal Transmisi Offline (Butuh Kunci Override & minimal 1 Berkas B-04)"
 	if target is CctvMonitor:
 		return "[E] Ganti Kamera CCTV (%s)" % (target as CctvMonitor).get_channel_name()
 	if target is SharedFlashlight and flashlight != null and not flashlight.is_held:
 		return "[E] Ambil Senter"
-	if target is LootItem:
-		var loot := target as LootItem
-		if not loot.is_carried:
-			if not carried_loot_name.is_empty():
-				return "Tangan penuh (setor loot dulu)"
-			var tag := " [BERAT]" if loot.is_heavy() else ""
-			return "[E] Ambil %s (+%d)%s" % [loot.loot_name, loot.score_value, tag]
 	if target is LoreNote:
 		var note := target as LoreNote
 		if round_mgr != null and not round_mgr.is_lore_collected(note.note_id):
-			return "[E] Baca Log Insiden (+%d Intel)" % note.intel_value
+			return "[E] Baca Log Insiden"
 		return "[E] Baca Ulang Log Insiden"
 	if target is Node:
 		var tname := (target as Node).name
 		if tname == &"ChargingDock" and flashlight != null and flashlight.is_held:
 			return "[E] Tahan: Isi Baterai"
-		if tname == &"LootDepositBox":
-			if not carried_loot_name.is_empty():
-				return "[E] Setor %s (+%d)" % [carried_loot_name, carried_loot_value]
-			return "Bawa loot ke sini untuk setor"
 		if tname == &"ExtractButton" and round_mgr != null:
 			if not round_mgr.can_extract_now():
 				return "Lift terkunci. Ambil Kunci Override di Zona Karantina"

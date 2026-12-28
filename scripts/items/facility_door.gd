@@ -136,7 +136,11 @@ func toggle(player: Character = null) -> void:
 				lvl.open_keypad_modal(self)
 			return
 		if requires_keycard:
-			if rm != null and rm.has_quarantine_keycard:
+			var has_card := (
+				(actor is Character and (actor as Character).has_inventory_item("quarantine_keycard"))
+				or (rm != null and rm.has_quarantine_keycard)
+			)
+			if has_card:
 				is_locked = false
 				is_open = true
 				_apply_door_state(true, false, false, false, false)

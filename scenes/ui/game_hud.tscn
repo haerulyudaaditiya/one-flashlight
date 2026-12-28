@@ -77,6 +77,35 @@ corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_subtitle"]
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_end_panel"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_charcoal_panel"]
+bg_color = Color(0.055, 0.057, 0.060, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.32, 0.33, 0.34, 0.72)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="Shader" id="Shader_end_vignette"]
+code = "shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(0.18, 0.02, 0.02, 0.85);
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	float dist = length(uv * vec2(1.1, 1.05));
+	float v = smoothstep(0.12, 0.82, dist);
+	COLOR = vec4(tint.rgb, tint.a * mix(0.45, 1.0, v));
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_end_vignette"]
+shader = SubResource("Shader_end_vignette")
+shader_parameter/tint = Color(0.22, 0.02, 0.02, 0.88)
+
 [node name="GameHUD" type="CanvasLayer"]
 layer = 5
 visible = false
@@ -507,6 +536,70 @@ max_value = 100.0
 value = 100.0
 show_percentage = false
 
+[node name="MedkitHintLabel" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -110.0
+offset_right = 180.0
+offset_bottom = -88.0
+grow_vertical = 0
+mouse_filter = 2
+modulate = Color(0.84, 0.84, 0.80, 0.90)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 14
+text = "[H] P3K: 0"
+
+[node name="HealProgressPanel" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -120.0
+offset_top = 72.0
+offset_right = 120.0
+offset_bottom = 114.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/HealProgressPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
+
+[node name="VBox" type="VBoxContainer" parent="Root/HealProgressPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="HealLabel" type="Label" parent="Root/HealProgressPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.86, 0.86, 0.82, 0.95)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+text = "Membalut luka..."
+
+[node name="HealBar" type="ProgressBar" parent="Root/HealProgressPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+max_value = 100.0
+value = 0.0
+show_percentage = false
+
 [node name="ControlsHint" type="Label" parent="Root"]
 visible = false
 layout_mode = 1
@@ -607,7 +700,7 @@ offset_bottom = 225.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/FacilityMapOverlay"]
 layout_mode = 2
@@ -625,7 +718,7 @@ theme_override_constants/separation = 6
 [node name="MapHeader" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-modulate = Color(0.55, 0.92, 0.98, 1)
+modulate = Color(0.78, 0.77, 0.73, 0.94)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 15
 text = "DENAH SUB-LEVEL B-04 // [M] TUTUP"
@@ -653,10 +746,10 @@ script = ExtResource("6_map_canvas")
 [node name="MapLegend" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/MapColumn"]
 layout_mode = 2
 mouse_filter = 2
-modulate = Color(0.76, 0.84, 0.90, 0.88)
+modulate = Color(0.64, 0.64, 0.62, 0.86)
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
-text = "LIFT: HIJAU | BREAKER: KUNING | CAS: CYAN | PINTASAN: MERAH/HIJAU | TX: BIRU"
+text = "TERKUNCI: MERAH | TERBUKA: HIJAU | BREAKER: KUNING | BUKTI: EMAS"
 
 [node name="NotesColumn" type="PanelContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow"]
 custom_minimum_size = Vector2(240, 0)
@@ -664,7 +757,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn"]
 layout_mode = 2
@@ -682,7 +775,7 @@ theme_override_constants/separation = 6
 [node name="NotesHeader" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-modulate = Color(0.96, 0.78, 0.30, 1)
+modulate = Color(0.82, 0.78, 0.66, 0.94)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 14
 text = "CATATAN DITEMUKAN"
@@ -1038,6 +1131,128 @@ modulate = Color(0.62, 0.66, 0.72, 0.85)
 theme_override_font_sizes/font_size = 13
 horizontal_alignment = 2
 text = "[SPACE] Lewati"
+[node name="InventoryOverlay" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.022, 0.025, 0.78)
+
+[node name="Center" type="CenterContainer" parent="Root/InventoryOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Root/InventoryOverlay/Center"]
+custom_minimum_size = Vector2(720, 390)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/InventoryOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="Root/InventoryOverlay/Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+modulate = Color(0.84, 0.82, 0.76, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 20
+text = "TAS PERLENGKAPAN // [TAB] TUTUP"
+
+[node name="SlotCountLabel" type="Label" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Header"]
+layout_mode = 2
+modulate = Color(0.68, 0.68, 0.64, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 16
+text = "0 / 8"
+
+[node name="Body" type="HBoxContainer" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="SlotGrid" type="GridContainer" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 4
+
+[node name="DetailPanel" type="PanelContainer" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ItemCategoryLabel" type="Label" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(0.62, 0.62, 0.60, 1)
+theme_override_font_sizes/font_size = 12
+text = "-"
+
+[node name="ItemTitleLabel" type="Label" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(0.90, 0.88, 0.82, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 19
+autowrap_mode = 3
+text = "Slot Kosong"
+
+[node name="ItemDescLabel" type="Label" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+modulate = Color(0.76, 0.76, 0.74, 0.94)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+text = "Pilih item untuk melihat detail."
+
+[node name="UseItemButton" type="Button" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox"]
+visible = false
+custom_minimum_size = Vector2(140, 36)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 15
+text = "Pakai"
+
+[node name="Footer" type="HBoxContainer" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox"]
+layout_mode = 2
+alignment = 2
+
+[node name="CloseInventoryButton" type="Button" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Footer"]
+custom_minimum_size = Vector2(160, 34)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+text = "[TAB] / [ESC] Tutup"
+
 [node name="EndRoundOverlay" type="ColorRect" parent="Root"]
 visible = false
 layout_mode = 1
@@ -1046,11 +1261,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.02, 0.02, 0.03, 0.82)
+color = Color(0.02, 0.015, 0.015, 0.72)
 
-[node name="EndStaticFX" type="ColorRect" parent="Root/EndRoundOverlay"]
-visible = false
-material = SubResource("ShaderMaterial_bodycam")
+[node name="EndVignette" type="ColorRect" parent="Root/EndRoundOverlay"]
+material = SubResource("ShaderMaterial_end_vignette")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -1068,85 +1282,73 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="EndPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center"]
-custom_minimum_size = Vector2(600, 330)
+custom_minimum_size = Vector2(620, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxEmpty_end_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
 
 [node name="VBox" type="VBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 18
 alignment = 1
-
-[node name="EndAccentBar" type="ColorRect" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 6)
-layout_mode = 2
-mouse_filter = 2
-color = Color(0.45, 0.88, 0.56, 1)
-
-[node name="EndSignalLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-layout_mode = 2
-modulate = Color(0.76, 0.86, 0.90, 0.92)
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 15
-horizontal_alignment = 1
-text = "LAPORAN AKHIR // SUB-LEVEL B-04"
 
 [node name="TitleLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 38
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 52
 horizontal_alignment = 1
-text = "KONTRAK TERPENUHI"
+text = "GAME OVER"
 
 [node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+modulate = Color(0.84, 0.82, 0.78, 0.92)
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 autowrap_mode = 3
-text = "Skor Evaluasi: 0  |  Peringkat: C\nBerkas B-04: 0 / 3\nWaktu Bertahan: 00:00"
-
-[node name="TitlesPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-visible = false
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_titles_panel")
-
-[node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 8
-
-[node name="TitlesLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin"]
-layout_mode = 2
-modulate = Color(1, 0.88, 0.56, 1)
-theme_override_font_sizes/font_size = 15
-horizontal_alignment = 1
-autowrap_mode = 3
-text = ""
+text = "Kegelapan Sub-Level B-04 menelan jejakmu."
 
 [node name="Buttons" type="HBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 28
 alignment = 1
 
 [node name="PlayAgainButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
-custom_minimum_size = Vector2(150, 44)
+custom_minimum_size = Vector2(150, 42)
 layout_mode = 2
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 text = "Main Lagi"
 
 [node name="MainMenuButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
-custom_minimum_size = Vector2(150, 44)
+custom_minimum_size = Vector2(150, 42)
 layout_mode = 2
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 text = "Menu Utama"
+
+[node name="EndFooterLabel" type="Label" parent="Root/EndRoundOverlay"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -240.0
+offset_top = -46.0
+offset_right = 240.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+modulate = Color(0.68, 0.68, 0.66, 0.78)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+text = "Skor: 0 | Waktu: 00:00"

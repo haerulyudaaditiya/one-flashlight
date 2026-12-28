@@ -34,6 +34,7 @@ const TRANSMISSION_DURATION: float = 8.0
 const TRANSMISSION_BONUS_SCORE: int = 500
 const EVACUATION_DURATION: float = 75.0
 const EVAC_STALKER_SPEED_MULT: float = 1.10
+const ENEMY_HIT_DAMAGE: int = 35
 const BASE_QUOTA_SCORE: int = 600
 const STORY_FILE_RADIO_MESSAGES: Array[String] = [
 	"Berkas 1/3: Subjek 09 adalah Hendra, eks teknisi B-04.",
@@ -77,9 +78,6 @@ func _physics_process(delta: float) -> void:
 			player_stats["flashlight_hold_time"] = float(player_stats["flashlight_hold_time"]) + delta
 
 	var player := _get_local_player()
-	if player != null and player.solo_injured and is_position_in_safe_zone(player.global_position):
-		player.set_solo_injured(false)
-
 	if transmission_active:
 		transmission_progress = minf(1.0, transmission_progress + delta / TRANSMISSION_DURATION)
 		_update_transmission_terminal()
@@ -98,7 +96,19 @@ func _physics_process(delta: float) -> void:
 
 
 func can_extract_now() -> bool:
-	return lift_override_collected or evacuation_active
+	var player := _get_local_player()
+	return (
+		evacuation_active or lift_override_collected or (player != null and player.has_inventory_item("lift_override"))
+	)
+
+
+func get_evidence_count() -> int:
+	var player := _get_local_player()
+	if player != null:
+		var inv_cnt := player.count_inventory_category("evidence")
+		if inv_cnt > 0:
+			return inv_cnt
+	return story_files_collected
 
 
 func get_heavy_noise_radius() -> float:
@@ -138,7 +148,6 @@ func start_new_round() -> void:
 
 	_reset_player_to_spawn()
 	_reset_facility_interactables()
-	_spawn_round_loot()
 	_spawn_or_reset_enemy()
 	var director := get_node_or_null("/root/Level/HorrorDirector") as HorrorDirector
 	if director != null:
@@ -201,6 +210,8 @@ func collect_quarantine_keycard(bypass_dist: bool = false) -> bool:
 	has_quarantine_keycard = true
 	current_act = maxi(current_act, 3)
 	current_score += KEYCARD_SCORE_VALUE
+	if player != null:
+		player.add_inventory_item(Character.make_keycard_item())
 	if item != null:
 		item.set_collected(true)
 	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
@@ -231,6 +242,8 @@ func collect_lift_override(bypass_dist: bool = false) -> bool:
 
 	lift_override_collected = true
 	current_score += LIFT_OVERRIDE_SCORE_VALUE
+	if player != null:
+		player.add_inventory_item(Character.make_lift_override_item())
 	if item != null:
 		item.set_collected(true)
 	if AudioManager != null:
@@ -262,7 +275,8 @@ func collect_story_file(file_id: String) -> void:
 		return
 
 	collected_story_file_ids.append(file_id)
-	story_files_collected = collected_story_file_ids.size()
+	player.add_inventory_item(Character.make_evidence_item(file_id, target_file.display_title))
+	story_files_collected = maxi(collected_story_file_ids.size(), player.count_inventory_category("evidence"))
 	current_score += STORY_FILE_SCORE_VALUE
 	if AudioManager != null:
 		AudioManager.play_sfx_3d(&"sfx_loot_pickup", target_file.global_position, 18.0, 0.04, 0.0)
@@ -293,7 +307,7 @@ func _start_evacuation() -> void:
 func start_transmission() -> void:
 	if round_state != RoundState.PLAYING:
 		return
-	if not evacuation_active or story_files_collected < 1 or transmission_active or transmission_complete:
+	if not evacuation_active or get_evidence_count() < 1 or transmission_active or transmission_complete:
 		return
 	var player := _get_local_player()
 	var term := (
@@ -333,7 +347,7 @@ func _update_transmission_terminal() -> void:
 	)
 	if term != null:
 		term.update_terminal_state(
-			evacuation_active and story_files_collected >= 1,
+			evacuation_active and get_evidence_count() >= 1,
 			transmission_active,
 			transmission_progress,
 			transmission_complete
@@ -725,13 +739,13 @@ func handle_player_hit_by_enemy(attacker_pos: Vector3 = Vector3.INF) -> void:
 
 	_ensure_stat_entry()
 	player_stats["times_downed"] = int(player_stats["times_downed"]) + 1
+	var remaining_hp := player.take_damage(ENEMY_HIT_DAMAGE)
 	damage_flash_requested.emit()
 	if AudioManager != null:
-		AudioManager.play_sfx_2d(&"sfx_stalker_jumpscare", 0.03, 0.0)
+		AudioManager.play_sfx_2d(&"sfx_stalker_jumpscare", 0.03, 0.0 if remaining_hp <= 0 else -4.0)
 
-	if not player.solo_injured:
-		player.apply_hit_knockback(attacker_pos, 2.5)
-		player.set_solo_injured(true)
+	if remaining_hp > 0:
+		player.apply_hit_knockback(attacker_pos, 2.0)
 		var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
 		if stalker != null:
 			stalker.force_retreat_from(player.global_position, ShyStalker.HIT1_STAGGER_DURATION)
@@ -819,6 +833,11 @@ func _reset_facility_interactables() -> void:
 	var override_key := interactables.get_node_or_null("LiftOverride") as QuestKeyItem
 	if override_key != null:
 		override_key.set_collected(false)
+	var medkits_root := interactables.get_node_or_null("Medkits")
+	if medkits_root != null:
+		for child in medkits_root.get_children():
+			if child.has_method("set_collected"):
+				child.call("set_collected", false)
 
 
 func is_round_ended() -> bool:
@@ -834,14 +853,7 @@ func _emit_round_state(score_increased: bool = false, prev_state: int = -1) -> v
 			if effective_prev != RoundState.PLAYING:
 				AudioManager.play_bgm(&"bgm_evac" if evacuation_active else &"bgm_facility", 0.8)
 			if score_increased:
-				var deposit_box := (
-					get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/LootDepositBox")
-					as Node3D
-				)
-				if deposit_box != null:
-					AudioManager.play_sfx_3d(&"sfx_loot_deposit", deposit_box.global_position, 24.0, 0.04, 0.0)
-				else:
-					AudioManager.play_sfx_2d(&"sfx_loot_deposit", 0.04, 0.0)
+				AudioManager.play_sfx_2d(&"sfx_loot_deposit", 0.04, 0.0)
 		elif round_state == RoundState.VICTORY and effective_prev != RoundState.VICTORY:
 			AudioManager.stop_bgm(0.6)
 			AudioManager.play_sfx_2d(&"sfx_victory", 0.0, 0.0)

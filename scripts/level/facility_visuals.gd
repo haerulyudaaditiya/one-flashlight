@@ -604,28 +604,6 @@ func _build_environmental_storytelling() -> void:
 				6
 			)
 
-	# LootDepositBox (inside Safe Lift)
-	var deposit := get_node_or_null("Markers/Interactables/LootDepositBox")
-	if deposit != null and deposit.get_node_or_null("ModelRoot") == null:
-		var bm := Node3D.new()
-		bm.name = "ModelRoot"
-		deposit.add_child(bm)
-		var dep_mesh := deposit.get_node_or_null("Mesh") as Node3D
-		if dep_mesh:
-			dep_mesh.visible = false
-		_place_gltf(
-			bm, "res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 1.35, Vector3(0.0, -0.55, 0.0)
-		)
-		_add_decor_box(
-			bm,
-			"IntakeGlowBar",
-			Vector3(0.68, 0.07, 0.08),
-			Vector3(0.0, 0.40, 0.62),
-			mat_chute_glow,
-			Vector3.ZERO,
-			false
-		)
-
 	# ChargingDock (Zone 3: Generator Room)
 	var dock := get_node_or_null("Markers/Interactables/ChargingDock")
 	if dock != null and dock.get_node_or_null("ModelRoot") == null:
