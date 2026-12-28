@@ -9,8 +9,7 @@ signal back_pressed
 @onready var bgm_value: Label = $Center/Panel/Margin/VBox/BgmRow/BgmValue
 @onready var sfx_slider: HSlider = $Center/Panel/Margin/VBox/SfxRow/SfxSlider
 @onready var sfx_value: Label = $Center/Panel/Margin/VBox/SfxRow/SfxValue
-@onready var sensitivity_slider: HSlider = $Center/Panel/Margin/VBox/SensitivityRow/SensitivitySlider
-@onready var sensitivity_value: Label = $Center/Panel/Margin/VBox/SensitivityRow/SensitivityValue
+@onready var sensitivity_option: OptionButton = $Center/Panel/Margin/VBox/SensitivityRow/SensitivityOption
 @onready var graphics_option: OptionButton = $Center/Panel/Margin/VBox/GraphicsRow/GraphicsOption
 @onready var brightness_slider: HSlider = $Center/Panel/Margin/VBox/BrightnessRow/BrightnessSlider
 @onready var brightness_value: Label = $Center/Panel/Margin/VBox/BrightnessRow/BrightnessValue
@@ -44,7 +43,8 @@ func sync_from_settings() -> void:
 	master_slider.set_value_no_signal(SettingsManager.master_volume)
 	bgm_slider.set_value_no_signal(SettingsManager.bgm_volume)
 	sfx_slider.set_value_no_signal(SettingsManager.sfx_volume)
-	sensitivity_slider.set_value_no_signal(SettingsManager.mouse_sensitivity)
+	if sensitivity_option:
+		sensitivity_option.select(SettingsManager.get_sensitivity_preset_index())
 	if graphics_option:
 		graphics_option.select(clampi(SettingsManager.graphics_quality, 0, 2))
 	if brightness_slider:
@@ -56,13 +56,17 @@ func sync_from_settings() -> void:
 	_update_labels()
 
 
+func _format_brightness_percent(value: float) -> String:
+	var base: float = SettingsManager.DEFAULT_BRIGHTNESS if SettingsManager != null else 1.35
+	return "%d%%" % roundi((value / base) * 100.0)
+
+
 func _update_labels() -> void:
 	master_value.text = "%d%%" % roundi(master_slider.value * 100.0)
 	bgm_value.text = "%d%%" % roundi(bgm_slider.value * 100.0)
 	sfx_value.text = "%d%%" % roundi(sfx_slider.value * 100.0)
-	sensitivity_value.text = "%.4f" % sensitivity_slider.value
 	if brightness_slider and brightness_value:
-		brightness_value.text = "%.2f" % brightness_slider.value
+		brightness_value.text = _format_brightness_percent(brightness_slider.value)
 
 
 func _on_master_slider_value_changed(value: float) -> void:
@@ -83,10 +87,9 @@ func _on_sfx_slider_value_changed(value: float) -> void:
 	sfx_value.text = "%d%%" % roundi(value * 100.0)
 
 
-func _on_sensitivity_slider_value_changed(value: float) -> void:
+func _on_sensitivity_option_item_selected(index: int) -> void:
 	if SettingsManager != null:
-		SettingsManager.set_mouse_sensitivity(value)
-	sensitivity_value.text = "%.4f" % value
+		SettingsManager.set_mouse_sensitivity_preset(index)
 
 
 func _on_graphics_option_item_selected(index: int) -> void:
@@ -98,7 +101,7 @@ func _on_brightness_slider_value_changed(value: float) -> void:
 	if SettingsManager != null:
 		SettingsManager.set_brightness(value)
 	if brightness_value:
-		brightness_value.text = "%.2f" % value
+		brightness_value.text = _format_brightness_percent(value)
 
 
 func _on_psx_filter_check_toggled(toggled_on: bool) -> void:

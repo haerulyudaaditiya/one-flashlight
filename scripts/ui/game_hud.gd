@@ -55,7 +55,14 @@ var lore_intel_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/
 @onready var map_hint_label: Label = get_node_or_null("Root/MapHintLabel") as Label
 @onready var facility_map_overlay: Control = get_node_or_null("Root/FacilityMapOverlay") as Control
 @onready var facility_map_canvas: FacilityMapCanvas = (
-	get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/FacilityMapCanvas") as FacilityMapCanvas
+	get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/MapContentRow/MapColumn/FacilityMapCanvas")
+	as FacilityMapCanvas
+)
+@onready var map_notes_label: Label = (
+	get_node_or_null(
+		"Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox/NotesScroll/NotesListLabel"
+	)
+	as Label
 )
 @onready var injured_vignette: ColorRect = get_node_or_null("Root/InjuredVignette") as ColorRect
 @onready var injured_warning_label: Label = get_node_or_null("Root/InjuredWarningLabel") as Label
@@ -257,7 +264,7 @@ func update_hud(
 		glitch_warning_label.visible = false
 
 	if score_label:
-		score_label.text = "SKOR: %d  |  BERKAS: %d/%d" % [score, story_files, story_files_total]
+		score_label.text = "BERKAS B-04: %d/%d" % [story_files, story_files_total]
 		score_label.modulate = Color(1.0, 0.36, 0.28, 1.0) if evac_active else Color(0.92, 0.95, 0.98, 1.0)
 	if score != _last_score_val or story_files != _last_files_val:
 		_last_score_val = score
@@ -397,7 +404,7 @@ func hide_radio_briefing() -> void:
 		radio_banner.modulate.a = 1.0
 
 
-func open_lore_note(title: String, loc: String, body: String, awarded_bonus: bool, intel_val: int = 50) -> void:
+func open_lore_note(title: String, loc: String, body: String, awarded_bonus: bool, _intel_val: int = 50) -> void:
 	if lore_modal == null:
 		return
 	if lore_location_label:
@@ -407,7 +414,7 @@ func open_lore_note(title: String, loc: String, body: String, awarded_bonus: boo
 	if lore_body_label:
 		lore_body_label.text = body
 	if lore_intel_label:
-		lore_intel_label.text = "+%d SKOR INTEL DITERIMA" % intel_val if awarded_bonus else "LOG SUDAH TERCATAT"
+		lore_intel_label.text = "CATATAN TERSIMPAN DI DENAH [M]" if awarded_bonus else "CATATAN SUDAH TERCATAT"
 		lore_intel_label.modulate = Color(0.45, 1.0, 0.58, 1.0) if awarded_bonus else Color(0.76, 0.80, 0.84, 1.0)
 	lore_modal.visible = true
 	if prompt_label:
@@ -425,6 +432,35 @@ func close_lore_note() -> void:
 
 func is_lore_modal_open() -> bool:
 	return lore_modal != null and lore_modal.visible
+
+
+static func compute_evaluation_grade(
+	score: int, is_victory: bool, story_files_collected: int, transmission_complete: bool
+) -> String:
+	if is_victory and (score >= 1500 or (transmission_complete and story_files_collected >= 3)):
+		return "S"
+	if is_victory and (score >= 1000 or story_files_collected >= 2 or transmission_complete):
+		return "A"
+	if (is_victory and score >= 500) or (not is_victory and score >= 700):
+		return "B"
+	return "C"
+
+
+func update_map_notes(entries: Array) -> void:
+	if map_notes_label == null:
+		return
+	var blocks: PackedStringArray = []
+	for item in entries:
+		if not (item is Dictionary):
+			continue
+		var d: Dictionary = item
+		if not bool(d.get("unlocked", false)):
+			continue
+		var loc := str(d.get("location", "-"))
+		var title := str(d.get("title", "CATATAN"))
+		var body := str(d.get("body", ""))
+		blocks.append("[%s]\n%s\n%s" % [loc, title, body])
+	map_notes_label.text = "Belum ada catatan ditemukan." if blocks.is_empty() else "\n\n".join(blocks)
 
 
 func show_end_round(
@@ -496,7 +532,7 @@ func show_end_round(
 		bg_panel_col = Color(0.09, 0.03, 0.035, 0.90)
 		overlay_tint = Color(0.05, 0.015, 0.018, 0.86)
 		signal_txt = "NO SIGNAL // KAMERA B-04 TERPUTUS"
-		title_txt = "HILANG KONTAK"
+		title_txt = "KONTAK TERPUTUS"
 		narrative = "Kru dinyatakan hilang di Sub-Level B-04. PT. Karsa menyegel lift dan menghentikan laporan insiden."
 
 	end_round_overlay.color = overlay_tint
@@ -525,9 +561,10 @@ func show_end_round(
 		end_title_label.modulate = Color(0.94, 0.98, 1.0, 1.0) if resolved == "transmission" else accent_col
 	if end_summary_label:
 		var tx_status := "TERKIRIM (100%)" if transmission_complete else "TIDAK DIKIRIM"
+		var grade := compute_evaluation_grade(score, is_victory, story_files_collected, transmission_complete)
 		end_summary_label.text = (
-			"%s\n\nSkor Akhir: %d\nBerkas B-04: %d / %d\nStatus Transmisi: %s\nWaktu Bertahan: %s"
-			% [narrative, score, story_files_collected, story_files_total, tx_status, _format_time(round_time)]
+			"%s\n\nSkor Evaluasi: %d  |  Peringkat: %s\nBerkas B-04: %d / %d\nStatus Transmisi: %s\nWaktu Bertahan: %s"
+			% [narrative, score, grade, story_files_collected, story_files_total, tx_status, _format_time(round_time)]
 		)
 	if titles_panel and titles_label:
 		if funny_titles.is_empty():
@@ -566,9 +603,9 @@ func trigger_damage_flash() -> void:
 		return
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
-	damage_flash.color = Color(0.85, 0.05, 0.05, 0.55)
+	damage_flash.color = Color(0.85, 0.05, 0.05, 0.68)
 	_flash_tween = create_tween()
-	_flash_tween.tween_property(damage_flash, "color:a", 0.0, 0.45)
+	_flash_tween.tween_property(damage_flash, "color:a", 0.0, 0.50)
 
 
 func set_proximity_terror(intensity: float) -> void:
@@ -580,7 +617,7 @@ func set_proximity_terror(intensity: float) -> void:
 		return
 	_terror_pulse_time += get_process_delta_time()
 	var pulse := 0.55 + 0.45 * sin(_terror_pulse_time * (5.2 + clamped * 4.5))
-	terror_vignette.color = Color(0.45, 0.02, 0.03, clamped * 0.22 * pulse)
+	terror_vignette.color = Color(0.45, 0.02, 0.03, clamped * 0.34 * pulse)
 
 
 func toggle_facility_map() -> bool:

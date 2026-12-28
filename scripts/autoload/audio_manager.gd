@@ -18,6 +18,7 @@ const SFX_NAMES: Array[StringName] = [
 	&"sfx_overcharge_blast",
 	&"sfx_footstep_normal",
 	&"sfx_footstep_heavy",
+	&"sfx_player_breath",
 	&"sfx_heartbeat",
 	&"sfx_radio_static",
 	&"sfx_evac_siren",

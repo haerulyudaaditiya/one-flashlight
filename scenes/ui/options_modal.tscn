@@ -74,13 +74,13 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 1.0
 step = 0.05
-value = 0.85
+value = 1.0
 
 [node name="MasterValue" type="Label" parent="Center/Panel/Margin/VBox/MasterRow"]
 custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "85%"
+text = "100%"
 horizontal_alignment = 2
 
 [node name="BgmRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
@@ -99,13 +99,13 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 1.0
 step = 0.05
-value = 0.7
+value = 1.0
 
 [node name="BgmValue" type="Label" parent="Center/Panel/Margin/VBox/BgmRow"]
 custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "70%"
+text = "100%"
 horizontal_alignment = 2
 
 [node name="SfxRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
@@ -124,13 +124,13 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 1.0
 step = 0.05
-value = 0.85
+value = 1.0
 
 [node name="SfxValue" type="Label" parent="Center/Panel/Margin/VBox/SfxRow"]
 custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "85%"
+text = "100%"
 horizontal_alignment = 2
 
 [node name="HSepMid1" type="HSeparator" parent="Center/Panel/Margin/VBox"]
@@ -146,21 +146,20 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Sensitivitas Mouse"
 
-[node name="SensitivitySlider" type="HSlider" parent="Center/Panel/Margin/VBox/SensitivityRow"]
+[node name="SensitivityOption" type="OptionButton" parent="Center/Panel/Margin/VBox/SensitivityRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 4
-min_value = 0.001
-max_value = 0.012
-step = 0.0005
-value = 0.004
-
-[node name="SensitivityValue" type="Label" parent="Center/Panel/Margin/VBox/SensitivityRow"]
-custom_minimum_size = Vector2(68, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "0.0040"
-horizontal_alignment = 2
+mouse_default_cursor_shape = 2
+selected = 1
+item_count = 4
+popup/item_0/text = "Rendah (0.6x)"
+popup/item_0/id = 0
+popup/item_1/text = "Sedang (1.0x)"
+popup/item_1/id = 1
+popup/item_2/text = "Tinggi (1.5x)"
+popup/item_2/id = 2
+popup/item_3/text = "Sangat Tinggi (2.0x)"
+popup/item_3/id = 3
 
 [node name="HSepMid2" type="HSeparator" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
@@ -211,7 +210,7 @@ value = 1.35
 custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "1.35"
+text = "100%"
 horizontal_alignment = 2
 
 [node name="PsxRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
@@ -229,7 +228,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_default_cursor_shape = 2
 button_pressed = true
-text = "Aktif (Grain Film & Vinyet)"
+text = "Aktif"
 
 [node name="FullscreenRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
@@ -261,7 +260,7 @@ text = "Kurangi Guncangan Kamera"
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_default_cursor_shape = 2
-text = "Aktif (Redam Bob & Guncangan)"
+text = "Aktif"
 
 [node name="HSepBot" type="HSeparator" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
@@ -288,7 +287,7 @@ text = "KEMBALI"
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/MasterRow/MasterSlider" to="." method="_on_master_slider_value_changed"]
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/BgmRow/BgmSlider" to="." method="_on_bgm_slider_value_changed"]
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/SfxRow/SfxSlider" to="." method="_on_sfx_slider_value_changed"]
-[connection signal="value_changed" from="Center/Panel/Margin/VBox/SensitivityRow/SensitivitySlider" to="." method="_on_sensitivity_slider_value_changed"]
+[connection signal="item_selected" from="Center/Panel/Margin/VBox/SensitivityRow/SensitivityOption" to="." method="_on_sensitivity_option_item_selected"]
 [connection signal="item_selected" from="Center/Panel/Margin/VBox/GraphicsRow/GraphicsOption" to="." method="_on_graphics_option_item_selected"]
 [connection signal="value_changed" from="Center/Panel/Margin/VBox/BrightnessRow/BrightnessSlider" to="." method="_on_brightness_slider_value_changed"]
 [connection signal="toggled" from="Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck" to="." method="_on_psx_filter_check_toggled"]

@@ -173,7 +173,7 @@ mouse_filter = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 15
 horizontal_alignment = 2
-text = "SKOR: 0  |  BERKAS: 0/3"
+text = "BERKAS B-04: 0/3"
 
 [node name="TimerLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
 visible = false
@@ -525,7 +525,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Overcharge | M: Denah | Tab: Dossier | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Overcharge | M: Denah | E: Interaksi"
 
 [node name="GlitchWarningLabel" type="Label" parent="Root"]
 visible = false
@@ -600,10 +600,10 @@ anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -440.0
-offset_top = -295.0
+offset_left = -700.0
+offset_top = -255.0
 offset_right = -20.0
-offset_bottom = 155.0
+offset_bottom = 225.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
@@ -630,20 +630,77 @@ theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 15
 text = "DENAH SUB-LEVEL B-04 // [M] TUTUP"
 
-[node name="FacilityMapCanvas" type="Control" parent="Root/FacilityMapOverlay/Margin/VBox"]
+[node name="MapContentRow" type="HBoxContainer" parent="Root/FacilityMapOverlay/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="MapColumn" type="VBoxContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow"]
+custom_minimum_size = Vector2(396, 0)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="FacilityMapCanvas" type="Control" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/MapColumn"]
 custom_minimum_size = Vector2(396, 370)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 script = ExtResource("6_map_canvas")
 
-[node name="MapLegend" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox"]
+[node name="MapLegend" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/MapColumn"]
 layout_mode = 2
 mouse_filter = 2
 modulate = Color(0.76, 0.84, 0.90, 0.88)
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
 text = "LIFT: HIJAU | BREAKER: KUNING | CAS: CYAN | PINTASAN: MERAH/HIJAU | TX: BIRU"
+
+[node name="NotesColumn" type="PanelContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow"]
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="NotesHeader" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.96, 0.78, 0.30, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 14
+text = "CATATAN DITEMUKAN"
+
+[node name="NotesScroll" type="ScrollContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+horizontal_scroll_mode = 0
+
+[node name="NotesListLabel" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox/NotesScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+modulate = Color(0.86, 0.90, 0.94, 0.92)
+theme_override_font_sizes/font_size = 12
+text = "Belum ada catatan ditemukan."
+autowrap_mode = 3
 
 [node name="DamageFlash" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -787,7 +844,7 @@ layout_mode = 2
 modulate = Color(0.45, 1, 0.58, 1)
 theme_override_font_sizes/font_size = 15
 horizontal_alignment = 1
-text = "+50 SKOR INTEL DITERIMA"
+text = "CATATAN TERSIMPAN DI DENAH [M]"
 
 [node name="LoreCloseButton" type="Button" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
 custom_minimum_size = Vector2(180, 38)
@@ -1053,7 +1110,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 17
 horizontal_alignment = 1
 autowrap_mode = 3
-text = "Skor Akhir: 0\nBerkas B-04: 0 / 3\nWaktu Bertahan: 00:00"
+text = "Skor Evaluasi: 0  |  Peringkat: C\nBerkas B-04: 0 / 3\nWaktu Bertahan: 00:00"
 
 [node name="TitlesPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 visible = false

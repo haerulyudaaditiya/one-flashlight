@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 const NORMAL_SPEED: float = 3.6
 const SPRINT_SPEED: float = 6.2
+const SPRINT_NOISE_RADIUS: float = 13.0
 const GROUND_ACCEL: float = 11.0
 const GROUND_DECEL: float = 14.0
 const AIR_ACCEL: float = 3.5
@@ -237,13 +238,22 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		var step_speed := Vector2(velocity.x, velocity.z).length()
 		if step_speed > 0.6:
-			var interval := (
-				0.65 if carrying_heavy_loot else (0.33 if (can_sprint and Input.is_action_pressed("shift")) else 0.48)
+			var is_sprinting_step := (
+				can_sprint
+				and not is_exhausted
+				and stamina > 0.0
+				and Input.is_action_pressed("shift")
+				and not carrying_heavy_loot
 			)
+			var interval := 0.65 if carrying_heavy_loot else (0.33 if is_sprinting_step else 0.48)
 			_footstep_timer += delta
 			if _footstep_timer >= interval:
 				_footstep_timer = 0.0
 				_play_footstep_sfx(carrying_heavy_loot)
+				if is_sprinting_step:
+					var rm_step := get_round_manager()
+					if rm_step != null:
+						rm_step.emit_noise(global_position, SPRINT_NOISE_RADIUS, 1)
 		else:
 			_footstep_timer = 0.25
 	else:
@@ -534,6 +544,8 @@ func apply_hit_knockback(from_pos: Vector3, invuln_sec: float = 2.5) -> void:
 		velocity.x = away.x * 5.8
 		velocity.z = away.z * 5.8
 		velocity.y = maxf(velocity.y, 1.8)
+	if _spring_arm_offset != null:
+		_spring_arm_offset.trigger_hit_roll_punch()
 	add_camera_trauma(0.35)
 
 

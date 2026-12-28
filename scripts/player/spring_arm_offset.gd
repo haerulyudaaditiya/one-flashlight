@@ -40,8 +40,10 @@ var _locker_base_yaw: float = 0.0
 
 var _jumpscare_active: bool = false
 var _jumpscare_timer: float = 0.0
+var _jumpscare_elapsed: float = 0.0
 var _jumpscare_target: Node3D = null
 var _jumpscare_light: OmniLight3D = null
+var _hit_roll_punch: float = 0.0
 
 @onready var _camera: Camera3D = _spring_arm.get_node_or_null("Camera3D") as Camera3D
 
@@ -112,10 +114,16 @@ func add_trauma(amount: float) -> void:
 	_trauma = clampf(_trauma + amount, 0.0, 1.0)
 
 
+func trigger_hit_roll_punch(dir: float = 0.0) -> void:
+	var sign_dir := dir if absf(dir) > 0.1 else (-1.0 if randf() < 0.5 else 1.0)
+	_hit_roll_punch = deg_to_rad(13.5) * sign_dir
+
+
 func start_jumpscare(target_node: Node3D, duration: float = 0.85) -> void:
 	_jumpscare_active = target_node != null
 	_jumpscare_target = target_node
 	_jumpscare_timer = maxf(0.1, duration)
+	_jumpscare_elapsed = 0.0
 	_trauma = 1.0
 	if _jumpscare_light != null:
 		_jumpscare_light.visible = _jumpscare_active
@@ -125,6 +133,8 @@ func stop_jumpscare() -> void:
 	_jumpscare_active = false
 	_jumpscare_target = null
 	_jumpscare_timer = 0.0
+	_jumpscare_elapsed = 0.0
+	_hit_roll_punch = 0.0
 	_trauma = 0.0
 	if _jumpscare_light != null:
 		_jumpscare_light.visible = false
@@ -195,6 +205,7 @@ func _process(delta: float) -> void:
 
 	var target_roll := -_last_feel_strafe * (0.036 if _last_feel_sprinting else 0.026) * shake_scale
 	_roll_angle = lerpf(_roll_angle, target_roll, minf(1.0, delta * 10.0))
+	_hit_roll_punch = lerpf(_hit_roll_punch, 0.0, minf(1.0, delta * 7.5))
 
 	var target_fov := first_person_fov
 	if _last_feel_heavy:
@@ -211,11 +222,14 @@ func _process(delta: float) -> void:
 	var shake_pitch := cos(_shake_time * 37.9) * 0.012 * shake_power
 
 	_camera.position = Vector3(breath_x + bob_x + shake_x, breath_y + bob_y + shake_y, 0.0)
-	_camera.rotation = Vector3(heavy_pitch_dip + shake_pitch, 0.0, _roll_angle + shake_roll)
+	_camera.rotation = Vector3(
+		heavy_pitch_dip + shake_pitch, 0.0, _roll_angle + shake_roll + _hit_roll_punch * shake_scale
+	)
 
 
 func _process_jumpscare(delta: float) -> void:
 	_jumpscare_timer -= delta
+	_jumpscare_elapsed += delta
 	if _jumpscare_timer <= 0.0 or _jumpscare_target == null or not is_instance_valid(_jumpscare_target):
 		stop_jumpscare()
 		return
@@ -237,22 +251,24 @@ func _process_jumpscare(delta: float) -> void:
 
 	var shake_scale := 0.2 if (SettingsManager != null and SettingsManager.reduce_camera_shake) else 1.0
 	var shake_offset := (
-		Vector3(sin(_shake_time * 83.0) * 0.055, cos(_shake_time * 71.0) * 0.048, sin(_shake_time * 67.0) * 0.030)
+		Vector3(sin(_shake_time * 83.0) * 0.065, cos(_shake_time * 71.0) * 0.056, sin(_shake_time * 67.0) * 0.036)
 		* shake_scale
 	)
-	var cam_pos := head_pos + to_player * 1.15 + Vector3(0.0, -0.04, 0.0) + shake_offset
+	var lunge_t := smoothstep(0.0, 1.0, clampf(_jumpscare_elapsed / 0.45, 0.0, 1.0))
+	var grab_dist := lerpf(1.60, 0.75, lunge_t)
+	var cam_pos := head_pos + to_player * grab_dist + Vector3(0.0, -0.04, 0.0) + shake_offset
 	_camera.global_position = cam_pos
 	if cam_pos.distance_squared_to(head_pos) > 0.0004:
 		_camera.look_at(head_pos, Vector3.UP)
-	_camera.rotate_object_local(Vector3.FORWARD, sin(_shake_time * 61.0) * deg_to_rad(6.5))
-	_camera.rotate_object_local(Vector3.RIGHT, cos(_shake_time * 57.0) * deg_to_rad(4.5))
-	_camera.fov = lerpf(_camera.fov, 60.0, minf(1.0, delta * 18.0))
+	_camera.rotate_object_local(Vector3.FORWARD, sin(_shake_time * 61.0) * deg_to_rad(7.5) * shake_scale)
+	_camera.rotate_object_local(Vector3.RIGHT, cos(_shake_time * 57.0) * deg_to_rad(5.0) * shake_scale)
+	_camera.fov = lerpf(_camera.fov, 56.0, minf(1.0, delta * 18.0))
 
 	if _jumpscare_light != null:
 		_jumpscare_light.visible = true
-		_jumpscare_light.light_color = Color(1.0, 0.14, 0.10, 1.0)
-		var pulse := 0.5 + 0.5 * sin(_shake_time * 75.0)
-		_jumpscare_light.light_energy = lerpf(1.8, 7.5, pulse)
+		_jumpscare_light.light_color = Color(1.0, 0.12, 0.08, 1.0)
+		var pulse := 0.5 + 0.5 * sin(_shake_time * 85.0)
+		_jumpscare_light.light_energy = lerpf(0.4, 9.0, pulse)
 
 
 func _unhandled_input(event: InputEvent) -> void:

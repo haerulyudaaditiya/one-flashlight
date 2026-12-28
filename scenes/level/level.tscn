@@ -14,10 +14,10 @@
 
 [sub_resource type="Environment" id="Environment_qb4jd"]
 background_mode = 1
-background_color = Color(0.04, 0.055, 0.075, 1)
+background_color = Color(0.025, 0.035, 0.05, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.46, 0.54, 0.64, 1)
-ambient_light_energy = 0.52
+ambient_light_energy = 0.34
 tonemap_mode = 2
 tonemap_exposure = 1.35
 tonemap_white = 6.0
@@ -28,7 +28,7 @@ ssr_fade_out = 2.0
 ssr_depth_tolerance = 0.25
 ssao_enabled = true
 ssao_radius = 1.2
-ssao_intensity = 0.85
+ssao_intensity = 1.1
 ssao_power = 1.5
 glow_enabled = true
 glow_intensity = 0.65
@@ -43,7 +43,7 @@ fog_light_energy = 0.65
 fog_density = 0.036
 fog_sky_affect = 0.0
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.010
+volumetric_fog_density = 0.014
 volumetric_fog_albedo = Color(0.55, 0.66, 0.78, 1)
 volumetric_fog_emission = Color(0.012, 0.018, 0.028, 1)
 volumetric_fog_emission_energy = 0.50
@@ -52,7 +52,7 @@ volumetric_fog_length = 38.0
 volumetric_fog_ambient_inject = 0.25
 adjustment_enabled = true
 adjustment_brightness = 1.03
-adjustment_contrast = 1.12
+adjustment_contrast = 1.18
 adjustment_saturation = 0.86
 
 [node name="Level" type="Node3D" unique_id=1359265925]
@@ -76,7 +76,7 @@ size = Vector3(60, 14, 64)
 interior = true
 ambient_mode = 2
 ambient_color = Color(0.28, 0.34, 0.42, 1)
-ambient_color_energy = 0.65
+ambient_color_energy = 0.48
 
 [node name="TunnelB05ReflectionProbe" type="ReflectionProbe" parent="Environment"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, -0.8, 34)

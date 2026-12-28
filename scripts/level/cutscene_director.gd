@@ -10,9 +10,11 @@ var _active_id: StringName = &""
 var _on_finished: Callable = Callable()
 var _tween: Tween = null
 var _stalker_tween: Tween = null
+var _letterbox_tween: Tween = null
 var _stalker_ref: Node3D = null
 var _facility_ref: Node = null
 var _camera: Camera3D = null
+var _reveal_light: OmniLight3D = null
 var _overlay: CanvasLayer = null
 var _top_bar: ColorRect = null
 var _bottom_bar: ColorRect = null
@@ -28,6 +30,15 @@ func _ready() -> void:
 	_camera.fov = 62.0
 	_camera.current = false
 	add_child(_camera)
+
+	_reveal_light = OmniLight3D.new()
+	_reveal_light.name = "RevealRimLight"
+	_reveal_light.visible = false
+	_reveal_light.shadow_enabled = false
+	_reveal_light.omni_range = 5.5
+	_reveal_light.light_energy = 0.85
+	_reveal_light.light_color = Color(0.76, 0.84, 0.96, 1.0)
+	_camera.add_child(_reveal_light)
 
 	_overlay = CanvasLayer.new()
 	_overlay.name = "CutsceneOverlay"
@@ -123,11 +134,34 @@ func _begin_cutscene(cid: StringName, stalker: Node3D, facility_map: Node, on_fi
 	_facility_ref = facility_map
 	if _overlay != null:
 		_overlay.visible = true
+	_animate_letterbox_in()
 	if _camera != null:
 		_camera.current = true
 
 
-func play_intro_cutscene(stalker: Node3D, facility_map: Node, on_finished: Callable) -> void:
+func _animate_letterbox_in() -> void:
+	if _letterbox_tween != null and _letterbox_tween.is_valid():
+		_letterbox_tween.kill()
+	if _top_bar == null or _bottom_bar == null:
+		return
+	_top_bar.offset_bottom = 0.0
+	_bottom_bar.offset_top = 0.0
+	_top_bar.modulate.a = 0.0
+	_bottom_bar.modulate.a = 0.0
+	_letterbox_tween = create_tween().set_parallel(true)
+	_letterbox_tween.tween_property(_top_bar, "offset_bottom", LETTERBOX_HEIGHT, 0.4).set_ease(Tween.EASE_OUT)
+	_letterbox_tween.tween_property(_bottom_bar, "offset_top", -LETTERBOX_HEIGHT, 0.4).set_ease(Tween.EASE_OUT)
+	_letterbox_tween.tween_property(_top_bar, "modulate:a", 1.0, 0.35)
+	_letterbox_tween.tween_property(_bottom_bar, "modulate:a", 1.0, 0.35)
+
+
+func play_intro_cutscene(
+	stalker: Node3D,
+	facility_map: Node,
+	on_finished: Callable,
+	from_xform: Transform3D = Transform3D.IDENTITY,
+	from_fov: float = 0.0
+) -> void:
 	if _headless_finish(&"intro", on_finished):
 		return
 	_begin_cutscene(&"intro", stalker, facility_map, on_finished)
@@ -137,40 +171,184 @@ func play_intro_cutscene(stalker: Node3D, facility_map: Node, on_finished: Calla
 		if _facility_ref.has_method("set_elevator_descent_flash"):
 			_facility_ref.call("set_elevator_descent_flash", true, 0.0)
 
-	_set_subtitle("04:18 WIB. SUB-LEVEL B-04.")
-	_apply_camera_shot(0.0, Vector3(-4.8, 2.4, 9.2), Vector3(-3.6, 2.0, 4.4), Vector3(-2.0, 1.6, -2.0))
+	var shot1_start := Vector3(-4.5, 3.0, 10.2)
+	var shot1_end := Vector3(-2.6, 2.1, 10.8)
+	var shot1_target := Vector3(0.0, 1.55, 12.6)
+	var has_blend := from_fov > 1.0 and _camera != null
 
+	_set_subtitle("04:18 WIB. SUB-LEVEL B-04.")
 	_tween = create_tween()
-	# Shot A (5.0s): Lobby and Security observation window
+
+	if has_blend:
+		_camera.global_transform = from_xform
+		_camera.fov = from_fov
+		var target_basis := Transform3D(Basis.IDENTITY, shot1_start).looking_at(shot1_target, Vector3.UP).basis
+		var target_xform := Transform3D(target_basis, shot1_start)
+		_tween.tween_method(
+			func(t: float) -> void:
+				if _camera == null:
+					return
+				var e := smoothstep(0.0, 1.0, t)
+				_camera.global_transform = from_xform.interpolate_with(target_xform, e)
+				_camera.fov = lerpf(from_fov, 62.0, e),
+			0.0,
+			1.0,
+			0.4
+		)
+	else:
+		if _camera != null:
+			_camera.fov = 62.0
+		_apply_camera_shot(0.0, shot1_start, shot1_end, shot1_target)
+
+	# Shot 1 (3.6s): Lobby Lift and dim elevator gate
+	_tween.tween_method(_apply_camera_shot.bind(shot1_start, shot1_end, shot1_target), 0.0, 1.0, 3.6)
+
+	# Shot 2 (3.8s): Outside Pos Keamanan glass & active CCTV monitor
+	_tween.tween_callback(func() -> void: _set_subtitle("Pos Keamanan terkunci. Monitor CCTV masih aktif."))
 	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(-4.8, 2.4, 9.2), Vector3(-3.6, 2.0, 4.4), Vector3(-2.0, 1.6, -2.0)),
+		_apply_camera_shot.bind(Vector3(0.6, 2.0, 0.5), Vector3(-0.8, 1.8, -2.2), Vector3(-6.0, 1.5, -2.5)),
 		0.0,
 		1.0,
-		5.0
+		3.8
 	)
-	# Shot B (5.5s): Dark Spine corridor toward Quarantine
-	_tween.tween_callback(_play_sfx_2d.bind(&"sfx_pipe_knock", 0.05, -2.0, 1.0))
+
+	# Shot 3 (4.0s): Generator room & flickering dead power panel
+	_tween.tween_callback(
+		func() -> void:
+			_set_subtitle("Daya sektor padam. Panel utama mati.")
+			_play_sfx_2d(&"sfx_radio_static", 0.04, -10.0, 0.92)
+	)
 	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(0.0, 2.2, 4.0), Vector3(0.0, 1.9, -12.0), Vector3(0.0, 1.5, -20.0)),
+		_apply_camera_shot.bind(Vector3(-15.5, 2.4, 5.2), Vector3(-19.8, 1.85, 2.6), Vector3(-23.6, 1.55, 2.0)),
 		0.0,
 		1.0,
-		5.5
+		4.0
 	)
-	# Shot C (5.5s): Quarantine cracked glass with Subjek 09 silhouette passing behind
+
+	# Shot 4 (4.2s): Dark misty Spine corridor
+	_tween.tween_callback(
+		func() -> void:
+			_set_subtitle("Sinyal tim shift sebelumnya terputus.")
+			_play_sfx_2d(&"sfx_pipe_knock", 0.05, -2.0, 1.0)
+	)
+	_tween.tween_method(
+		_apply_camera_shot.bind(Vector3(0.0, 2.1, 1.5), Vector3(0.0, 1.85, -13.5), Vector3(0.0, 1.55, -21.0)),
+		0.0,
+		1.0,
+		4.2
+	)
+
+	# Shot 5 (4.4s): Cracked Quarantine cell glass with Subjek 09 silhouette passing
 	_tween.tween_callback(_begin_intro_shot_c)
 	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(5.8, 2.0, -24.0), Vector3(4.4, 1.65, -26.0), Vector3(0.0, 1.5, -28.0)),
+		_apply_camera_shot.bind(Vector3(5.4, 2.0, -23.4), Vector3(4.0, 1.65, -25.4), Vector3(0.0, 1.5, -28.0)),
 		0.0,
 		1.0,
-		5.5
+		4.4
 	)
-	# Shot D (5.0s): Inside descending Safe Lift
+
+	# Shot 6 (3.8s): Inside descending Safe Lift -> handoff to Player.Camera3D
 	_tween.tween_callback(_begin_intro_shot_d)
 	_tween.tween_method(
-		_apply_camera_shot.bind(Vector3(0.0, 1.65, 15.8), Vector3(0.0, 1.55, 15.2), Vector3(0.0, 1.4, 12.0)),
+		_apply_camera_shot.bind(Vector3(0.0, 1.68, 15.8), Vector3(0.0, 1.55, 15.0), Vector3(0.0, 1.25, 12.8)),
 		0.0,
 		1.0,
-		5.0
+		3.5
+	)
+	_tween.tween_callback(func() -> void: _play_sfx_2d(&"sfx_elevator_ding", 0.0, -1.5, 1.0))
+	_tween.tween_interval(0.3)
+	_tween.tween_callback(func() -> void: _complete_cutscene(true))
+
+
+func play_first_encounter_cutscene(stalker: Node3D, player: Node3D, on_finished: Callable) -> void:
+	if _headless_finish(&"first_encounter", on_finished):
+		return
+	_begin_cutscene(&"first_encounter", stalker, null, on_finished)
+	_set_subtitle("")
+	if _reveal_light != null:
+		_reveal_light.visible = true
+
+	var head_pos := Vector3(0.0, 1.72, 0.0)
+	var base_pos := Vector3.ZERO
+	if is_instance_valid(stalker):
+		base_pos = stalker.global_position
+		head_pos = (
+			stalker.call("get_head_global_position")
+			if stalker.has_method("get_head_global_position")
+			else (base_pos + Vector3(0.0, 1.72, 0.0))
+		)
+
+	var p_pos := player.global_position if is_instance_valid(player) else (base_pos + Vector3(0.0, 0.0, 2.8))
+	var to_player := Vector3(p_pos.x - base_pos.x, 0.0, p_pos.z - base_pos.z)
+	if to_player.length_squared() < 0.001:
+		to_player = Vector3(0.0, 0.0, 1.0)
+	var horiz_dist := to_player.length()
+	var dir_to_p := to_player / horiz_dist
+
+	var max_cam_dist := clampf(horiz_dist * 0.85, 1.45, 3.4)
+	if is_instance_valid(stalker) and stalker.get_world_3d() != null:
+		var space := stalker.get_world_3d().direct_space_state
+		if space != null:
+			var ray_q := PhysicsRayQueryParameters3D.create(
+				head_pos, head_pos + dir_to_p * (max_cam_dist + 0.35) + Vector3(0.0, -0.08, 0.0)
+			)
+			ray_q.collision_mask = 2
+			ray_q.collide_with_areas = false
+			var hit := space.intersect_ray(ray_q)
+			if not hit.is_empty():
+				var hit_dist := head_pos.distance_to(hit["position"])
+				max_cam_dist = clampf(hit_dist - 0.35, 1.15, max_cam_dist)
+
+	var cam_start := head_pos + dir_to_p * max_cam_dist + Vector3(0.0, -0.10, 0.0)
+	var end_dist := clampf(max_cam_dist * 0.66, 1.15, 2.15)
+	var cam_end := head_pos + dir_to_p * end_dist + Vector3(0.0, -0.04, 0.0)
+	var facing_yaw := atan2(-dir_to_p.x, -dir_to_p.z)
+
+	if is_instance_valid(stalker):
+		if stalker.has_method("set_scripted_event"):
+			stalker.call("set_scripted_event", true, &"idle")
+		stalker.rotation.y = facing_yaw + 0.75
+		if _stalker_tween != null and _stalker_tween.is_valid():
+			_stalker_tween.kill()
+		_stalker_tween = create_tween()
+		_stalker_tween.tween_property(stalker, "rotation:y", facing_yaw, 1.1).set_trans(Tween.TRANS_SINE).set_ease(
+			Tween.EASE_OUT
+		)
+
+	if _camera != null:
+		_camera.fov = 56.0
+	_apply_camera_shot(0.0, cam_start, cam_end, head_pos)
+
+	_tween = create_tween()
+	_tween.tween_method(
+		func(t: float) -> void:
+			if _camera == null:
+				return
+			_apply_camera_shot(t, cam_start, cam_end, head_pos)
+			_camera.fov = lerpf(56.0, 51.0, t),
+		0.0,
+		1.0,
+		1.1
+	)
+	_tween.tween_callback(
+		func() -> void:
+			if is_instance_valid(_stalker_ref) and _stalker_ref.has_method("set_scripted_event"):
+				_stalker_ref.call("set_scripted_event", true, &"attack")
+			_play_sfx_2d(&"sfx_stalker_alert", 0.04, 2.0, 0.90)
+			_play_sfx_2d(&"sfx_stalker_jumpscare", 0.02, -7.0, 0.95)
+	)
+	_tween.tween_method(
+		func(t: float) -> void:
+			if _camera == null:
+				return
+			var shake_scale := 0.2 if (SettingsManager != null and SettingsManager.reduce_camera_shake) else 1.0
+			var jitter := Vector3(sin(t * 72.0) * 0.032, cos(t * 61.0) * 0.026, 0.0) * shake_scale * (1.0 - t * 0.45)
+			_camera.global_position = cam_end + jitter
+			_camera.look_at(head_pos, Vector3.UP)
+			_camera.fov = lerpf(51.0, 48.0, t),
+		0.0,
+		1.0,
+		2.1
 	)
 	_tween.tween_callback(func() -> void: _complete_cutscene(true))
 
@@ -302,7 +480,7 @@ func play_escape_ending_cutscene(transmission_complete: bool, facility_map: Node
 
 
 func _begin_intro_shot_c() -> void:
-	_set_subtitle("Sinyal tim sebelumnya terputus.")
+	_set_subtitle("Anomali terdeteksi di Zona Karantina.")
 	_play_sfx_2d(&"sfx_stalker_idle", 0.04, -1.5, 0.85)
 	if is_instance_valid(_stalker_ref):
 		if _stalker_ref.has_method("set_scripted_event"):
@@ -312,7 +490,7 @@ func _begin_intro_shot_c() -> void:
 		if _stalker_tween != null and _stalker_tween.is_valid():
 			_stalker_tween.kill()
 		_stalker_tween = create_tween()
-		_stalker_tween.tween_property(_stalker_ref, "global_position", Vector3(1.8, 0.1, -28.0), 4.6)
+		_stalker_tween.tween_property(_stalker_ref, "global_position", Vector3(1.8, 0.1, -28.0), 4.0)
 
 
 func _begin_intro_shot_d() -> void:
@@ -357,6 +535,11 @@ func _complete_cutscene(invoke_callback: bool) -> void:
 	if _stalker_tween != null and _stalker_tween.is_valid():
 		_stalker_tween.kill()
 	_stalker_tween = null
+	if _letterbox_tween != null and _letterbox_tween.is_valid():
+		_letterbox_tween.kill()
+	_letterbox_tween = null
+	if _reveal_light != null:
+		_reveal_light.visible = false
 	if is_instance_valid(_stalker_ref):
 		if _stalker_ref.has_method("set_scripted_event"):
 			_stalker_ref.call("set_scripted_event", false)
@@ -366,6 +549,7 @@ func _complete_cutscene(invoke_callback: bool) -> void:
 		_overlay.visible = false
 	_set_subtitle("")
 	if _camera != null:
+		_camera.fov = 62.0
 		_camera.current = false
 	var cid := _active_id
 	var cb := _on_finished
