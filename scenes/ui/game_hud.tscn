@@ -465,28 +465,6 @@ max_value = 100.0
 value = 100.0
 show_percentage = false
 
-[node name="GadgetRow" type="HBoxContainer" parent="Root/BatteryPanel/Margin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 10
-
-[node name="FlareLabel" type="Label" parent="Root/BatteryPanel/Margin/VBox/GadgetRow"]
-layout_mode = 2
-mouse_filter = 2
-modulate = Color(0.5, 1, 0.62, 0.9)
-theme_override_font_sizes/font_size = 13
-text = "[F] Flare: 0"
-
-[node name="RadarLabel" type="Label" parent="Root/BatteryPanel/Margin/VBox/GadgetRow"]
-visible = false
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-modulate = Color(1, 0.84, 0.32, 0.95)
-theme_override_font_sizes/font_size = 13
-horizontal_alignment = 2
-text = "RADAR: -"
-
 [node name="ControlsHint" type="Label" parent="Root"]
 layout_mode = 1
 anchors_preset = 3
@@ -504,7 +482,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Flare | Q: Panik | M: Denah | Tab: Dossier | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tepuk | G: Overcharge | M: Denah | Tab: Dossier | E: Interaksi"
 
 [node name="GlitchWarningLabel" type="Label" parent="Root"]
 visible = false
@@ -527,15 +505,6 @@ theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 22
 horizontal_alignment = 1
 text = "SENTER KEDIP! TEKAN [R] TAMPAR!"
-
-[node name="PanicPingLayer" type="Control" parent="Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
 
 [node name="TerrorVignette" type="ColorRect" parent="Root"]
 layout_mode = 1

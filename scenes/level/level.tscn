@@ -3,10 +3,8 @@
 [ext_resource type="Script" uid="uid://d0dgljwwl463n" path="res://scripts/level/level.gd" id="1_e1sh7"]
 [ext_resource type="PackedScene" uid="uid://cffjduipbb3s5" path="res://scenes/level/player.tscn" id="1_uvcbi"]
 [ext_resource type="PackedScene" path="res://scenes/level/facility_map.tscn" id="2_facility"]
-[ext_resource type="PackedScene" uid="uid://ccencq0lcd3ph" path="res://scenes/ui/multiplayer_chat_ui.tscn" id="5_x9g3h"]
 [ext_resource type="PackedScene" uid="uid://bx7mq8t8hjn7q" path="res://scenes/ui/main_menu_ui.tscn" id="6_x9g3h"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu_ui.tscn" id="8_pause"]
-[ext_resource type="PackedScene" path="res://scenes/ui/player_list_ui.tscn" id="9_player_list"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_hud.tscn" id="10_game_hud"]
 [ext_resource type="Script" path="res://scripts/level/round_manager.gd" id="11_round_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/psx_post_fx.tscn" id="12_psx_fx"]
@@ -60,16 +58,6 @@ adjustment_saturation = 0.86
 script = ExtResource("1_e1sh7")
 player_scene = ExtResource("1_uvcbi")
 
-[node name="ItemMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=150451317]
-unique_name_in_owner = true
-_spawnable_scenes = PackedStringArray("res://scenes/items/shared_flashlight.tscn", "res://scenes/items/loot_item.tscn", "res://scenes/items/glowstick_flare.tscn")
-spawn_path = NodePath("../Environment/ItemContainer")
-
-[node name="EnemyMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=150451318]
-unique_name_in_owner = true
-_spawnable_scenes = PackedStringArray("res://scenes/enemies/shy_stalker.tscn", "res://scenes/enemies/gremlin.tscn")
-spawn_path = NodePath("../Environment/EnemyContainer")
-
 [node name="Environment" type="Node3D" parent="." unique_id=523076069]
 unique_name_in_owner = true
 
@@ -94,13 +82,6 @@ ambient_color_energy = 0.65
 [node name="PlayersContainer" type="Node3D" parent="." unique_id=1732952398 groups=["Players"]]
 
 [node name="MainMenuUI" parent="." unique_id=2006763256 instance=ExtResource("6_x9g3h")]
-visible = false
-
-[node name="MultiplayerChatUI" parent="." unique_id=1655363280 instance=ExtResource("5_x9g3h")]
-visible = false
-anchors_preset = -1
-
-[node name="PlayerListUI" parent="." unique_id=517544055 instance=ExtResource("9_player_list")]
 visible = false
 
 [node name="PauseMenuUI" parent="." unique_id=358154633 instance=ExtResource("8_pause")]

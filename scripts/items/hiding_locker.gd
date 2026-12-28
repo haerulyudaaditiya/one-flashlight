@@ -4,7 +4,7 @@ extends Node3D
 @export var locker_id: String = "locker_hallway"
 @export var area_name: String = "Lorong Utama"
 
-var occupant_peer_id: int = 0
+var is_occupied: bool = false
 var entered_seen_by_enemy: bool = false
 
 var _door_tween: Tween = null
@@ -13,10 +13,6 @@ var _door_tween: Tween = null
 @onready var door_pivot: Node3D = $DoorPivot
 @onready var camera_anchor: Marker3D = $CameraAnchor
 @onready var exit_point: Marker3D = $ExitPoint
-
-
-func _enter_tree() -> void:
-	set_multiplayer_authority(1)
 
 
 func _ready() -> void:
@@ -48,44 +44,29 @@ func get_peek_yaw() -> float:
 
 
 func reset_for_new_round() -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
-	occupant_peer_id = 0
+	is_occupied = false
 	entered_seen_by_enemy = false
-	if multiplayer.has_multiplayer_peer():
-		_sync_occupant.rpc(0, true)
-	else:
-		_sync_occupant(0, true)
+	_animate_door(true)
 
 
-func sync_to_peer(peer_id: int) -> void:
-	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
-		return
-	_sync_occupant.rpc_id(peer_id, occupant_peer_id, true)
-
-
-@rpc("any_peer", "call_local", "reliable")
-func request_toggle_hide() -> void:
-	if not multiplayer.is_server():
-		return
+func toggle_hide(player: Character = null) -> void:
 	var rm := _get_round_manager()
 	if rm != null and rm.round_state != RoundManager.RoundState.PLAYING:
 		return
-	var sender_id := _resolve_sender_id()
-	var player := _get_player_by_id(sender_id)
-	if player == null or player.is_downed:
+	var actor := player if player != null else _get_local_player()
+	if actor == null or actor.is_downed:
 		return
 
-	if occupant_peer_id == sender_id:
-		occupant_peer_id = 0
+	if is_occupied and actor.hiding_locker_id == locker_id:
+		is_occupied = false
 		entered_seen_by_enemy = false
-		_sync_occupant.rpc(0, false)
-		player.sync_hiding_state.rpc("", get_exit_position(), Vector3.ZERO, 0.0)
+		_animate_door(false)
+		actor.set_hiding_state("", get_exit_position(), Vector3.ZERO, 0.0)
 		return
 
-	if occupant_peer_id != 0 or player.is_hiding:
+	if is_occupied or actor.is_hiding:
 		return
-	if player.global_position.distance_to(global_position) > 3.2:
+	if actor.global_position.distance_to(global_position) > 3.2:
 		return
 
 	var stalker := _get_stalker()
@@ -93,37 +74,27 @@ func request_toggle_hide() -> void:
 		stalker != null
 		and stalker.current_state != ShyStalker.AIState.STUNNED_SHY
 		and stalker.current_state != ShyStalker.AIState.RETREAT
-		and stalker.global_position.distance_to(player.global_position) < 4.0
-		and stalker._has_line_of_sight(player)
+		and stalker.global_position.distance_to(actor.global_position) < 4.0
+		and stalker._has_line_of_sight(actor)
 	)
-	occupant_peer_id = sender_id
-	_sync_occupant.rpc(sender_id, false)
-	player.sync_hiding_state.rpc(locker_id, get_exit_position(), get_camera_anchor_position(), get_peek_yaw())
+	is_occupied = true
+	_animate_door(false)
+	actor.set_hiding_state(locker_id, get_exit_position(), get_camera_anchor_position(), get_peek_yaw())
 
 
-func force_release_peer(peer_id: int, teleport_to_exit: bool = true) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+func force_release(teleport_to_exit: bool = true) -> void:
+	if not is_occupied:
 		return
-	if occupant_peer_id != peer_id:
-		return
-	occupant_peer_id = 0
+	is_occupied = false
 	entered_seen_by_enemy = false
-	if multiplayer.has_multiplayer_peer():
-		_sync_occupant.rpc(0, false)
-	else:
-		_sync_occupant(0, false)
+	_animate_door(false)
 	if teleport_to_exit:
-		var player := _get_player_by_id(peer_id)
-		if player != null:
-			if multiplayer.has_multiplayer_peer():
-				player.sync_hiding_state.rpc("", get_exit_position(), Vector3.ZERO, 0.0)
-			else:
-				player.sync_hiding_state("", get_exit_position(), Vector3.ZERO, 0.0)
+		var actor := _get_local_player()
+		if actor != null and actor.hiding_locker_id == locker_id:
+			actor.set_hiding_state("", get_exit_position(), Vector3.ZERO, 0.0)
 
 
-@rpc("authority", "call_local", "reliable")
-func _sync_occupant(peer_id: int, instant: bool) -> void:
-	occupant_peer_id = peer_id
+func _animate_door(instant: bool) -> void:
 	if instant or door_pivot == null:
 		if door_pivot != null:
 			door_pivot.rotation_degrees.y = 0.0
@@ -141,13 +112,6 @@ func _sync_occupant(peer_id: int, instant: bool) -> void:
 	)
 
 
-func _resolve_sender_id() -> int:
-	var sender := multiplayer.get_remote_sender_id()
-	if sender == 0 and multiplayer.is_server():
-		return multiplayer.get_unique_id()
-	return sender
-
-
 func _get_round_manager() -> RoundManager:
 	return get_node_or_null("/root/Level/RoundManager") as RoundManager
 
@@ -156,8 +120,8 @@ func _get_stalker() -> ShyStalker:
 	return get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
 
 
-func _get_player_by_id(peer_id: int) -> Character:
+func _get_local_player() -> Character:
 	var pc := get_node_or_null("/root/Level/PlayersContainer")
-	if pc == null:
+	if pc == null or pc.get_child_count() == 0:
 		return null
-	return pc.get_node_or_null(str(peer_id)) as Character
+	return pc.get_child(0) as Character

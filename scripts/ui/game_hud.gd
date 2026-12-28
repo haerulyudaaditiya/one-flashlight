@@ -21,8 +21,6 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var timer_label: Label = $Root/ScorePanel/Margin/VBox/TimerLabel
 @onready var carry_label: Label = $Root/ScorePanel/Margin/VBox/CarryLabel
 @onready var intel_label: Label = get_node_or_null("Root/ScorePanel/Margin/VBox/IntelLabel") as Label
-@onready var flare_label: Label = get_node_or_null("Root/BatteryPanel/Margin/VBox/GadgetRow/FlareLabel") as Label
-@onready var radar_label: Label = get_node_or_null("Root/BatteryPanel/Margin/VBox/GadgetRow/RadarLabel") as Label
 @onready var radio_banner: Control = get_node_or_null("Root/RadioBanner") as Control
 @onready var radio_body: Label = get_node_or_null("Root/RadioBanner/Margin/VBox/RadioBody") as Label
 @onready var lore_modal: ColorRect = get_node_or_null("Root/LoreModal") as ColorRect
@@ -94,7 +92,6 @@ var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/V
 @onready var crosshair: Control = get_node_or_null("Root/Crosshair") as Control
 @onready var controls_hint: Control = get_node_or_null("Root/ControlsHint") as Control
 @onready var glitch_warning_label: Label = get_node_or_null("Root/GlitchWarningLabel") as Label
-@onready var panic_ping_layer: Control = get_node_or_null("Root/PanicPingLayer") as Control
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
 @onready var end_static_fx: ColorRect = get_node_or_null("Root/EndRoundOverlay/EndStaticFX") as ColorRect
 @onready var end_panel: PanelContainer = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel") as PanelContainer
@@ -124,7 +121,6 @@ var _terror_pulse_time: float = 0.0
 var _injured_pulse_time: float = 0.0
 var _glitch_pulse_time: float = 0.0
 var _jumpscare_mode: bool = false
-var _active_pings: Array[Dictionary] = []
 var _dossier_entries: Array = []
 var _selected_dossier_index: int = 0
 
@@ -175,12 +171,6 @@ func update_hud(
 	needs_slap: bool = false,
 	stamina: float = 100.0,
 	is_exhausted: bool = false,
-	_shift_num: int = 1,
-	_max_shifts: int = 3,
-	_credits: int = 0,
-	flares: int = 0,
-	has_radar: bool = false,
-	radar_dist: float = -1.0,
 	is_overheated: bool = false,
 	current_act: int = 1,
 	story_files: int = 0,
@@ -213,19 +203,6 @@ func update_hud(
 				tx_label.modulate = Color(0.36, 1.0, 0.78, 1.0) if tx_complete else Color(0.42, 0.92, 1.0, 1.0)
 			if tx_bar:
 				tx_bar.value = float(pct)
-	if flare_label:
-		flare_label.text = "[F] Flare: %d" % flares
-		flare_label.modulate = Color(0.5, 1.0, 0.62, 1.0) if flares > 0 else Color(0.56, 0.60, 0.65, 0.72)
-	if radar_label:
-		radar_label.visible = has_radar
-		if has_radar:
-			if radar_dist >= 0.0:
-				radar_label.text = "RADAR: %.1fm" % radar_dist
-				var rp := 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.015)
-				radar_label.modulate = Color(1.0, 0.84, 0.25, rp)
-			else:
-				radar_label.text = "RADAR: JAUH"
-				radar_label.modulate = Color(0.65, 0.76, 0.82, 0.8)
 	if stamina_bar:
 		var clamped_stam := clampf(stamina, 0.0, 100.0)
 		var show_stam := clamped_stam < 99.5 or is_exhausted
@@ -436,99 +413,6 @@ func is_lore_modal_open() -> bool:
 	return lore_modal != null and lore_modal.visible
 
 
-func add_panic_ping(peer_id: int, nick: String, world_pos: Vector3, duration: float = 5.0) -> void:
-	if panic_ping_layer == null:
-		return
-	for existing in _active_pings:
-		if int(existing["peer_id"]) == peer_id:
-			existing["nick"] = nick
-			existing["world_pos"] = world_pos + Vector3(0.0, 1.85, 0.0)
-			existing["time_left"] = duration
-			return
-	var badge := Label.new()
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_font_size_override("font_size", 15)
-	badge.add_theme_constant_override("outline_size", 5)
-	badge.modulate = Color(1.0, 0.34, 0.22, 1.0)
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.text = "[!] TOLONG!\n%s" % nick
-	panic_ping_layer.add_child(badge)
-	(
-		_active_pings
-		. append(
-			{
-				"peer_id": peer_id,
-				"nick": nick,
-				"world_pos": world_pos + Vector3(0.0, 1.85, 0.0),
-				"time_left": duration,
-				"node": badge,
-			}
-		)
-	)
-
-
-func update_panic_pings(delta: float, camera: Camera3D, viewer_pos: Vector3) -> void:
-	if panic_ping_layer == null or _active_pings.is_empty():
-		return
-	var vp_size := get_viewport().get_visible_rect().size
-	var pad := 44.0
-	var i := _active_pings.size() - 1
-	while i >= 0:
-		var entry: Dictionary = _active_pings[i]
-		var left := float(entry["time_left"]) - delta
-		entry["time_left"] = left
-		var badge := entry["node"] as Label
-		if left <= 0.0 or badge == null:
-			if badge != null:
-				badge.queue_free()
-			_active_pings.remove_at(i)
-			i -= 1
-			continue
-		var wpos: Vector3 = entry["world_pos"]
-		var dist_m := int(round(viewer_pos.distance_to(wpos)))
-		var pulse := 0.72 + 0.28 * sin(left * 10.0)
-		badge.modulate = Color(1.0, 0.34, 0.22, minf(1.0, left) * pulse)
-		if camera == null:
-			badge.text = "[!] TOLONG!\n%s (%dm)" % [entry["nick"], dist_m]
-			badge.position = Vector2(vp_size.x * 0.5 - 64.0, vp_size.y * 0.25)
-			i -= 1
-			continue
-		var screen_pos := camera.unproject_position(wpos)
-		var is_behind := camera.is_position_behind(wpos)
-		if is_behind:
-			screen_pos = vp_size - screen_pos
-		var offscreen := (
-			is_behind
-			or screen_pos.x < pad
-			or screen_pos.x > vp_size.x - pad
-			or screen_pos.y < pad
-			or screen_pos.y > vp_size.y - pad
-		)
-		var arrow := ""
-		if offscreen:
-			var center := vp_size * 0.5
-			var dir := screen_pos - center
-			if dir.length_squared() < 0.01:
-				dir = Vector2.DOWN
-			if absf(dir.x) > absf(dir.y):
-				arrow = "◄ " if dir.x < 0.0 else "► "
-			else:
-				arrow = "▲ " if dir.y < 0.0 else "▼ "
-			screen_pos.x = clampf(screen_pos.x, pad, vp_size.x - pad)
-			screen_pos.y = clampf(screen_pos.y, pad, vp_size.y - pad)
-		badge.text = "%s[!] TOLONG!\n%s (%dm)" % [arrow, entry["nick"], dist_m]
-		badge.position = screen_pos - Vector2(64.0, 20.0)
-		i -= 1
-
-
-func clear_panic_pings() -> void:
-	for entry in _active_pings:
-		var badge := entry.get("node", null) as Node
-		if badge != null:
-			badge.queue_free()
-	_active_pings.clear()
-
-
 func show_end_round(
 	is_victory: bool,
 	score: int,
@@ -538,11 +422,6 @@ func show_end_round(
 	_intel_count: int = 0,
 	_intel_total: int = 5,
 	funny_titles: Array = [],
-	_is_inter_shift: bool = false,
-	_shift_num: int = 1,
-	_max_shifts: int = 1,
-	_credits_earned: int = 0,
-	_total_credits: int = 0,
 	ending_type: String = "",
 	story_files_collected: int = 0,
 	story_files_total: int = 3,
@@ -552,7 +431,6 @@ func show_end_round(
 		return
 	hide_radio_briefing()
 	close_lore_note()
-	clear_panic_pings()
 	if evac_banner:
 		evac_banner.visible = false
 	if tx_banner:
@@ -859,7 +737,6 @@ func set_jumpscare_mode(active: bool) -> void:
 		close_dossier()
 		set_facility_map_open(false)
 		set_solo_injured(false)
-		clear_panic_pings()
 		set_downed_bodycam(false)
 		if glitch_warning_label:
 			glitch_warning_label.visible = false

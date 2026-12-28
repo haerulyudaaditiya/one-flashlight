@@ -3,6 +3,7 @@ extends StaticBody3D
 
 const INTERACT_MAX_DIST: float = 3.5
 const UPDATE_FPS: float = 15.0
+const LOW_UPDATE_FPS: float = 5.0
 const CHANNELS: Array[Dictionary] = [
 	{
 		"name": "CAM-01: ATRIUM",
@@ -29,10 +30,6 @@ var _screen_mat: ShaderMaterial = null
 @onready var security_camera: Camera3D = $SubViewport/SecurityCamera
 
 
-func _enter_tree() -> void:
-	set_multiplayer_authority(1)
-
-
 func _ready() -> void:
 	if screen_mesh != null:
 		var mat := screen_mesh.get_active_material(0)
@@ -53,9 +50,12 @@ func _process(delta: float) -> void:
 		return
 	if not is_visible_in_tree():
 		return
+	var target_fps := UPDATE_FPS
+	if SettingsManager != null and SettingsManager.graphics_quality == SettingsManager.GraphicsQuality.LOW:
+		target_fps = LOW_UPDATE_FPS
 	_pan_time += delta
 	_frame_accum += delta
-	if _frame_accum >= 1.0 / UPDATE_FPS:
+	if _frame_accum >= 1.0 / target_fps:
 		_frame_accum = 0.0
 		security_camera.rotation = Vector3(_base_rot.x, _base_rot.y + deg_to_rad(sin(_pan_time * 0.45) * 10.0), 0.0)
 		sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -66,27 +66,11 @@ func get_channel_name() -> String:
 	return str(CHANNELS[idx]["name"])
 
 
-@rpc("any_peer", "call_local", "reliable")
-func request_next_channel() -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
-	var sender := multiplayer.get_remote_sender_id() if multiplayer.has_multiplayer_peer() else 1
-	if sender == 0 and multiplayer.is_server():
-		sender = multiplayer.get_unique_id()
-	var pc := get_node_or_null("/root/Level/PlayersContainer")
-	var player := pc.get_node_or_null(str(sender)) as Node3D if pc != null else null
+func next_channel() -> void:
+	var player := _get_local_player()
 	if player != null and player.global_position.distance_to(global_position) > INTERACT_MAX_DIST:
 		return
-	var next_ch := (current_channel + 1) % CHANNELS.size()
-	if multiplayer.has_multiplayer_peer():
-		_sync_channel.rpc(next_ch)
-	else:
-		_sync_channel(next_ch)
-
-
-@rpc("authority", "call_local", "reliable")
-func _sync_channel(ch: int) -> void:
-	_apply_channel(ch)
+	_apply_channel((current_channel + 1) % CHANNELS.size())
 	if AudioManager != null:
 		AudioManager.play_sfx_3d(&"sfx_ui_click", global_position, 12.0, 0.05, -2.0)
 
@@ -103,3 +87,10 @@ func _apply_channel(ch: int) -> void:
 		_base_rot = security_camera.rotation
 	if sub_viewport != null:
 		sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _get_local_player() -> Node3D:
+	var pc := get_node_or_null("/root/Level/PlayersContainer")
+	if pc == null or pc.get_child_count() == 0:
+		return null
+	return pc.get_child(0) as Node3D

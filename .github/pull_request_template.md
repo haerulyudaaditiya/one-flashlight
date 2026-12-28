@@ -11,10 +11,11 @@
 
 ## Testing Checklist
 
-- [ ] Tested as **host** with at least two players connected
-- [ ] Tested as **client** joining the host
-- [ ] Tested in **dedicated server** mode (`./run_headless_server.sh`)
-- [ ] No new GDScript errors in the Godot output log
+- [ ] `gdlint scripts tests` passes (exit code 0)
+- [ ] `gdformat --check scripts tests` passes (exit code 0)
+- [ ] `godot --headless --path . --import` completes with 0 errors
+- [ ] All headless tests (`tests/test_*.gd`) pass
+- [ ] Manually tested single-player flow (Main Menu -> Safe Lift -> Gameplay -> Pause/Ending)
 
 ## Notes for Reviewers
 

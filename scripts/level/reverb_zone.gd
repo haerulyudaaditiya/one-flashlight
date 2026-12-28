@@ -20,7 +20,7 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node3D) -> void:
-	if body is Character and (body as Character).is_multiplayer_authority():
+	if body is Character:
 		apply_reverb_preset()
 
 

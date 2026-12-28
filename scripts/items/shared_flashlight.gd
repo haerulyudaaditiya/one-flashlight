@@ -1,7 +1,7 @@
 class_name SharedFlashlight
 extends RigidBody3D
 
-signal state_changed(holder_peer_id: int, is_on: bool, battery: float, is_charging: bool)
+signal state_changed(is_held: bool, is_on: bool, battery: float, is_charging: bool)
 
 const BEAM_MAX_RANGE: float = 14.0
 const PICKUP_MAX_DISTANCE: float = 3.2
@@ -34,9 +34,9 @@ const BASE_HOTSPOT_ENERGY: float = 3.2
 const BASE_FILL_ENERGY: float = 1.25
 const FALLBACK_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 
-@export var holder_peer_id: int = 0:
+@export var is_held: bool = false:
 	set(value):
-		holder_peer_id = value
+		is_held = value
 		if is_node_ready():
 			_apply_physics_mode()
 
@@ -50,10 +50,9 @@ const FALLBACK_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
 @export var is_charging: bool = false
 @export var is_glitched: bool = false
 @export var is_overheated: bool = false
-@export var synced_position: Vector3 = Vector3.ZERO
-@export var synced_rotation: Vector3 = Vector3.ZERO
 
-var _charging_peer_id: int = 0
+var _holder: Character = null
+var _charging_requested: bool = false
 var _stabilize_timer: float = 0.0
 var _slap_cooldown_timer: float = 0.0
 var _overheat_timer: float = 0.0
@@ -88,10 +87,6 @@ var _charge_hum_player: AudioStreamPlayer3D = null
 @onready var fill_light: OmniLight3D = $FillLight
 
 
-func _enter_tree() -> void:
-	set_multiplayer_authority(1)
-
-
 func _ready() -> void:
 	if lens_mesh:
 		var base_mat := lens_mesh.get_active_material(0)
@@ -111,13 +106,6 @@ func _ready() -> void:
 		_battery_led_material.emission_energy_multiplier = 1.1
 		battery_led.material_override = _battery_led_material
 
-	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
-		synced_position = global_position
-		synced_rotation = global_rotation
-	else:
-		if synced_position != Vector3.ZERO:
-			global_position = synced_position
-		global_rotation = synced_rotation
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	_mount_polyhaven_flashlight()
@@ -183,16 +171,14 @@ func _update_charge_hum_audio() -> void:
 
 
 func _on_body_entered(_body: Node) -> void:
-	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
-		return
-	if holder_peer_id != 0:
+	if is_held:
 		return
 	var speed := linear_velocity.length()
 	if speed < 3.5:
 		return
 	if speed > GLITCH_IMPACT_SPEED and not is_glitched:
 		is_glitched = true
-		_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
+		_update_light_visuals(0.0)
 	var now := Time.get_ticks_msec()
 	if now - _last_impact_noise_msec < 500:
 		return
@@ -200,25 +186,19 @@ func _on_body_entered(_body: Node) -> void:
 	var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
 	if round_mgr != null:
 		round_mgr.emit_noise(global_position, 12.0, 1)
-	_play_impact_sfx.rpc(global_position)
-
-
-@rpc("authority", "call_local", "unreliable")
-func _play_impact_sfx(impact_pos: Vector3) -> void:
 	if AudioManager != null:
-		AudioManager.play_sfx_3d(&"sfx_flashlight_throw_hit", impact_pos, 20.0, 0.08, 0.0)
+		AudioManager.play_sfx_3d(&"sfx_flashlight_throw_hit", global_position, 20.0, 0.08, 0.0)
 
 
 func reset_for_new_round(spawn_pos: Vector3) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
-	holder_peer_id = 0
+	is_held = false
+	_holder = null
 	is_on = false
 	battery = BATTERY_MAX
 	is_charging = false
 	is_glitched = false
 	is_overheated = false
-	_charging_peer_id = 0
+	_charging_requested = false
 	_stabilize_timer = 0.0
 	_slap_cooldown_timer = 0.0
 	_overheat_timer = 0.0
@@ -233,18 +213,12 @@ func reset_for_new_round(spawn_pos: Vector3) -> void:
 	_pending_throw_transform = reset_xform
 	_pending_throw_impulse = Vector3.ZERO
 	_pending_throw_torque = Vector3.ZERO
-	synced_position = spawn_pos
-	synced_rotation = Vector3.ZERO
 	_update_charge_hum_audio()
-	if multiplayer.has_multiplayer_peer():
-		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
-		_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
-		_sync_overcharge_state.rpc(is_overheated, _overheat_timer, _overcharge_flash_timer)
+	_update_light_visuals(0.0)
+	state_changed.emit(is_held, is_on, battery, is_charging)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
 	if _pending_throw_transform != null:
 		state.transform = _pending_throw_transform
 		state.linear_velocity = Vector3.ZERO
@@ -257,21 +231,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
-		return
-
-	if holder_peer_id > 0:
+	if is_held:
 		var holder := _get_holder_player()
 		if holder == null:
-			force_drop_from_peer(holder_peer_id)
+			force_drop()
 			return
 		global_transform = holder.hand_pivot.global_transform
-	elif holder_peer_id == -1:
-		var gremlin := _get_gremlin()
-		if gremlin == null:
-			drop_from_gremlin(global_position)
-			return
-		global_transform = gremlin.get_carry_socket_transform()
 	elif global_position.y < -5.0:
 		var reset_xform := Transform3D(Basis.IDENTITY, FALLBACK_SPAWN_POS)
 		global_transform = reset_xform
@@ -279,24 +244,20 @@ func _physics_process(delta: float) -> void:
 		_pending_throw_impulse = Vector3.ZERO
 		_pending_throw_torque = Vector3.ZERO
 
-	synced_position = global_position
-	synced_rotation = global_rotation
-
 	var dock := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/ChargingDock") as Node3D
 	var should_charge := false
 	if dock != null:
-		if holder_peer_id == 0 and global_position.distance_to(dock.global_position) <= DOCK_CHARGE_RADIUS:
+		if not is_held and global_position.distance_to(dock.global_position) <= DOCK_CHARGE_RADIUS:
 			should_charge = true
-		elif holder_peer_id > 0 and _charging_peer_id == holder_peer_id:
+		elif is_held and _charging_requested:
 			var holder := _get_holder_player()
 			if holder != null and holder.global_position.distance_to(dock.global_position) <= DOCK_HOLDER_RADIUS:
 				should_charge = true
 			else:
-				_charging_peer_id = 0
+				_charging_requested = false
 
 	var prev_charging := is_charging
 	var prev_on := is_on
-	var prev_glitched := is_glitched
 	is_charging = should_charge and battery < BATTERY_MAX
 
 	if _slap_cooldown_timer > 0.0:
@@ -307,7 +268,7 @@ func _physics_process(delta: float) -> void:
 		_overheat_timer = maxf(0.0, _overheat_timer - delta)
 		if _overheat_timer <= 0.0:
 			is_overheated = false
-			_sync_overcharge_state.rpc(false, 0.0, _overcharge_flash_timer)
+			_update_light_visuals(0.0)
 
 	if is_charging:
 		battery = minf(BATTERY_MAX, battery + BATTERY_CHARGE_RATE * delta)
@@ -324,11 +285,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_charge_noise_timer = 0.0
 		if is_on:
-			var drain_mult := 1.0
-			var rm := get_node_or_null("/root/Level/RoundManager") as RoundManager
-			if rm != null:
-				drain_mult = rm.get_flashlight_drain_multiplier()
-			battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * drain_mult * delta)
+			battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * delta)
 			if battery <= 0.0:
 				is_on = false
 
@@ -336,30 +293,14 @@ func _physics_process(delta: float) -> void:
 		is_glitched = true
 
 	if prev_charging != is_charging or prev_on != is_on:
-		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
-	if prev_glitched != is_glitched:
-		_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
+		_update_charge_hum_audio()
+		if prev_on != is_on and AudioManager != null:
+			AudioManager.play_sfx_3d(&"sfx_flashlight_click", global_position, 16.0, 0.05, 0.0)
+		state_changed.emit(is_held, is_on, battery, is_charging)
 
 
 func _process(delta: float) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		if holder_peer_id > 0:
-			var holder := _get_holder_player()
-			if holder != null and holder.hand_pivot != null:
-				global_transform = holder.hand_pivot.global_transform
-		elif holder_peer_id == -1:
-			var gremlin := _get_gremlin()
-			if gremlin != null:
-				global_transform = gremlin.get_carry_socket_transform()
-		else:
-			var t := minf(1.0, delta * 20.0)
-			global_position = global_position.lerp(synced_position, t)
-			var cur_basis := global_transform.basis.orthonormalized()
-			var target_basis := Basis.from_euler(synced_rotation).orthonormalized()
-			global_transform.basis = cur_basis.slerp(target_basis, t)
-
-	# Visual-only hand sway/bob so RigidBody3D collision & SpotLight3D aim stay clean.
-	if holder_peer_id > 0:
+	if is_held:
 		var holder := _get_holder_player()
 		var horiz_speed := 0.0
 		if holder != null:
@@ -377,9 +318,7 @@ func _process(delta: float) -> void:
 
 
 func _apply_physics_mode() -> void:
-	var is_held := holder_peer_id != 0
-	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	freeze = is_held if is_server_side else true
+	freeze = is_held
 	if collision_shape:
 		collision_shape.set_deferred("disabled", is_held)
 
@@ -434,7 +373,6 @@ func _update_light_visuals(delta: float) -> void:
 
 	if not active:
 		if _lens_material:
-			# Subtle standby amber glow so dropped flashlight stays readable in dark hallways.
 			_lens_material.emission_enabled = battery > 0.0
 			_lens_material.emission = Color(1.0, 0.32, 0.14, 1.0) if is_overheated else Color(0.95, 0.65, 0.2, 1.0)
 			_lens_material.emission_energy_multiplier = 0.35
@@ -459,7 +397,6 @@ func _update_light_visuals(delta: float) -> void:
 	if _stabilize_timer > 0.0:
 		flicker_mult = 1.0
 	elif is_glitched and not is_charging:
-		# Erratic sputter flicker when glitched from impact or low battery.
 		_flicker_time += delta
 		var wave := (
 			sin(_flicker_time * 19.0) * 0.45 + sin(_flicker_time * 7.3) * 0.35 + sin(_flicker_time * 31.0) * 0.20
@@ -495,48 +432,41 @@ func _update_light_visuals(delta: float) -> void:
 		_lens_material.emission_energy_multiplier = 2.2 * flicker_mult
 
 
-@rpc("any_peer", "call_local", "reliable")
-func request_pickup() -> void:
-	if not multiplayer.is_server():
+func try_pickup(holder: Character = null) -> void:
+	if is_held:
 		return
-	if holder_peer_id != 0:
+	var actor := holder if holder != null else _get_local_player()
+	if actor == null or actor.is_downed:
 		return
-	var sender_id := _resolve_sender_id()
-	var holder := _get_player_by_id(sender_id)
-	if holder == null or holder.is_downed:
-		return
-	if holder.global_position.distance_to(global_position) > PICKUP_MAX_DISTANCE:
+	if actor.global_position.distance_to(global_position) > PICKUP_MAX_DISTANCE:
 		return
 
-	holder_peer_id = sender_id
-	_charging_peer_id = 0
+	_holder = actor
+	is_held = true
+	_charging_requested = false
 	_pending_throw_transform = null
 	_apply_physics_mode()
-	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	state_changed.emit(is_held, is_on, battery, is_charging)
 
 
-@rpc("any_peer", "call_local", "reliable")
-func request_toggle() -> void:
-	if not multiplayer.is_server():
-		return
-	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
+func toggle_light() -> void:
+	if not is_held:
 		return
 	if not is_on and (battery <= 0.0 or is_overheated):
 		return
-
 	is_on = not is_on
-	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_flashlight_click", global_position, 16.0, 0.05, 0.0)
+	_update_light_visuals(0.0)
+	state_changed.emit(is_held, is_on, battery, is_charging)
 
 
-@rpc("any_peer", "call_local", "reliable")
-func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
-	if not multiplayer.is_server():
+func throw_flashlight(throw_origin: Vector3, throw_dir: Vector3) -> void:
+	if not is_held:
 		return
-	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
-		return
-	var holder := _get_player_by_id(holder_peer_id)
+	var holder := _get_holder_player()
 	if holder == null:
-		force_drop_from_peer(holder_peer_id)
+		force_drop()
 		return
 
 	var safe_dir := (
@@ -569,8 +499,9 @@ func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
 
 	var spawn_xform := Transform3D(Basis.looking_at(safe_dir, up_vec), spawn_pos)
 
-	holder_peer_id = 0
-	_charging_peer_id = 0
+	_holder = null
+	is_held = false
+	_charging_requested = false
 	is_charging = false
 	_apply_physics_mode()
 
@@ -580,28 +511,20 @@ func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
 	_pending_throw_transform = spawn_xform
 	_pending_throw_impulse = safe_dir * impulse_mag + Vector3.UP * THROW_UP_IMPULSE
 	_pending_throw_torque = Vector3(randf_range(-1.5, 1.5), randf_range(-1.0, 1.0), randf_range(-1.5, 1.5))
-	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	_update_charge_hum_audio()
+	state_changed.emit(is_held, is_on, battery, is_charging)
 
 
-@rpc("any_peer", "call_local", "reliable")
-func request_set_charging(active: bool) -> void:
-	if not multiplayer.is_server():
+func set_charging_requested(active: bool) -> void:
+	if not is_held:
 		return
-	if _resolve_sender_id() != holder_peer_id or holder_peer_id == 0:
-		return
-	_charging_peer_id = holder_peer_id if active else 0
+	_charging_requested = active
 
 
-@rpc("any_peer", "call_local", "reliable")
-func request_slap() -> void:
-	if not multiplayer.is_server():
+func slap_flashlight() -> void:
+	if not is_held or _slap_cooldown_timer > 0.0:
 		return
-	var sender_id := _resolve_sender_id()
-	if sender_id != holder_peer_id or holder_peer_id == 0:
-		return
-	if _slap_cooldown_timer > 0.0:
-		return
-	var holder := _get_player_by_id(holder_peer_id)
+	var holder := _get_holder_player()
 	if holder == null or holder.is_downed:
 		return
 
@@ -613,7 +536,6 @@ func request_slap() -> void:
 		_overheat_timer = maxf(0.0, _overheat_timer - OVERHEAT_SLAP_REDUCTION)
 		if _overheat_timer <= 0.0:
 			is_overheated = false
-		_sync_overcharge_state.rpc(is_overheated, _overheat_timer, _overcharge_flash_timer)
 
 	if battery < SLAP_EMERGENCY_THRESHOLD and _emergency_boosts_used < SLAP_MAX_EMERGENCY_BOOSTS:
 		battery = minf(BATTERY_MAX, battery + SLAP_EMERGENCY_BOOST)
@@ -623,28 +545,21 @@ func request_slap() -> void:
 
 	var round_mgr := get_node_or_null("/root/Level/RoundManager") as RoundManager
 	if round_mgr != null:
-		round_mgr.record_flashlight_slap(holder_peer_id)
+		round_mgr.record_flashlight_slap()
 		round_mgr.emit_noise(global_position, 8.0, 1)
 
-	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
-	_sync_glitch_state.rpc(is_glitched, _stabilize_timer)
-	_play_slap_feedback.rpc(holder_peer_id, global_position)
+	_update_light_visuals(0.0)
+	_play_slap_feedback(holder)
+	state_changed.emit(is_held, is_on, battery, is_charging)
 
 
-@rpc("any_peer", "call_local", "reliable")
-func request_overcharge() -> void:
-	if not multiplayer.is_server():
+func trigger_overcharge() -> void:
+	if not is_held or not is_on or is_overheated or battery < OVERCHARGE_MIN_BATTERY:
 		return
-	var sender_id := _resolve_sender_id()
-	if sender_id != holder_peer_id or holder_peer_id == 0:
-		return
-	if not is_on or is_overheated or battery < OVERCHARGE_MIN_BATTERY:
-		return
-	var holder := _get_player_by_id(holder_peer_id)
+	var holder := _get_holder_player()
 	if holder == null or holder.is_downed:
 		return
 
-	# Check beam hit before turning off the flashlight for overheat.
 	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
 	if stalker != null and is_point_in_beam(stalker.get_head_global_position(), [stalker.get_rid()]):
 		stalker.force_overcharge_stun(global_position)
@@ -659,40 +574,17 @@ func request_overcharge() -> void:
 	if round_mgr != null:
 		round_mgr.emit_noise(global_position, 16.0, 2)
 
-	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
-	_sync_overcharge_state.rpc(is_overheated, _overheat_timer, _overcharge_flash_timer)
-	_play_overcharge_feedback.rpc(holder_peer_id, global_position)
-
-
-@rpc("authority", "call_local", "reliable")
-func _sync_overcharge_state(new_overheated: bool, new_overheat_timer: float, new_flash_timer: float) -> void:
-	is_overheated = new_overheated
-	_overheat_timer = new_overheat_timer
-	_overcharge_flash_timer = new_flash_timer
 	_update_light_visuals(0.0)
-
-
-@rpc("authority", "call_local", "reliable")
-func _play_overcharge_feedback(user_id: int, fx_pos: Vector3) -> void:
 	if AudioManager != null:
-		AudioManager.play_sfx_3d(&"sfx_overcharge_blast", fx_pos, 26.0, 0.04, 1.5)
-	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == user_id:
-		var holder := _get_player_by_id(user_id)
-		if holder != null and holder.has_method("add_camera_trauma"):
-			holder.add_camera_trauma(0.45)
+		AudioManager.play_sfx_3d(&"sfx_overcharge_blast", global_position, 26.0, 0.04, 1.5)
+	if holder.has_method("add_camera_trauma"):
+		holder.add_camera_trauma(0.45)
+	state_changed.emit(is_held, is_on, battery, is_charging)
 
 
-@rpc("authority", "call_local", "reliable")
-func _sync_glitch_state(new_glitched: bool, new_stab: float) -> void:
-	is_glitched = new_glitched
-	_stabilize_timer = new_stab
-	_update_light_visuals(0.0)
-
-
-@rpc("authority", "call_local", "reliable")
-func _play_slap_feedback(slapper_id: int, slap_pos: Vector3) -> void:
+func _play_slap_feedback(holder: Character) -> void:
 	if AudioManager != null:
-		AudioManager.play_sfx_3d(&"sfx_flashlight_slap", slap_pos, 18.0, 0.07, 1.0)
+		AudioManager.play_sfx_3d(&"sfx_flashlight_slap", global_position, 18.0, 0.07, 1.0)
 	if visual_pivot != null:
 		if _slap_tween != null and _slap_tween.is_valid():
 			_slap_tween.kill()
@@ -708,13 +600,11 @@ func _play_slap_feedback(slapper_id: int, slap_pos: Vector3) -> void:
 		_slap_tween.tween_property(visual_pivot, "position", Vector3.ZERO, 0.20).set_trans(Tween.TRANS_BACK).set_ease(
 			Tween.EASE_OUT
 		)
-	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == slapper_id:
-		var holder := _get_player_by_id(slapper_id)
-		if holder != null:
-			if holder.has_method("add_camera_trauma"):
-				holder.add_camera_trauma(0.32)
-			if holder.has_method("play_fp_slap_animation"):
-				holder.play_fp_slap_animation()
+	if holder != null:
+		if holder.has_method("add_camera_trauma"):
+			holder.add_camera_trauma(0.32)
+		if holder.has_method("play_fp_slap_animation"):
+			holder.play_fp_slap_animation()
 
 
 func needs_slap_warning() -> bool:
@@ -731,38 +621,22 @@ func needs_slap_warning() -> bool:
 	return false
 
 
-@rpc("authority", "call_local", "reliable")
-func _sync_state(new_holder: int, new_is_on: bool, new_battery: float, new_charging: bool) -> void:
-	var prev_on := is_on
-	holder_peer_id = new_holder
-	is_on = new_is_on
-	battery = new_battery
-	is_charging = new_charging
-	_apply_physics_mode()
-	_update_light_visuals(0.0)
-	_update_charge_hum_audio()
-	if prev_on != is_on and AudioManager != null:
-		AudioManager.play_sfx_3d(&"sfx_flashlight_click", global_position, 16.0, 0.05, 0.0)
-	state_changed.emit(holder_peer_id, is_on, battery, is_charging)
-
-
-func force_drop_from_peer(peer_id: int, drop_pos: Vector3 = Vector3.INF) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
-	if holder_peer_id != peer_id:
+func force_drop(drop_pos: Vector3 = Vector3.INF) -> void:
+	if not is_held:
 		return
 
 	var final_pos := FALLBACK_SPAWN_POS
 	if drop_pos != Vector3.INF:
 		final_pos = drop_pos + Vector3(0.0, 0.5, 0.0)
 	else:
-		var holder := _get_player_by_id(peer_id)
+		var holder := _get_holder_player()
 		if holder != null:
 			final_pos = holder.global_position + Vector3(0.0, 0.5, 0.0)
 
 	var drop_xform := Transform3D(Basis.IDENTITY, final_pos)
-	holder_peer_id = 0
-	_charging_peer_id = 0
+	_holder = null
+	is_held = false
+	_charging_requested = false
 	is_charging = false
 	_apply_physics_mode()
 
@@ -772,8 +646,8 @@ func force_drop_from_peer(peer_id: int, drop_pos: Vector3 = Vector3.INF) -> void
 	_pending_throw_transform = drop_xform
 	_pending_throw_impulse = Vector3(0.0, 0.8, 0.0)
 	_pending_throw_torque = Vector3(0.5, 0.2, 0.5)
-	if multiplayer.has_multiplayer_peer():
-		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
+	_update_charge_hum_audio()
+	state_changed.emit(is_held, is_on, battery, is_charging)
 
 
 func is_point_in_beam(target_pos: Vector3, exclude_rids: Array = []) -> bool:
@@ -803,61 +677,16 @@ func is_point_in_beam(target_pos: Vector3, exclude_rids: Array = []) -> bool:
 	return space.intersect_ray(query).is_empty()
 
 
-func _resolve_sender_id() -> int:
-	var sender := multiplayer.get_remote_sender_id()
-	if sender == 0 and multiplayer.is_server():
-		return multiplayer.get_unique_id()
-	return sender
-
-
-func steal_by_gremlin() -> bool:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return false
-	if holder_peer_id != 0:
-		return false
-	holder_peer_id = -1
-	_charging_peer_id = 0
-	is_charging = false
-	_pending_throw_transform = null
-	_apply_physics_mode()
-	if multiplayer.has_multiplayer_peer():
-		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
-	return true
-
-
-func drop_from_gremlin(drop_pos: Vector3) -> void:
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
-		return
-	if holder_peer_id != -1:
-		return
-	var final_pos := drop_pos + Vector3(0.0, 0.55, 0.0)
-	var drop_xform := Transform3D(Basis.IDENTITY, final_pos)
-	holder_peer_id = 0
-	_charging_peer_id = 0
-	is_charging = false
-	_apply_physics_mode()
-	global_transform = drop_xform
-	linear_velocity = Vector3.ZERO
-	angular_velocity = Vector3.ZERO
-	_pending_throw_transform = drop_xform
-	_pending_throw_impulse = Vector3(randf_range(-0.6, 0.6), 1.4, randf_range(-0.6, 0.6))
-	_pending_throw_torque = Vector3(0.6, 0.2, 0.6)
-	if multiplayer.has_multiplayer_peer():
-		_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
-
-
-func _get_gremlin() -> Gremlin:
-	return get_node_or_null("/root/Level/Environment/EnemyContainer/Gremlin") as Gremlin
-
-
 func _get_holder_player() -> Character:
-	if holder_peer_id <= 0:
+	if not is_held:
 		return null
-	return _get_player_by_id(holder_peer_id)
+	if _holder != null and is_instance_valid(_holder):
+		return _holder
+	return _get_local_player()
 
 
-func _get_player_by_id(peer_id: int) -> Character:
-	var players_container := get_node_or_null("/root/Level/PlayersContainer")
-	if players_container == null:
+func _get_local_player() -> Character:
+	var pc := get_node_or_null("/root/Level/PlayersContainer")
+	if pc == null or pc.get_child_count() == 0:
 		return null
-	return players_container.get_node_or_null(str(peer_id)) as Character
+	return pc.get_child(0) as Character
