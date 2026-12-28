@@ -1,8 +1,8 @@
 class_name MenuCamera
 extends Camera3D
 
-@export var base_position: Vector3 = Vector3(-4.1, 4.9, 9.8)
-@export var look_target: Vector3 = Vector3(0.4, 3.0, -0.5)
+@export var base_position: Vector3 = Vector3(-4.5, 3.6, 10.2)
+@export var look_target: Vector3 = Vector3(0.0, 1.8, -6.0)
 
 var _time: float = 0.0
 

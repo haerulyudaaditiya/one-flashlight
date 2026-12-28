@@ -4,7 +4,7 @@ extends StaticBody3D
 const BREAKER_NOISE_RADIUS: float = 24.0
 const BREAKER_NOISE_PRIORITY: int = 3
 const DISPATCH_MESSAGE: String = (
-	"PUSAT: Listrik aktif, pintu Lab B-04 terbuka. Pergerakan Subjek 09 terdeteksi! "
+	"PUSAT: Listrik aktif, Zona Karantina terbuka. Pergerakan Subjek 09 terdeteksi! "
 	+ "Amankan 3 berkas kunci B-04 pada Denah [M]. Sorot matanya dengan senter UV."
 )
 
@@ -61,8 +61,10 @@ func activate(player: Character = null) -> void:
 	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
 	if doors_root != null:
 		for child in doors_root.get_children():
-			if child is FacilityDoor and (child as FacilityDoor).door_id == target_door_id:
-				(child as FacilityDoor).unlock_door()
+			if child is FacilityDoor:
+				var d := child as FacilityDoor
+				if d.door_id == target_door_id or d.door_id.begins_with(target_door_id):
+					d.unlock_door()
 	if rm != null:
 		rm.emit_noise(global_position, BREAKER_NOISE_RADIUS, BREAKER_NOISE_PRIORITY)
 		rm.on_power_breaker_activated()

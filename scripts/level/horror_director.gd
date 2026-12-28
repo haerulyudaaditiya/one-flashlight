@@ -5,11 +5,12 @@ const MIN_INTERVAL: float = 22.0
 const MAX_INTERVAL: float = 38.0
 const POWER_SURGE_DURATION: float = 6.0
 const SURGE_LIGHT_NAMES: Array[String] = [
-	"HallwayFrontLight",
-	"HallwayEmergencyLight1",
-	"HallwayEmergencyLight2",
-	"LabB04EmergencyLight1",
-	"TunnelLightWest",
+	"HubMainLight",
+	"SpineLightSouth",
+	"SpineLightNorth",
+	"GeneratorLight1",
+	"DeconLight1",
+	"ServisLight",
 ]
 
 var events_triggered: int = 0

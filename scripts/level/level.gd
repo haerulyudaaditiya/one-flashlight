@@ -260,9 +260,9 @@ func _process(delta: float) -> void:
 				elif tx_on:
 					game_hud.update_objective("Bertahan! Tunggu transmisi 100% lalu lari ke Lift.", false)
 				else:
-					game_hud.update_objective("Kembali ke Lift, atau unggah bukti di Ruang CCTV (TX).", true)
+					game_hud.update_objective("Kembali ke Lift, atau unggah bukti di Pos Keamanan (TX).", true)
 			elif cur_act <= 1 or not breaker_active:
-				game_hud.update_objective("Babak 1: Gunakan Denah [M] menuju Power Breaker.", false)
+				game_hud.update_objective("Babak 1: Gunakan Denah [M] menuju Power Breaker di Ruang Generator.", false)
 			else:
 				game_hud.update_objective("Babak 2: Amankan berkas B-04 (%d/3) pada Denah [M]." % files_cnt, false)
 			if local_player != null:
@@ -273,6 +273,11 @@ func _process(delta: float) -> void:
 				var collected_ids: Array[String] = (
 					round_manager.collected_story_file_ids if round_manager != null else []
 				)
+				var shortcut_door := (
+					get_node_or_null("Environment/FacilityMap/Markers/Interactables/Doors/Door_Shortcut_Gudang")
+					as FacilityDoor
+				)
+				var shortcut_unlocked := shortcut_door != null and not shortcut_door.is_locked
 				game_hud.update_navigation(
 					local_player.global_position,
 					nav_fwd,
@@ -281,7 +286,8 @@ func _process(delta: float) -> void:
 					collected_ids,
 					evac_on,
 					tx_on,
-					tx_done
+					tx_done,
+					shortcut_unlocked
 				)
 			var is_downed_now := (
 				local_player != null

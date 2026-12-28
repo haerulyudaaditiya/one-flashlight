@@ -4,8 +4,12 @@ extends Node3D
 @export var door_id: String = "door_storage"
 @export var display_name: String = "Pintu Gudang"
 @export var starts_locked: bool = false
-@export var locked_hint: String = "TERKUNCI: NYALAKAN BREAKER DI RUANG SERVER"
+@export var locked_hint: String = "TERKUNCI: NYALAKAN BREAKER DI RUANG GENERATOR"
 @export var open_angle_deg: float = -95.0
+@export var is_one_way_shortcut: bool = false
+@export var unlock_side_local_z: float = -1.0
+@export var shortcut_locked_hint: String = "TERKUNCI GRENDEL DARI SISI LAIN"
+@export var shortcut_unlock_prompt: String = "[E] Buka Grendel Pintasan Permanen"
 
 var is_open: bool = false
 var is_locked: bool = false
@@ -34,7 +38,7 @@ func _ready() -> void:
 		status_front.material_override = _status_mat
 	if status_back != null:
 		status_back.material_override = _status_mat
-	is_locked = starts_locked
+	is_locked = starts_locked or is_one_way_shortcut
 	is_open = false
 	_apply_status_visual()
 	if hinge_pivot != null:
@@ -49,8 +53,27 @@ static func from_collider(obj: Object) -> FacilityDoor:
 
 func reset_for_new_round() -> void:
 	is_open = false
-	is_locked = starts_locked
+	is_locked = starts_locked or is_one_way_shortcut
 	_apply_door_state(false, is_locked, false, false, true)
+
+
+func can_actor_unlock_shortcut(actor: Node3D) -> bool:
+	if not is_one_way_shortcut or not is_locked or actor == null:
+		return false
+	var local_z := to_local(actor.global_position).z
+	if absf(local_z) < 0.05:
+		return false
+	return signf(local_z) == signf(unlock_side_local_z)
+
+
+func get_interact_prompt(actor: Node3D) -> String:
+	if is_locked:
+		if can_actor_unlock_shortcut(actor):
+			return shortcut_unlock_prompt
+		if is_one_way_shortcut:
+			return shortcut_locked_hint
+		return locked_hint
+	return "[E] Tutup %s" % display_name if is_open else "[E] Buka %s" % display_name
 
 
 func toggle(player: Character = null) -> void:
@@ -65,6 +88,13 @@ func toggle(player: Character = null) -> void:
 	if minf(d_origin, d_body) > 3.6:
 		return
 	if is_locked:
+		if can_actor_unlock_shortcut(actor):
+			is_locked = false
+			is_open = true
+			if rm != null:
+				rm.emit_noise(global_position, 8.0, 1)
+			_apply_door_state(true, false, false, false, false)
+			return
 		_play_locked_feedback()
 		return
 	is_open = not is_open
@@ -173,7 +203,7 @@ func _apply_status_visual() -> void:
 		_status_mat.albedo_color = Color(0.95, 0.18, 0.14, 1.0)
 		_status_mat.emission = Color(0.95, 0.16, 0.12, 1.0)
 		_status_mat.emission_energy_multiplier = 1.4
-	elif starts_locked and not is_locked:
+	elif (starts_locked or is_one_way_shortcut) and not is_locked:
 		_status_mat.albedo_color = Color(0.22, 0.95, 0.42, 1.0)
 		_status_mat.emission = Color(0.20, 0.92, 0.40, 1.0)
 		_status_mat.emission_energy_multiplier = 1.3
