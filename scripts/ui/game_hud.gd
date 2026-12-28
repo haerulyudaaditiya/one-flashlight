@@ -613,7 +613,8 @@ func update_navigation(
 	tx_active: bool = false,
 	tx_complete: bool = false,
 	shortcut_unlocked: bool = false,
-	quarantine_unlocked: bool = false
+	quarantine_unlocked: bool = false,
+	escape_b05_active: bool = false
 ) -> void:
 	var room := FacilityMapCanvas.resolve_room_name(player_pos)
 	if room != _last_room_name:
@@ -644,7 +645,8 @@ func update_navigation(
 			tx_active,
 			tx_complete,
 			shortcut_unlocked,
-			quarantine_unlocked
+			quarantine_unlocked,
+			escape_b05_active
 		)
 
 

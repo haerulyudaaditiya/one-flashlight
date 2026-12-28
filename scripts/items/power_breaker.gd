@@ -77,6 +77,11 @@ func activate(player: Character = null) -> void:
 			hud.show_radio_briefing(5.0, DISPATCH_MESSAGE)
 		return
 
+	var lvl := get_node_or_null("/root/Level")
+	if lvl != null and lvl.has_method("play_breaker_cutscene"):
+		lvl.call("play_breaker_cutscene", wake_origin, DISPATCH_MESSAGE)
+		return
+
 	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
 	if fm != null and fm.has_method("trigger_breaker_blackout"):
 		fm.call("trigger_breaker_blackout", 1.0)

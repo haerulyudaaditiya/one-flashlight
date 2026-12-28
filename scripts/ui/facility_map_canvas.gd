@@ -85,12 +85,15 @@ var _tx_active: bool = false
 var _tx_complete: bool = false
 var _shortcut_unlocked: bool = false
 var _quarantine_unlocked: bool = false
+var _escape_b05_active: bool = false
 var _pulse_time: float = 0.0
 
 
 static func resolve_room_name(world_pos: Vector3) -> String:
 	var x := world_pos.x
 	var z := world_pos.z
+	if z > 17.6:
+		return "B-05 // TEROWONGAN PELARIAN"
 	if absf(x) <= 3.7 and z >= 12.0:
 		return "B-04 // LIFT AMAN"
 	if z < -20.0:
@@ -122,7 +125,8 @@ func update_map_state(
 	tx_active: bool = false,
 	tx_complete: bool = false,
 	shortcut_unlocked: bool = false,
-	quarantine_unlocked: bool = false
+	quarantine_unlocked: bool = false,
+	escape_b05_active: bool = false
 ) -> void:
 	_player_pos = player_pos
 	_player_forward = player_forward
@@ -134,6 +138,7 @@ func update_map_state(
 	_tx_complete = tx_complete
 	_shortcut_unlocked = shortcut_unlocked
 	_quarantine_unlocked = quarantine_unlocked
+	_escape_b05_active = escape_b05_active
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -280,6 +285,12 @@ func _draw() -> void:
 	if _evac_active:
 		draw_circle(lift_pt, 7.0 + pulse * 4.5, Color(0.28, 0.98, 0.52, 0.25 + 0.30 * pulse))
 	draw_circle(lift_pt, 3.8 if _evac_active else 3.5, Color(0.28, 0.98, 0.52, 0.95))
+	if _escape_b05_active and font != null:
+		var esc_pt := _world_to_canvas(LIFT_POS.x, 18.6, map_rect)
+		var esc_col := Color(1.0, 0.32, 0.22, 0.65 + 0.35 * pulse)
+		var esc_txt := "B-05 DARURAT [v]"
+		var ew := font.get_string_size(esc_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		draw_string(font, esc_pt + Vector2(-ew * 0.5, 11.0), esc_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, esc_col)
 
 	# Babak 2+: uncollected StoryFile DATA beacons
 	if _current_act >= 2:
