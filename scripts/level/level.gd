@@ -22,6 +22,9 @@ var _lift_stage_b_radio2_sent: bool = false
 var _lift_open_triggered: bool = false
 var _dossier_from_pause: bool = false
 var _flashlight_claimed_this_shift: bool = false
+var _hook_30s_triggered: bool = false
+var _security_ambush_triggered: bool = false
+var _scripted_scare_tween: Tween = null
 
 @onready var players_container: Node3D = $PlayersContainer
 @onready var item_container: Node3D = $Environment/ItemContainer
@@ -31,6 +34,7 @@ var _flashlight_claimed_this_shift: bool = false
 @onready var pause_menu: PauseMenuUI = $PauseMenuUI
 @onready var menu_camera: MenuCamera = $MenuCamera3D
 @onready var psx_post_fx: PsxPostFX = $PsxPostFX
+@onready var cutscene_director: CutsceneDirector = get_node_or_null("CutsceneDirector") as CutsceneDirector
 
 
 func _ready() -> void:
@@ -130,19 +134,29 @@ func _process(delta: float) -> void:
 		if _lift_stage_b_timer >= 4.6 and not _lift_stage_b_radio2_sent:
 			_lift_stage_b_radio2_sent = true
 			if game_hud != null:
-				game_hud.show_radio_briefing(
-					5.2,
-					"PUSAT: Ambil senter UV di depanmu. Jangan berjalan dalam gelap, Subjek 09 masih aktif di luar."
-				)
+				game_hud.show_radio_briefing(3.6, "Ambil senter UV di depanmu.")
 		var fl_b := item_container.get_node_or_null("SharedFlashlight") as SharedFlashlight
 		var claimed := fl_b != null and fl_b.is_held
 		if not _lift_open_triggered and (claimed or _lift_stage_b_timer >= LIFT_STAGE_B_TIMEOUT):
 			_lift_open_triggered = true
 			_open_lift_after_opening()
 
-	var in_game := _is_in_session and not main_menu.is_menu_visible() and not pause_menu.is_menu_visible()
+	var in_game := (
+		_is_in_session
+		and not main_menu.is_menu_visible()
+		and not pause_menu.is_menu_visible()
+		and not _is_cutscene_playing()
+	)
 
 	var local_player := _get_local_player() if in_game else null
+	if (
+		in_game
+		and DisplayServer.get_name() != "headless"
+		and round_manager != null
+		and round_manager.round_state == RoundManager.RoundState.PLAYING
+		and local_player != null
+	):
+		_check_scripted_scares(local_player)
 	var target_terror := 0.0
 	if (
 		in_game
@@ -263,28 +277,22 @@ func _process(delta: float) -> void:
 			var tx_on := round_manager.transmission_active if round_manager else false
 			var tx_done := round_manager.transmission_complete if round_manager else false
 			if _lift_stage_b_active or not _flashlight_claimed_this_shift:
-				game_hud.update_objective("OBJEKTIF: Ambil Senter UV [E] di dalam Lift", false)
+				game_hud.update_objective("Ambil senter UV", false)
 			elif evac_on:
 				if tx_done:
-					game_hud.update_objective(
-						"EVAKUASI: Bukti terkirim 100%! Lari ke Lift dan tekan EXTRACT (True Ending)", true
-					)
+					game_hud.update_objective("Bukti terkirim! Kembali ke Lift", true)
 				elif tx_on:
-					game_hud.update_objective("EVAKUASI: Bertahan! Mengunggah bukti 8 dtk di Ruang CCTV...", false)
+					game_hud.update_objective("Bertahan! Mengunggah bukti...", false)
 				else:
-					game_hud.update_objective(
-						"EVAKUASI: Lari ke Lift (Aman) ATAU Unggah Bukti 8 dtk di Ruang CCTV (True Ending)", true
-					)
+					game_hud.update_objective("Unggah Bukti / Ke Lift", true)
 			elif not breaker_active:
-				game_hud.update_objective("OBJEKTIF: Pulihkan daya sektor di Ruang Generator", false)
+				game_hud.update_objective("Nyalakan Generator", false)
 			elif not sec_unlocked:
-				game_hud.update_objective(
-					"OBJEKTIF: Cari kode 4-digit di Arsip/Gudang untuk membuka Pos Keamanan", false
-				)
+				game_hud.update_objective("Buka Pos Keamanan (4-digit)", false)
 			elif not has_keycard:
-				game_hud.update_objective("OBJEKTIF: Ambil Kartu Akses Karantina di Ruang Dekontaminasi", false)
+				game_hud.update_objective("Ambil Kartu di Dekontaminasi", false)
 			elif not has_override:
-				game_hud.update_objective("OBJEKTIF: Buka Zona Karantina dan ambil Kunci Override Lift", false)
+				game_hud.update_objective("Ambil Override di Karantina", false)
 			if local_player != null:
 				var nav_cam := local_player.get_camera()
 				var nav_fwd := (
@@ -408,6 +416,11 @@ func _reset_session_ui() -> void:
 	_lift_open_triggered = false
 	if game_hud != null:
 		game_hud.hide_cold_open(false)
+	if cutscene_director != null:
+		cutscene_director.abort_cutscene()
+	_abort_scripted_scares()
+	_hook_30s_triggered = false
+	_security_ambush_triggered = false
 	_dossier_from_pause = false
 	_flashlight_claimed_this_shift = false
 	var fm_reset := get_node_or_null("Environment/FacilityMap")
@@ -443,6 +456,20 @@ func _on_quit_pressed() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _is_cutscene_playing():
+		var is_skip_key := (
+			event is InputEventKey
+			and (event as InputEventKey).pressed
+			and not (event as InputEventKey).echo
+			and (
+				(event as InputEventKey).keycode == KEY_SPACE or (event as InputEventKey).physical_keycode == KEY_SPACE
+			)
+		)
+		if is_skip_key or event.is_action_pressed("pause"):
+			cutscene_director.skip_cutscene()
+			get_viewport().set_input_as_handled()
+		return
+
 	if _elevator_intro_active and event is InputEventKey:
 		var kev := event as InputEventKey
 		if kev.pressed and not kev.echo and (kev.keycode == KEY_SPACE or kev.physical_keycode == KEY_SPACE):
@@ -572,6 +599,9 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 			if not _was_in_playing_round:
 				_was_in_playing_round = true
 				_flashlight_claimed_this_shift = false
+				_abort_scripted_scares()
+				_hook_30s_triggered = false
+				_security_ambush_triggered = false
 				start_elevator_descent_intro(false)
 		else:
 			_was_in_playing_round = false
@@ -706,23 +736,97 @@ func _on_lore_state_changed(_collected_count: int, _total_count: int) -> void:
 		game_hud.refresh_dossier(round_manager.get_dossier_entries())
 
 
+func _is_cutscene_playing() -> bool:
+	return cutscene_director != null and cutscene_director.is_playing()
+
+
+func _abort_scripted_scares() -> void:
+	if _scripted_scare_tween != null and _scripted_scare_tween.is_valid():
+		_scripted_scare_tween.kill()
+	_scripted_scare_tween = null
+	var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as ShyStalker
+	if stalker != null and stalker.is_scripted_event:
+		stalker.set_scripted_event(false)
+
+
+func _check_scripted_scares(local_player: Character) -> void:
+	var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as ShyStalker
+	if stalker == null or stalker.is_scripted_event:
+		return
+	var ppos := local_player.global_position
+	if not _hook_30s_triggered and not round_manager.power_restored and ppos.z < 10.2:
+		_hook_30s_triggered = true
+		if stalker.is_dormant:
+			stalker.set_scripted_event(true, &"walk")
+			stalker.global_position = Vector3(-1.6, 0.1, -9.2)
+			stalker.rotation.y = atan2(-3.2, 2.6)
+			if AudioManager != null:
+				AudioManager.play_sfx_3d(&"sfx_footstep_heavy", Vector3(-0.5, 1.0, -10.0), 26.0, 0.05, 2.0, 0.72)
+				AudioManager.play_sfx_3d(&"sfx_pipe_knock", Vector3(-0.5, 1.8, -10.0), 26.0, 0.06, 0.5)
+			if _scripted_scare_tween != null and _scripted_scare_tween.is_valid():
+				_scripted_scare_tween.kill()
+			_scripted_scare_tween = create_tween()
+			_scripted_scare_tween.tween_property(stalker, "global_position", Vector3(1.6, 0.1, -11.8), 0.85)
+			_scripted_scare_tween.tween_property(stalker, "global_position", Vector3(3.5, 0.1, -12.8), 0.55)
+			_scripted_scare_tween.tween_callback(
+				func() -> void:
+					var door := (
+						get_node_or_null("Environment/FacilityMap/Markers/Interactables/Doors/Door_Arsip_Hub")
+						as FacilityDoor
+					)
+					if door != null and door.is_open:
+						door.force_phantom_slam()
+					elif AudioManager != null:
+						AudioManager.play_sfx_3d(&"sfx_door_slam", Vector3(10.0, 1.5, 6.0), 26.0, 0.05, 1.0)
+					if is_instance_valid(local_player):
+						local_player.add_camera_trauma(0.16)
+					if is_instance_valid(stalker):
+						stalker.global_position = Vector3(0.0, 0.1, -28.0)
+						stalker.set_scripted_event(false)
+						if round_manager != null and not round_manager.power_restored:
+							stalker.is_dormant = true
+			)
+		return
+
+	if (
+		not _security_ambush_triggered
+		and round_manager.security_keypad_unlocked
+		and ppos.x >= -9.0
+		and ppos.x <= -3.0
+		and ppos.z >= -5.0
+		and ppos.z <= 1.0
+		and stalker.current_state != ShyStalker.AIState.CHASE
+		and stalker.current_state != ShyStalker.AIState.STUNNED_SHY
+	):
+		_security_ambush_triggered = true
+		stalker.is_dormant = false
+		stalker.set_scripted_event(true, &"attack")
+		stalker.global_position = Vector3(-0.9, 0.1, -2.0)
+		stalker.rotation.y = PI * 0.5
+		if AudioManager != null:
+			AudioManager.play_sfx_3d(&"sfx_door_bang", Vector3(-1.6, 1.6, -2.0), 26.0, 0.06, 2.5)
+			AudioManager.play_sfx_3d(&"sfx_stalker_alert", Vector3(-1.2, 1.6, -2.0), 26.0, 0.05, 1.5)
+		local_player.add_camera_trauma(0.22)
+		if _scripted_scare_tween != null and _scripted_scare_tween.is_valid():
+			_scripted_scare_tween.kill()
+		_scripted_scare_tween = create_tween()
+		_scripted_scare_tween.tween_interval(2.2)
+		_scripted_scare_tween.tween_callback(
+			func() -> void:
+				if is_instance_valid(stalker):
+					stalker.set_scripted_event(false)
+					stalker.change_state(ShyStalker.AIState.CHASE)
+		)
+
+
 func start_elevator_descent_intro(force_run: bool = false) -> void:
+	var fm := get_node_or_null("Environment/FacilityMap")
+	var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as Node3D
 	if not force_run and DisplayServer.get_name() == "headless":
-		_elevator_intro_active = false
-		_elevator_intro_timer = 0.0
-		_lift_stage_b_active = false
-		_lift_stage_b_timer = 0.0
-		_lift_stage_b_radio2_sent = false
-		_lift_open_triggered = true
-		var fm_h := get_node_or_null("Environment/FacilityMap")
-		if fm_h != null:
-			if fm_h.has_method("set_elevator_door_open"):
-				fm_h.call("set_elevator_door_open", true, false)
-			if fm_h.has_method("set_elevator_descent_flash"):
-				fm_h.call("set_elevator_descent_flash", false, 0.0)
-		if game_hud != null:
-			game_hud.hide_cold_open(false)
-			game_hud.show_radio_briefing(5.0)
+		if cutscene_director != null:
+			cutscene_director.play_intro_cutscene(stalker, fm, _on_intro_cutscene_finished_headless)
+		else:
+			_on_intro_cutscene_finished_headless()
 		return
 	_elevator_intro_active = true
 	_elevator_intro_timer = 0.0
@@ -730,32 +834,55 @@ func start_elevator_descent_intro(force_run: bool = false) -> void:
 	_lift_stage_b_timer = 0.0
 	_lift_stage_b_radio2_sent = false
 	_lift_open_triggered = false
-	var fm := get_node_or_null("Environment/FacilityMap")
-	if fm != null:
-		if fm.has_method("set_elevator_door_open"):
-			fm.call("set_elevator_door_open", false, false)
-		if fm.has_method("set_elevator_descent_flash"):
-			fm.call("set_elevator_descent_flash", true, 0.0)
-	if AudioManager != null:
-		AudioManager.play_sfx_2d(&"sfx_elevator_descent", 0.0, -2.0)
 	if game_hud != null:
-		game_hud.show_cold_open(COLD_OPEN_DURATION)
+		game_hud.hide_cold_open(false)
+	if cutscene_director != null:
+		cutscene_director.play_intro_cutscene(stalker, fm, _on_intro_cutscene_finished)
+	else:
+		_on_intro_cutscene_finished()
 
 
-func enter_lift_stage_b() -> void:
-	if not _elevator_intro_active:
-		return
+func _on_intro_cutscene_finished_headless() -> void:
+	_elevator_intro_active = false
+	_elevator_intro_timer = 0.0
+	_lift_stage_b_active = false
+	_lift_stage_b_timer = 0.0
+	_lift_stage_b_radio2_sent = false
+	_lift_open_triggered = true
+	var local_player := _get_local_player()
+	if local_player != null and local_player.get_camera() != null:
+		local_player.get_camera().current = true
+	var fm_h := get_node_or_null("Environment/FacilityMap")
+	if fm_h != null:
+		if fm_h.has_method("set_elevator_door_open"):
+			fm_h.call("set_elevator_door_open", true, false)
+		if fm_h.has_method("set_elevator_descent_flash"):
+			fm_h.call("set_elevator_descent_flash", false, 0.0)
+	if game_hud != null:
+		game_hud.hide_cold_open(false)
+		game_hud.show_radio_briefing(3.6)
+
+
+func _on_intro_cutscene_finished() -> void:
 	_elevator_intro_active = false
 	_elevator_intro_timer = 0.0
 	_lift_stage_b_active = true
 	_lift_stage_b_timer = 0.0
 	_lift_stage_b_radio2_sent = false
 	_lift_open_triggered = false
+	var local_player := _get_local_player()
+	if local_player != null and local_player.get_camera() != null:
+		local_player.get_camera().current = true
 	if game_hud != null:
-		game_hud.hide_cold_open(true)
-		game_hud.show_radio_briefing(
-			4.5, "PUSAT: Lift hampir tiba di B-04. Listrik sektor bawah mati sejak pukul 04:00."
-		)
+		game_hud.hide_cold_open(false)
+		game_hud.show_radio_briefing(3.6, "Ambil senter UV di depanmu.")
+	_update_mouse_mode()
+
+
+func enter_lift_stage_b() -> void:
+	if not _elevator_intro_active:
+		return
+	_on_intro_cutscene_finished()
 
 
 func _open_lift_after_opening() -> void:
@@ -777,9 +904,8 @@ func _open_lift_after_opening() -> void:
 	if AudioManager != null:
 		AudioManager.play_sfx_2d(&"sfx_elevator_ding", 0.0, -1.0)
 	if game_hud != null:
-		game_hud.show_radio_briefing(
-			5.5, "PUSAT: Pintu terbuka. Gunakan Denah [M] menuju Power Breaker untuk mengaktifkan daya sektor B-04."
-		)
+		game_hud.show_radio_briefing(3.8, "Pintu terbuka. Pulihkan daya di Generator.")
+		game_hud.show_map_hint_briefly(4.0)
 
 
 func finish_elevator_descent_intro() -> void:
@@ -799,6 +925,7 @@ func is_gameplay_input_blocked() -> bool:
 		or reading_dossier
 		or using_keypad
 		or _elevator_intro_active
+		or _is_cutscene_playing()
 	)
 
 
@@ -848,7 +975,7 @@ func _hide_pause_menu(restore_mouse_mode: bool = true) -> void:
 func _update_mouse_mode() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if _jumpscare_active:
+	if _jumpscare_active or _is_cutscene_playing():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	var ended := round_manager != null and round_manager.is_round_ended()

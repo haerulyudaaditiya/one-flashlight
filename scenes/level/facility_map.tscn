@@ -2807,6 +2807,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 0, -6)
 script = ExtResource("35_cagy7")
 door_id = "door_generator_decon"
 display_name = "Pintu Dekontaminasi"
+starts_locked = true
+locked_hint = "DAYA MATI: NYALAKAN GENERATOR"
+requires_power = true
 
 [node name="Door_Arsip_Hub" type="Node3D" parent="Markers/Interactables/Doors" unique_id=1836537933 instance=ExtResource("34_ojwmu")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 10, 0, 6)
@@ -2844,6 +2847,15 @@ display_name = "Pintu Karantina Barat"
 starts_locked = true
 locked_hint = "TERKUNCI: BUTUH KARTU AKSES KARANTINA (DEKONTAMINASI)"
 requires_keycard = true
+
+[node name="Door_Spine_Decon" type="Node3D" parent="Markers/Interactables/Doors" unique_id=1535683526 instance=ExtResource("34_ojwmu")]
+transform = Transform3D(-5.1579438e-08, 0, 1, 0, 1.08, 0, -1.18, 0, -4.371139e-08, -2, 0, -13)
+script = ExtResource("35_cagy7")
+door_id = "door_spine_decon"
+display_name = "Pintu Dekontaminasi Utama"
+starts_locked = true
+locked_hint = "DAYA MATI: NYALAKAN GENERATOR"
+requires_power = true
 
 [node name="QuarantineKeycard" type="StaticBody3D" parent="Markers/Interactables" unique_id=1302315128 instance=ExtResource("51_questkey")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.5, 0.95, -16.5)
@@ -2957,9 +2969,10 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
 note_id = "log_01"
-note_title = "MEMO DIREKSI #04: PEMBATASAN SENTER UV"
+note_title = "MEMO #04: SENTER UV"
 note_location = "RUANG ARSIP"
-note_body = "Instruksi PT. Karsa: Kru shift B-04 dibatasi hanya membawa satu senter UV untuk menguji respons cahaya terbatas. Kode keypad Pos Keamanan direset otomatis mengikuti jam kebocoran sel karantina."
+note_body = "Jatah shift B-04: 1 senter UV.
+Kode Pos Keamanan = jam sel karantina jebol."
 
 [node name="LoreNote_Arsip2" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=954441462 instance=ExtResource("46_uuerp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 0.92, -1.8)
@@ -2967,9 +2980,10 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
 note_id = "log_02"
-note_title = "LOG TEKNIS #12: EKS KEPALA TEKNISI"
+note_title = "LOG #12: SUBJEK 09"
 note_location = "RUANG ARSIP"
-note_body = "Subjek 09 adalah Hendra, mantan kepala teknisi shift B-04 yang sengaja ditinggalkan saat eksperimen gagal. Suara bising dari stasiun pengisian daya di Ruang Generator langsung memancing kedatangannya."
+note_body = "Subjek 09 adalah Hendra, eks kepala teknisi.
+Suara mesin cas di Generator memancingnya."
 
 [node name="LoreNote_Gudang" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=953175996 instance=ExtResource("46_uuerp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0.96, -12.5)
@@ -2977,9 +2991,11 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
 note_id = "log_03"
-note_title = "CATATAN KEAMANAN #19: JAM KEBOCORAN 02:14"
+note_title = "SENSOR KARANTINA #19"
 note_location = "GUDANG LOGISTIK"
-note_body = "Sensor mencatat sel karantina jebol tepat pukul 02:14. Grendel pintu pintasan Lorong Servis bisa dibuka permanen dari sisi dalam ini sebagai jalur cepat menuju Lobi Lift."
+note_body = "SEL JEBOL PUKUL:
+02:14
+Buka grendel pintasan Servis dari sisi ini."
 
 [node name="LoreNote_Decon" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=790806719 instance=ExtResource("46_uuerp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.92, -16.5)
@@ -2987,9 +3003,10 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
 note_id = "log_04"
-note_title = "LAPORAN KLINIK #07: FOTOFOBIA UV"
+note_title = "KLINIK #07: FOTOFOBIA"
 note_location = "RUANG DEKONTAMINASI"
-note_body = "Sorotan UV langsung selama sekitar 1 detik membuat Subjek 09 silau dan mundur. Jika ia mulai beradaptasi terhadap cahaya, aktifkan Overcharge UV [F]. Kartu Akses Karantina terjatuh di ruang klinik ini."
+note_body = "Sorot UV 1 dtk -> mundur.
+Adaptasi cahaya -> [F] Overcharge. Kartu jatuh di sini."
 
 [node name="LoreNote_Karantina" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=1128931249 instance=ExtResource("46_uuerp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.92, -26)
@@ -2997,7 +3014,8 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
 note_id = "log_05"
-note_title = "ARSIP RAHASIA PROYEK B-04"
+note_title = "ARSIP B-04: SEGEL LIFT"
 note_location = "ZONA KARANTINA"
-note_body = "PT. Karsa memutus daya lift pukul 04:00 untuk mengubur kegagalan eksperimen dan menyegel Sektor B-04 dari Sektor B-05. Kunci Override Lift tersimpan di sel ini. Unggah bukti 8 detik di Pos Keamanan sebelum evakuasi."
+note_body = "Daya lift diputus pukul 04:00.
+Ambil Override di sini. Unggah bukti 8 dtk di Pos Keamanan."
 intel_value = 100

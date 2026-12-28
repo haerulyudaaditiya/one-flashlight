@@ -75,6 +75,8 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_subtitle"]
+
 [node name="GameHUD" type="CanvasLayer"]
 layer = 5
 visible = false
@@ -91,11 +93,12 @@ mouse_filter = 2
 theme = ExtResource("2_theme")
 
 [node name="RoomBadgePanel" type="PanelContainer" parent="Root"]
+visible = false
 layout_mode = 1
 offset_left = 20.0
-offset_top = 12.0
-offset_right = 380.0
-offset_bottom = 38.0
+offset_top = 14.0
+offset_right = 280.0
+offset_bottom = 40.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -116,28 +119,29 @@ theme_override_font_sizes/font_size = 13
 text = "B-04 // LIFT AMAN"
 
 [node name="MapHintLabel" type="Label" parent="Root"]
+visible = false
 layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -160.0
-offset_top = 16.0
-offset_right = -20.0
-offset_bottom = 38.0
-grow_horizontal = 0
+anchors_preset = 0
+offset_left = 20.0
+offset_top = 82.0
+offset_right = 180.0
+offset_bottom = 104.0
 mouse_filter = 2
 modulate = Color(0.72, 0.88, 0.96, 0.85)
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 2
+theme_override_font_sizes/font_size = 13
 text = "[M] Denah"
 
 [node name="ScorePanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
-offset_left = 20.0
-offset_top = 44.0
-offset_right = 380.0
-offset_bottom = 172.0
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -270.0
+offset_top = 12.0
+offset_right = -20.0
+offset_bottom = 42.0
+grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -145,87 +149,95 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 8
+theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_bottom = 4
 
 [node name="VBox" type="VBoxContainer" parent="Root/ScorePanel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="ShiftCreditsLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
 modulate = Color(0.45, 0.9, 1, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 text = "TAHAP 1/4 | BERKAS B-04: 0/3"
 
 [node name="ScoreLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 20
-text = "Skor Investigasi: 0"
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 2
+text = "SKOR: 0  |  BERKAS: 0/3"
 
 [node name="TimerLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 modulate = Color(0.82, 0.85, 0.9, 1)
 text = "00:00"
 
 [node name="CarryLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 modulate = Color(0.75, 0.78, 0.82, 1)
+horizontal_alignment = 2
 text = "Membawa: -"
 
 [node name="IntelLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 modulate = Color(1, 0.84, 0.45, 1)
 text = "Log Insiden: 0 / 5"
 
 [node name="ObjectivePanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 20.0
-offset_top = 180.0
-offset_right = 380.0
-offset_bottom = 252.0
+offset_top = 46.0
+offset_right = 310.0
+offset_bottom = 78.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/ObjectivePanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 6
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
 
 [node name="VBox" type="VBoxContainer" parent="Root/ObjectivePanel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 0
 
 [node name="ObjectiveHeader" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
 modulate = Color(0.92, 0.72, 0.30, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 13
-text = "OBJEKTIF PROYEK B-04"
+theme_override_font_sizes/font_size = 12
+text = "OBJEKTIF"
 
 [node name="ObjectiveTextLabel" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-modulate = Color(0.86, 0.89, 0.92, 1)
-theme_override_font_sizes/font_size = 12
+modulate = Color(0.90, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 14
 autowrap_mode = 3
-text = "1. Ambil unit senter di Lift Aman dan mulai inspeksi fasilitas."
+text = "Ambil senter UV"
 
 [node name="RadioBanner" type="PanelContainer" parent="Root"]
 visible = false
@@ -236,40 +248,43 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -310.0
-offset_top = -156.0
+offset_top = -112.0
 offset_right = 310.0
 offset_bottom = -64.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxEmpty_subtitle")
 
 [node name="Margin" type="MarginContainer" parent="Root/RadioBanner"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 2
 
 [node name="VBox" type="VBoxContainer" parent="Root/RadioBanner/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 0
 
 [node name="RadioHeader" type="Label" parent="Root/RadioBanner/Margin/VBox"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
 modulate = Color(1, 0.76, 0.3, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 16
-text = "TRANSMISI RADIO // PT. KARSA LOGISTIK MALAM"
+theme_override_font_sizes/font_size = 14
+text = "RADIO"
 
 [node name="RadioBody" type="Label" parent="Root/RadioBanner/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-modulate = Color(0.92, 0.94, 0.96, 1)
-theme_override_font_sizes/font_size = 14
+modulate = Color(0.96, 0.97, 0.98, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
 autowrap_mode = 3
 text = ""
 
@@ -432,8 +447,8 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 20.0
-offset_top = -126.0
-offset_right = 290.0
+offset_top = -84.0
+offset_right = 270.0
 offset_bottom = -20.0
 grow_vertical = 0
 mouse_filter = 2
@@ -450,14 +465,15 @@ theme_override_constants/margin_bottom = 8
 [node name="VBox" type="VBoxContainer" parent="Root/BatteryPanel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="StatusLabel" type="Label" parent="Root/BatteryPanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 18
-text = "TIDAK PEGANG SENTER"
+theme_override_font_sizes/font_size = 14
+text = "BATERAI LEMAH"
 
 [node name="Row" type="HBoxContainer" parent="Root/BatteryPanel/Margin/VBox"]
 layout_mode = 2
@@ -492,6 +508,7 @@ value = 100.0
 show_percentage = false
 
 [node name="ControlsHint" type="Label" parent="Root"]
+visible = false
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0

@@ -3,10 +3,7 @@ extends StaticBody3D
 
 const BREAKER_NOISE_RADIUS: float = 24.0
 const BREAKER_NOISE_PRIORITY: int = 3
-const DISPATCH_MESSAGE: String = (
-	"PUSAT: Daya cadangan aktif! Pergerakan Subjek 09 terdeteksi. "
-	+ "Cari kode 4-digit Pos Keamanan di Ruang Arsip atau Gudang."
-)
+const DISPATCH_MESSAGE: String = "Daya pulih. Subjek 09 aktif. Cari kode Pos Keamanan."
 
 @export var target_door_id: String = "door_lab_b04"
 

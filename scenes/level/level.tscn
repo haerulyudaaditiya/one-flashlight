@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/psx_post_fx.tscn" id="12_psx_fx"]
 [ext_resource type="Script" path="res://scripts/level/menu_camera.gd" id="13_menu_cam"]
 [ext_resource type="Script" path="res://scripts/level/horror_director.gd" id="14_horror_dir"]
+[ext_resource type="Script" path="res://scripts/level/cutscene_director.gd" id="15_cutscene_dir"]
 
 [sub_resource type="Environment" id="Environment_qb4jd"]
 background_mode = 1
@@ -109,3 +110,7 @@ script = ExtResource("11_round_mgr")
 [node name="HorrorDirector" type="Node" parent="."]
 process_mode = 1
 script = ExtResource("14_horror_dir")
+
+[node name="CutsceneDirector" type="Node" parent="."]
+process_mode = 3
+script = ExtResource("15_cutscene_dir")

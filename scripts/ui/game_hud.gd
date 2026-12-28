@@ -7,10 +7,7 @@ signal lore_modal_closed
 signal dossier_closed
 signal keypad_closed
 
-const RADIO_BRIEFING_TEXT: String = (
-	"DISPATCH [UNIT 04]: Daya Sub-Level B-04 mati sejak pukul 04:00. Alokasi inventaris terbatas pada satu senter UV. "
-	+ "Pulihkan Power Breaker di Ruang Generator, buka Pos Keamanan, lalu amankan Kunci Override Lift di Zona Karantina."
-)
+const RADIO_BRIEFING_TEXT: String = "Daya sektor mati. Periksa Ruang Generator."
 
 @onready var prompt_label: Label = $Root/PromptLabel
 @onready var context_action_label: Label = get_node_or_null("Root/ContextActionLabel") as Label
@@ -126,6 +123,14 @@ var _glitch_pulse_time: float = 0.0
 var _jumpscare_mode: bool = false
 var _dossier_entries: Array = []
 var _selected_dossier_index: int = 0
+var _last_score_val: int = -1
+var _last_files_val: int = -1
+var _score_fade_tween: Tween = null
+var _last_room_name: String = ""
+var _room_toast_tween: Tween = null
+var _last_objective_text: String = ""
+var _obj_fade_tween: Tween = null
+var _map_hint_tween: Tween = null
 
 
 func _ready() -> void:
@@ -162,7 +167,7 @@ func _ready() -> void:
 func update_hud(
 	prompt_text: String,
 	has_flashlight: bool,
-	is_on: bool,
+	_is_on: bool,
 	battery: float,
 	is_charging: bool,
 	score: int = 0,
@@ -177,7 +182,7 @@ func update_hud(
 	stamina: float = 100.0,
 	is_exhausted: bool = false,
 	is_overheated: bool = false,
-	current_act: int = 1,
+	_current_act: int = 1,
 	story_files: int = 0,
 	story_files_total: int = 3,
 	evac_active: bool = false,
@@ -189,8 +194,9 @@ func update_hud(
 ) -> void:
 	var hud_active := (not _jumpscare_mode) and (end_round_overlay == null or not end_round_overlay.visible)
 	if shift_credits_label:
-		shift_credits_label.text = ("TAHAP %d/4 | BERKAS B-04: %d/%d" % [current_act, story_files, story_files_total])
-		shift_credits_label.modulate = Color(1.0, 0.36, 0.28, 1.0) if evac_active else Color(0.45, 0.9, 1.0, 1.0)
+		shift_credits_label.visible = false
+	if controls_hint:
+		controls_hint.visible = false
 	if evac_banner:
 		evac_banner.visible = hud_active and evac_active
 		if evac_banner.visible and evac_timer_label != null:
@@ -251,26 +257,36 @@ func update_hud(
 		glitch_warning_label.visible = false
 
 	if score_label:
-		score_label.text = "Skor Investigasi: %d" % score
-		score_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		score_label.text = "SKOR: %d  |  BERKAS: %d/%d" % [score, story_files, story_files_total]
+		score_label.modulate = Color(1.0, 0.36, 0.28, 1.0) if evac_active else Color(0.92, 0.95, 0.98, 1.0)
+	if score != _last_score_val or story_files != _last_files_val:
+		_last_score_val = score
+		_last_files_val = story_files
+		if score_panel != null:
+			if _score_fade_tween != null and _score_fade_tween.is_valid():
+				_score_fade_tween.kill()
+			score_panel.modulate.a = 0.95
+			_score_fade_tween = create_tween()
+			_score_fade_tween.tween_interval(4.0)
+			_score_fade_tween.tween_property(score_panel, "modulate:a", 0.35, 0.6)
 
 	if intel_label:
+		intel_label.visible = false
 		intel_label.text = "Log Insiden: %d / %d" % [intel_count, intel_total]
-		intel_label.modulate = (
-			Color(0.45, 1.0, 0.58, 1.0) if intel_count >= intel_total else Color(1.0, 0.84, 0.45, 1.0)
-		)
 
 	if timer_label:
+		timer_label.visible = false
 		timer_label.text = _format_time(round_time)
 
 	if carry_label:
 		if carried_name.is_empty():
+			carry_label.visible = false
 			carry_label.text = "Membawa: -"
-			carry_label.modulate = Color(0.75, 0.78, 0.82, 1.0)
 		else:
 			var tag := " [BERAT]" if carried_heavy else ""
-			carry_label.text = "Membawa: %s (+%d)%s" % [carried_name, carried_value, tag]
+			carry_label.text = "%s (+%d)%s" % [carried_name, carried_value, tag]
 			carry_label.modulate = Color(1.0, 0.78, 0.28, 1.0) if carried_heavy else Color(0.55, 0.92, 1.0, 1.0)
+			carry_label.visible = true
 
 	if quota_banner:
 		quota_banner.visible = false
@@ -296,27 +312,24 @@ func update_hud(
 	if not status_label:
 		return
 
-	if not has_flashlight:
-		status_label.text = "TIDAK PEGANG SENTER"
-		status_label.modulate = Color(0.56, 0.60, 0.65, 0.85)
-	elif is_charging:
-		status_label.text = "MENGISI BATERAI..."
+	if is_charging:
+		status_label.text = "MENGISI..."
 		status_label.modulate = Color(0.45, 0.9, 1.0, 1.0)
+		status_label.visible = true
 	elif is_overheated:
-		status_label.text = "SENTER OVERHEAT: [R] DINGINKAN"
+		status_label.text = "OVERHEAT [R]"
 		status_label.modulate = Color(1.0, 0.42, 0.18, 1.0)
-	elif clamped_bat <= 0.0:
+		status_label.visible = true
+	elif has_flashlight and clamped_bat <= 0.0:
 		status_label.text = "BATERAI HABIS"
 		status_label.modulate = Color(1.0, 0.32, 0.28, 1.0)
-	elif clamped_bat <= 25.0 and is_on:
-		status_label.text = "BATERAI LEMAH!"
+		status_label.visible = true
+	elif has_flashlight and clamped_bat <= 25.0:
+		status_label.text = "BATERAI LEMAH"
 		status_label.modulate = Color(1.0, 0.55, 0.22, 1.0)
-	elif is_on:
-		status_label.text = "SENTER: NYALA"
-		status_label.modulate = Color(1.0, 0.92, 0.55, 1.0)
+		status_label.visible = true
 	else:
-		status_label.text = "SENTER: MATI"
-		status_label.modulate = Color(0.82, 0.85, 0.88, 1.0)
+		status_label.visible = false
 
 
 func show_cold_open(duration: float = 4.2) -> void:
@@ -602,8 +615,24 @@ func update_navigation(
 	shortcut_unlocked: bool = false,
 	quarantine_unlocked: bool = false
 ) -> void:
-	if room_name_label:
-		room_name_label.text = FacilityMapCanvas.resolve_room_name(player_pos)
+	var room := FacilityMapCanvas.resolve_room_name(player_pos)
+	if room != _last_room_name:
+		_last_room_name = room
+		if room_name_label:
+			room_name_label.text = room
+		if room_badge_panel:
+			if _room_toast_tween != null and _room_toast_tween.is_valid():
+				_room_toast_tween.kill()
+			room_badge_panel.visible = true
+			room_badge_panel.modulate.a = 0.95
+			_room_toast_tween = create_tween()
+			_room_toast_tween.tween_interval(2.5)
+			_room_toast_tween.tween_property(room_badge_panel, "modulate:a", 0.0, 0.45)
+			_room_toast_tween.tween_callback(
+				func() -> void:
+					if room_badge_panel != null:
+						room_badge_panel.visible = false
+			)
 	if facility_map_canvas:
 		facility_map_canvas.update_map_state(
 			player_pos,
@@ -636,7 +665,33 @@ func update_objective(stage_text: String, is_complete: bool = false) -> void:
 		objective_panel.visible = (not _jumpscare_mode) and (end_round_overlay == null or not end_round_overlay.visible)
 	if objective_text_label:
 		objective_text_label.text = stage_text
-		objective_text_label.modulate = Color(0.55, 0.94, 0.66, 1.0) if is_complete else Color(0.86, 0.89, 0.92, 1.0)
+		objective_text_label.modulate = Color(0.55, 0.94, 0.66, 1.0) if is_complete else Color(0.90, 0.92, 0.95, 1.0)
+	if stage_text != _last_objective_text:
+		_last_objective_text = stage_text
+		if objective_panel != null and objective_panel.visible:
+			if _obj_fade_tween != null and _obj_fade_tween.is_valid():
+				_obj_fade_tween.kill()
+			objective_panel.modulate.a = 0.95
+			_obj_fade_tween = create_tween()
+			_obj_fade_tween.tween_interval(3.0)
+			_obj_fade_tween.tween_property(objective_panel, "modulate:a", 0.55, 0.55)
+
+
+func show_map_hint_briefly(duration: float = 4.0) -> void:
+	if map_hint_label == null:
+		return
+	if _map_hint_tween != null and _map_hint_tween.is_valid():
+		_map_hint_tween.kill()
+	map_hint_label.visible = true
+	map_hint_label.modulate.a = 0.90
+	_map_hint_tween = create_tween()
+	_map_hint_tween.tween_interval(maxf(0.5, duration - 0.5))
+	_map_hint_tween.tween_property(map_hint_label, "modulate:a", 0.0, 0.5)
+	_map_hint_tween.tween_callback(
+		func() -> void:
+			if map_hint_label != null:
+				map_hint_label.visible = false
+	)
 
 
 func open_dossier(entries: Array) -> void:
@@ -748,10 +803,10 @@ func set_jumpscare_mode(active: bool) -> void:
 	_jumpscare_mode = active
 	if score_panel:
 		score_panel.visible = not active
-	if room_badge_panel:
-		room_badge_panel.visible = not active
+	if room_badge_panel and active:
+		room_badge_panel.visible = false
 	if map_hint_label:
-		map_hint_label.visible = not active
+		map_hint_label.visible = false
 	if objective_panel:
 		objective_panel.visible = not active
 	if battery_panel:
@@ -759,7 +814,7 @@ func set_jumpscare_mode(active: bool) -> void:
 	if crosshair:
 		crosshair.visible = not active
 	if controls_hint:
-		controls_hint.visible = not active
+		controls_hint.visible = false
 	if prompt_label and active:
 		prompt_label.visible = false
 	if quota_banner and active:
