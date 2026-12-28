@@ -55,11 +55,13 @@ adjustment_contrast = 1.12
 adjustment_saturation = 0.86
 
 [node name="Level" type="Node3D" unique_id=1359265925]
+process_mode = 3
 script = ExtResource("1_e1sh7")
 player_scene = ExtResource("1_uvcbi")
 
 [node name="Environment" type="Node3D" parent="." unique_id=523076069]
 unique_name_in_owner = true
+process_mode = 1
 
 [node name="FacilityMap" parent="Environment" unique_id=318485284 instance=ExtResource("2_facility")]
 
@@ -80,6 +82,7 @@ ambient_color_energy = 0.65
 [node name="EnemyContainer" type="Node3D" parent="Environment" unique_id=1445003614]
 
 [node name="PlayersContainer" type="Node3D" parent="." unique_id=1732952398 groups=["Players"]]
+process_mode = 1
 
 [node name="MainMenuUI" parent="." unique_id=2006763256 instance=ExtResource("6_x9g3h")]
 visible = false
@@ -93,13 +96,16 @@ visible = false
 [node name="PsxPostFX" parent="." unique_id=358154636 instance=ExtResource("12_psx_fx")]
 
 [node name="MenuCamera3D" type="Camera3D" parent="." unique_id=358154637]
+process_mode = 1
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 3.6, 10.2)
 current = true
 fov = 70.0
 script = ExtResource("13_menu_cam")
 
 [node name="RoundManager" type="Node" parent="." unique_id=358154635]
+process_mode = 1
 script = ExtResource("11_round_mgr")
 
 [node name="HorrorDirector" type="Node" parent="."]
+process_mode = 1
 script = ExtResource("14_horror_dir")

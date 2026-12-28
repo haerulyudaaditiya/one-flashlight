@@ -102,6 +102,8 @@ func _apply_graphics_quality(quality: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	if main_menu.is_menu_visible() and not LootModelFactory.is_cache_warm():
 		LootModelFactory.warm_next_cached_scene()
 
@@ -372,6 +374,7 @@ func _ensure_flashlight_spawned() -> void:
 
 
 func _reset_session_ui() -> void:
+	get_tree().paused = false
 	_is_in_session = false
 	for child in players_container.get_children():
 		players_container.remove_child(child)
@@ -506,6 +509,8 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 	var ending_t := round_manager.last_ending_type if round_manager != null else ""
 	var eval_titles: Array = round_manager.compute_hr_evaluation() if round_manager != null else []
 	if state == RoundManager.RoundState.VICTORY:
+		_dossier_from_pause = false
+		get_tree().paused = false
 		_was_in_playing_round = false
 		_jumpscare_active = false
 		_pending_gameover_data.clear()
@@ -525,6 +530,8 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 			tx_done
 		)
 	elif state == RoundManager.RoundState.GAME_OVER:
+		_dossier_from_pause = false
+		get_tree().paused = false
 		_was_in_playing_round = false
 		if _jumpscare_active and DisplayServer.get_name() != "headless":
 			_pending_gameover_data = {
@@ -615,6 +622,13 @@ func _finish_jumpscare() -> void:
 
 
 func _on_end_play_again_pressed() -> void:
+	get_tree().paused = false
+	_dossier_from_pause = false
+	if game_hud != null:
+		game_hud.close_lore_note()
+		game_hud.close_dossier()
+		game_hud.close_keypad()
+		game_hud.set_facility_map_open(false)
 	if round_manager != null and _is_in_session:
 		round_manager.start_new_round()
 
@@ -679,6 +693,8 @@ func close_keypad_modal() -> void:
 func _on_dossier_closed() -> void:
 	if _dossier_from_pause:
 		_dossier_from_pause = false
+		if game_hud != null:
+			game_hud.visible = false
 		pause_menu.show_menu()
 		if pause_menu.dossier_button != null:
 			pause_menu.dossier_button.call_deferred("grab_focus")
@@ -812,14 +828,19 @@ func _activate_menu_camera() -> void:
 
 
 func _show_pause_menu() -> void:
+	get_tree().paused = true
+	if game_hud != null:
+		game_hud.visible = false
 	pause_menu.show_menu()
 	_update_mouse_mode()
 
 
 func _hide_pause_menu(restore_mouse_mode: bool = true) -> void:
-	if not pause_menu.is_menu_visible():
-		return
-	pause_menu.hide_menu()
+	if pause_menu.is_menu_visible():
+		pause_menu.hide_menu()
+	get_tree().paused = false
+	if _is_in_session and not main_menu.is_menu_visible() and game_hud != null:
+		game_hud.visible = true
 	if restore_mouse_mode:
 		_update_mouse_mode()
 

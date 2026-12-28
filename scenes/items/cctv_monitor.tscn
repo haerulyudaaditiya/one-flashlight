@@ -76,7 +76,7 @@ mesh = SubResource("QuadMesh_screen")
 [node name="ChannelLabel" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0.16)
 modulate = Color(0.55, 1, 0.65, 1)
-text = "CAM-01: ATRIUM"
+text = "CAM-01: KORIDOR UTAMA"
 font_size = 20
 outline_size = 5
 

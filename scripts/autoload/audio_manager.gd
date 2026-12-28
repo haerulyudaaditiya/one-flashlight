@@ -29,16 +29,12 @@ const SFX_NAMES: Array[StringName] = [
 	&"sfx_stalker_jumpscare",
 	&"sfx_elevator_ding",
 	&"sfx_elevator_descent",
-	&"sfx_panic_ping",
 	&"sfx_door_creak",
 	&"sfx_door_slam",
 	&"sfx_door_bang",
 	&"sfx_breaker_pull",
 	&"sfx_pipe_knock",
 	&"sfx_locker_toggle",
-	&"sfx_gremlin_giggle",
-	&"sfx_gremlin_drop",
-	&"sfx_radar_beep",
 	&"sfx_ui_hover",
 	&"sfx_ui_click",
 	&"sfx_victory",
@@ -75,6 +71,27 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_all_streams()
 	_setup_players()
+
+
+func _exit_tree() -> void:
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	_bgm_tween = null
+	if _bgm_active != null:
+		_bgm_active.stop()
+		_bgm_active.stream = null
+	if _bgm_inactive != null:
+		_bgm_inactive.stop()
+		_bgm_inactive.stream = null
+	for p in _ui_pool:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	for p3d in _spatial_pool:
+		if is_instance_valid(p3d):
+			p3d.stop()
+			p3d.stream = null
+	_streams.clear()
 
 
 func _load_all_streams() -> void:

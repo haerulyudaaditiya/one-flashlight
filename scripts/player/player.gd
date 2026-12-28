@@ -634,8 +634,8 @@ func get_interact_prompt() -> String:
 	if target is PowerBreaker:
 		var brk := target as PowerBreaker
 		if brk.is_activated:
-			return "Power Breaker Aktif (Zona Karantina Terbuka)"
-		return "[E] Nyalakan Power Breaker Zona Karantina"
+			return "Power Breaker Aktif (Daya Sektor B-04 Pulih)"
+		return "[E] Nyalakan Power Breaker Daya Sektor B-04"
 	if target is QuestKeyItem:
 		return "[E] Ambil %s" % (target as QuestKeyItem).display_name
 	if target is StoryFile:
@@ -645,9 +645,9 @@ func get_interact_prompt() -> String:
 			return "Transmisi Bukti Selesai (100%)"
 		if round_mgr.transmission_active:
 			return "Mengunggah Bukti PROYEK B-04... %d%%" % roundi(round_mgr.transmission_progress * 100.0)
-		if round_mgr.evacuation_active:
-			return "[E] Unggah Bukti PROYEK B-04 (15 detik)"
-		return "Terminal Transmisi Offline (Butuh 3 Berkas B-04)"
+		if round_mgr.evacuation_active and round_mgr.story_files_collected >= 1:
+			return "[E] Unggah Bukti PROYEK B-04 (8 detik)"
+		return "Terminal Transmisi Offline (Butuh Kunci Override & minimal 1 Berkas B-04)"
 	if target is CctvMonitor:
 		return "[E] Ganti Kamera CCTV (%s)" % (target as CctvMonitor).get_channel_name()
 	if target is SharedFlashlight and flashlight != null and not flashlight.is_held:

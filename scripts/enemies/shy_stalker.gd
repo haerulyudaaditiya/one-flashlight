@@ -830,6 +830,8 @@ func _record_normal_stun() -> void:
 func force_overcharge_stun(source_pos: Vector3) -> void:
 	_retreat_source_pos = source_pos
 	is_shielding_beam = false
+	is_light_adapted = false
+	_light_adapt_timer = 0.0
 	_breach_door = null
 	change_state(AIState.STUNNED_SHY)
 

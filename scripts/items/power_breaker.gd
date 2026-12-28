@@ -83,8 +83,11 @@ func activate(player: Character = null) -> void:
 	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
 	if fm != null and fm.has_method("trigger_breaker_blackout"):
 		fm.call("trigger_breaker_blackout", 1.0)
-	get_tree().create_timer(1.0).timeout.connect(
+	get_tree().create_timer(1.0, false).timeout.connect(
 		func() -> void:
+			var cur_rm := _get_round_manager()
+			if not is_activated or cur_rm == null or cur_rm.round_state != RoundManager.RoundState.PLAYING:
+				return
 			if AudioManager != null:
 				AudioManager.play_sfx_2d(&"sfx_stalker_alert", 0.04, -2.0)
 			if is_instance_valid(stalker) and stalker.is_dormant:

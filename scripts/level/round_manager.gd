@@ -304,7 +304,7 @@ func _start_evacuation() -> void:
 func start_transmission() -> void:
 	if round_state != RoundState.PLAYING:
 		return
-	if not evacuation_active or transmission_active or transmission_complete:
+	if not evacuation_active or story_files_collected < 1 or transmission_active or transmission_complete:
 		return
 	var player := _get_local_player()
 	var term := (
@@ -343,7 +343,12 @@ func _update_transmission_terminal() -> void:
 		as TransmissionTerminal
 	)
 	if term != null:
-		term.update_terminal_state(evacuation_active, transmission_active, transmission_progress, transmission_complete)
+		term.update_terminal_state(
+			evacuation_active and story_files_collected >= 1,
+			transmission_active,
+			transmission_progress,
+			transmission_complete
+		)
 
 
 func _show_story_radio(msg: String, duration: float, play_ding: bool) -> void:

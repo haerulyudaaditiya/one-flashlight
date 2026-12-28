@@ -113,7 +113,7 @@ mouse_filter = 2
 modulate = Color(0.76, 0.90, 0.96, 0.95)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 13
-text = "L1 // LIFT AMAN"
+text = "B-04 // LIFT AMAN"
 
 [node name="MapHintLabel" type="Label" parent="Root"]
 layout_mode = 1
@@ -235,9 +235,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -390.0
+offset_left = -310.0
 offset_top = -156.0
-offset_right = 390.0
+offset_right = 310.0
 offset_bottom = -64.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -322,7 +322,7 @@ theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
-text = "EVAKUASI KARANTINA: 60.0s"
+text = "EVAKUASI KARANTINA: 75.0s"
 
 [node name="TransmissionBanner" type="PanelContainer" parent="Root"]
 visible = false
@@ -561,9 +561,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -360.0
+offset_left = -310.0
 offset_top = -194.0
-offset_right = 360.0
+offset_right = 310.0
 offset_bottom = -164.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -583,10 +583,10 @@ anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -484.0
-offset_top = -245.0
+offset_left = -440.0
+offset_top = -295.0
 offset_right = -20.0
-offset_bottom = 245.0
+offset_bottom = 155.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
@@ -614,7 +614,7 @@ theme_override_font_sizes/font_size = 15
 text = "DENAH SUB-LEVEL B-04 // [M] TUTUP"
 
 [node name="FacilityMapCanvas" type="Control" parent="Root/FacilityMapOverlay/Margin/VBox"]
-custom_minimum_size = Vector2(440, 405)
+custom_minimum_size = Vector2(396, 370)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
@@ -707,7 +707,7 @@ theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 22
 horizontal_alignment = 1
-text = "OPERATOR TUMBANG: MENUNGGU EVAKUASI REKAN [E]"
+text = "SINYAL OPERATOR TERPUTUS"
 
 [node name="LoreModal" type="ColorRect" parent="Root"]
 visible = false
@@ -783,119 +783,6 @@ text = "[E] / [ESC] Tutup"
 [node name="KeypadModal" parent="Root" instance=ExtResource("7_keypad")]
 visible = false
 layout_mode = 1
-
-[node name="EndRoundOverlay" type="ColorRect" parent="Root"]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.02, 0.02, 0.03, 0.82)
-
-[node name="EndStaticFX" type="ColorRect" parent="Root/EndRoundOverlay"]
-visible = false
-material = SubResource("ShaderMaterial_bodycam")
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="Center" type="CenterContainer" parent="Root/EndRoundOverlay"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="EndPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center"]
-custom_minimum_size = Vector2(600, 330)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
-
-[node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 24
-
-[node name="VBox" type="VBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="EndAccentBar" type="ColorRect" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 6)
-layout_mode = 2
-mouse_filter = 2
-color = Color(0.45, 0.88, 0.56, 1)
-
-[node name="EndSignalLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-layout_mode = 2
-modulate = Color(0.76, 0.86, 0.90, 0.92)
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 15
-horizontal_alignment = 1
-text = "LAPORAN AKHIR // SUB-LEVEL B-04"
-
-[node name="TitleLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 38
-horizontal_alignment = 1
-text = "KONTRAK TERPENUHI"
-
-[node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-horizontal_alignment = 1
-autowrap_mode = 3
-text = "Skor: 0 / 600\nLog Insiden: 0 / 4\nWaktu Ronde: 00:00"
-
-[node name="TitlesPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-visible = false
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_titles_panel")
-
-[node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 8
-
-[node name="TitlesLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin"]
-layout_mode = 2
-modulate = Color(1, 0.88, 0.56, 1)
-theme_override_font_sizes/font_size = 15
-horizontal_alignment = 1
-autowrap_mode = 3
-text = ""
-
-[node name="Buttons" type="HBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 24
-alignment = 1
-
-[node name="PlayAgainButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
-custom_minimum_size = Vector2(150, 44)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 20
-text = "Main Lagi"
-
-[node name="MainMenuButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
-custom_minimum_size = Vector2(150, 44)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 20
-text = "Menu Utama"
 
 [node name="DossierModal" type="ColorRect" parent="Root"]
 visible = false
@@ -1077,3 +964,115 @@ modulate = Color(0.62, 0.66, 0.72, 0.85)
 theme_override_font_sizes/font_size = 13
 horizontal_alignment = 2
 text = "[SPACE] Lewati"
+[node name="EndRoundOverlay" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.02, 0.03, 0.82)
+
+[node name="EndStaticFX" type="ColorRect" parent="Root/EndRoundOverlay"]
+visible = false
+material = SubResource("ShaderMaterial_bodycam")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Center" type="CenterContainer" parent="Root/EndRoundOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EndPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center"]
+custom_minimum_size = Vector2(600, 330)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="EndAccentBar" type="ColorRect" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.45, 0.88, 0.56, 1)
+
+[node name="EndSignalLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(0.76, 0.86, 0.90, 0.92)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+text = "LAPORAN AKHIR // SUB-LEVEL B-04"
+
+[node name="TitleLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 38
+horizontal_alignment = 1
+text = "KONTRAK TERPENUHI"
+
+[node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+autowrap_mode = 3
+text = "Skor Akhir: 0\nBerkas B-04: 0 / 3\nWaktu Bertahan: 00:00"
+
+[node name="TitlesPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_titles_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="TitlesLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin"]
+layout_mode = 2
+modulate = Color(1, 0.88, 0.56, 1)
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+autowrap_mode = 3
+text = ""
+
+[node name="Buttons" type="HBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="PlayAgainButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+text = "Main Lagi"
+
+[node name="MainMenuButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+text = "Menu Utama"
