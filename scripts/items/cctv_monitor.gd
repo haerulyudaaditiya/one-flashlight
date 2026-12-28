@@ -6,14 +6,19 @@ const UPDATE_FPS: float = 15.0
 const LOW_UPDATE_FPS: float = 5.0
 const CHANNELS: Array[Dictionary] = [
 	{
-		"name": "CAM-01: ATRIUM",
-		"pos": Vector3(5.0, 5.4, 10.2),
-		"look": Vector3(-0.5, 2.2, -1.0),
+		"name": "CAM-01: KORIDOR UTAMA",
+		"pos": Vector3(1.5, 3.3, 1.2),
+		"look": Vector3(0.0, 1.4, -14.0),
 	},
 	{
-		"name": "CAM-02: LAB B-04",
-		"pos": Vector3(-5.2, 3.3, -22.2),
-		"look": Vector3(2.0, 1.4, -30.5),
+		"name": "CAM-02: GENERATOR",
+		"pos": Vector3(-11.2, 4.4, 8.8),
+		"look": Vector3(-18.5, 1.2, 1.5),
+	},
+	{
+		"name": "CAM-03: KARANTINA",
+		"pos": Vector3(10.5, 4.4, -21.5),
+		"look": Vector3(-2.0, 1.4, -29.0),
 	},
 ]
 

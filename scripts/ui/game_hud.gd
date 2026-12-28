@@ -586,7 +586,8 @@ func update_navigation(
 	collected_story_ids: Array[String] = [],
 	evac_active: bool = false,
 	tx_active: bool = false,
-	tx_complete: bool = false
+	tx_complete: bool = false,
+	shortcut_unlocked: bool = false
 ) -> void:
 	if room_name_label:
 		room_name_label.text = FacilityMapCanvas.resolve_room_name(player_pos)
@@ -599,7 +600,8 @@ func update_navigation(
 			collected_story_ids,
 			evac_active,
 			tx_active,
-			tx_complete
+			tx_complete,
+			shortcut_unlocked
 		)
 
 

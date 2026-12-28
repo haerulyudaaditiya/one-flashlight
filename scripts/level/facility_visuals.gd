@@ -2,16 +2,12 @@ class_name FacilityVisuals
 extends Node3D
 
 var _flicker_time: float = 0.0
-var _light_front: OmniLight3D = null
-var _light_emg1: OmniLight3D = null
-var _light_emg2: OmniLight3D = null
-var _light_lab1: OmniLight3D = null
-var _light_tunnel_w: OmniLight3D = null
-var _base_front_energy: float = 0.55
-var _base_emg1_energy: float = 0.5
-var _base_emg2_energy: float = 0.45
-var _base_lab1_energy: float = 1.25
-var _base_tunnel_w_energy: float = 0.85
+var _light_spine_s: OmniLight3D = null
+var _light_spine_n: OmniLight3D = null
+var _light_decon1: OmniLight3D = null
+var _light_servis: OmniLight3D = null
+var _light_quar_w: OmniLight3D = null
+var _base_energies: Dictionary = {}
 var _led_green_mat: StandardMaterial3D = null
 var _led_red_mat: StandardMaterial3D = null
 var _prop_mats: Dictionary = {}
@@ -21,6 +17,7 @@ var _evacuation_lighting: bool = false
 var _evac_lights: Array[OmniLight3D] = []
 var _evac_orig_colors: Dictionary = {}
 var _evac_orig_energies: Dictionary = {}
+var _elev_door_tween: Tween = null
 
 
 func _ready() -> void:
@@ -36,9 +33,9 @@ func set_multi_shadow_enabled(enabled: bool) -> void:
 	var elev_light := get_node_or_null("Lighting/ElevatorMainLight") as OmniLight3D
 	if elev_light != null:
 		elev_light.shadow_enabled = enabled
-	var front_light := get_node_or_null("Lighting/HallwayFrontLight") as OmniLight3D
-	if front_light != null:
-		front_light.shadow_enabled = enabled
+	var hub_light := get_node_or_null("Lighting/HubMainLight") as OmniLight3D
+	if hub_light != null:
+		hub_light.shadow_enabled = enabled
 	var grp := get_node_or_null("Lighting/SwingingLights")
 	if grp == null:
 		return
@@ -48,37 +45,45 @@ func set_multi_shadow_enabled(enabled: bool) -> void:
 
 
 func _cache_emergency_lights() -> void:
-	_light_front = get_node_or_null("Lighting/HallwayFrontLight") as OmniLight3D
-	_light_emg1 = get_node_or_null("Lighting/HallwayEmergencyLight1") as OmniLight3D
-	_light_emg2 = get_node_or_null("Lighting/HallwayEmergencyLight2") as OmniLight3D
-	_light_lab1 = get_node_or_null("Lighting/LabB04EmergencyLight1") as OmniLight3D
-	_light_tunnel_w = get_node_or_null("Lighting/TunnelLightWest") as OmniLight3D
-	if _light_front:
-		_base_front_energy = _light_front.light_energy
-	if _light_emg1:
-		_base_emg1_energy = _light_emg1.light_energy
-	if _light_emg2:
-		_base_emg2_energy = _light_emg2.light_energy
-	if _light_lab1:
-		_base_lab1_energy = _light_lab1.light_energy
-	if _light_tunnel_w:
-		_base_tunnel_w_energy = _light_tunnel_w.light_energy
+	_light_spine_s = get_node_or_null("Lighting/SpineLightSouth") as OmniLight3D
+	_light_spine_n = get_node_or_null("Lighting/SpineLightNorth") as OmniLight3D
+	_light_decon1 = get_node_or_null("Lighting/DeconLight1") as OmniLight3D
+	_light_servis = get_node_or_null("Lighting/ServisLight") as OmniLight3D
+	_light_quar_w = get_node_or_null("Lighting/QuarantineLightWest") as OmniLight3D
+	_base_energies.clear()
+	for pair in [
+		["SpineLightSouth", _light_spine_s],
+		["SpineLightNorth", _light_spine_n],
+		["DeconLight1", _light_decon1],
+		["ServisLight", _light_servis],
+		["QuarantineLightWest", _light_quar_w],
+	]:
+		var ln: OmniLight3D = pair[1]
+		if ln != null:
+			_base_energies[str(pair[0])] = ln.light_energy
+
 	_evac_lights.clear()
 	_evac_orig_colors.clear()
 	_evac_orig_energies.clear()
 	var evac_names: Array[String] = [
-		"HallwayFrontLight",
-		"HallwayEmergencyLight1",
-		"HallwayEmergencyLight2",
-		"LabB04EmergencyLight1",
-		"LabB04EmergencyLight2",
-		"TunnelLightWest",
-		"TunnelLightEast",
-		"StorageWorkLight",
-		"ServerRoomWorkLight",
-		"OfficeWorkLight",
-		"TunnelCrossLight",
-		"CCTVLight1",
+		"HubMainLight",
+		"HubWestLight",
+		"HubEastLight",
+		"SpineLightSouth",
+		"SpineLightNorth",
+		"SecurityLight",
+		"GeneratorLight1",
+		"GeneratorLight2",
+		"ArsipLight1",
+		"ArsipLight2",
+		"ServisLight",
+		"GudangLight1",
+		"GudangLight2",
+		"DeconLight1",
+		"DeconLight2",
+		"QuarantineLightCell",
+		"QuarantineLightWest",
+		"QuarantineLightEast",
 	]
 	for lname in evac_names:
 		var light_node := get_node_or_null("Lighting/" + lname) as OmniLight3D
@@ -111,7 +116,6 @@ func _process(delta: float) -> void:
 		else:
 			_surged_lights[lname_var] = left
 
-	# Slow dual-sine emergency flicker (<= 1.8 Hz, WCAG-safe) or evacuation crimson pulse.
 	if _evacuation_lighting:
 		var evac_pulse := 0.65 + 0.65 * (0.5 + 0.5 * sin(_flicker_time * 4.8))
 		var evac_col := Color(1.0, 0.14, 0.10, 1.0)
@@ -126,40 +130,25 @@ func _process(delta: float) -> void:
 			else:
 				light_node.light_energy = orig_e * evac_pulse
 	else:
-		if _light_front:
-			if _surged_lights.has("HallwayFrontLight"):
-				_light_front.light_energy = _get_surge_energy("HallwayFrontLight", _base_front_energy)
-			else:
-				var f := 0.86 + 0.14 * sin(_flicker_time * 3.1)
-				_light_front.light_energy = _base_front_energy * f
-		if _light_emg1:
-			if _surged_lights.has("HallwayEmergencyLight1"):
-				_light_emg1.light_energy = _get_surge_energy("HallwayEmergencyLight1", _base_emg1_energy)
-			else:
-				var e1 := 0.82 + 0.18 * sin(_flicker_time * 4.7 + 1.2)
-				_light_emg1.light_energy = _base_emg1_energy * e1
-		if _light_emg2:
-			if _surged_lights.has("HallwayEmergencyLight2"):
-				_light_emg2.light_energy = _get_surge_energy("HallwayEmergencyLight2", _base_emg2_energy)
-			else:
-				var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
-				_light_emg2.light_energy = _base_emg2_energy * e2
-		if _light_lab1:
-			if _surged_lights.has("LabB04EmergencyLight1"):
-				_light_lab1.light_energy = _get_surge_energy("LabB04EmergencyLight1", _base_lab1_energy)
-			else:
-				var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
-				_light_lab1.light_energy = _base_lab1_energy * lb
-		if _light_tunnel_w:
-			if _surged_lights.has("TunnelLightWest"):
-				_light_tunnel_w.light_energy = _get_surge_energy("TunnelLightWest", _base_tunnel_w_energy)
-			else:
-				var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
-				_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
+		_tick_flicker(_light_spine_s, "SpineLightSouth", 3.1, 0.0, 0.14)
+		_tick_flicker(_light_spine_n, "SpineLightNorth", 4.3, 1.1, 0.16)
+		_tick_flicker(_light_decon1, "DeconLight1", 6.2, 0.5, 0.32)
+		_tick_flicker(_light_servis, "ServisLight", 5.1, 1.9, 0.22)
+		_tick_flicker(_light_quar_w, "QuarantineLightWest", 2.8, 2.4, 0.24)
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
 	if _led_red_mat:
 		_led_red_mat.emission_energy_multiplier = 0.65 + 0.85 * (0.5 + 0.5 * sin(_flicker_time * 4.2 + 1.1))
+
+
+func _tick_flicker(light: OmniLight3D, lname: String, freq: float, phase: float, amp: float) -> void:
+	if light == null:
+		return
+	var base_e := float(_base_energies.get(lname, light.light_energy))
+	if _surged_lights.has(lname):
+		light.light_energy = _get_surge_energy(lname, base_e)
+	else:
+		light.light_energy = base_e * ((1.0 - amp) + amp * sin(_flicker_time * freq + phase))
 
 
 func _get_surge_energy(light_name: String, base_energy: float) -> float:
@@ -186,16 +175,10 @@ func trigger_light_surge(light_name: String, duration: float = 6.0) -> bool:
 func clear_all_surges() -> void:
 	_surged_lights.clear()
 	set_evacuation_lighting(false)
-	if _light_front:
-		_light_front.light_energy = _base_front_energy
-	if _light_emg1:
-		_light_emg1.light_energy = _base_emg1_energy
-	if _light_emg2:
-		_light_emg2.light_energy = _base_emg2_energy
-	if _light_lab1:
-		_light_lab1.light_energy = _base_lab1_energy
-	if _light_tunnel_w:
-		_light_tunnel_w.light_energy = _base_tunnel_w_energy
+	for lname in _base_energies.keys():
+		var light := get_surge_light(str(lname))
+		if light != null:
+			light.light_energy = float(_base_energies[lname])
 
 
 func _spawn_surge_sparks(world_pos: Vector3) -> void:
@@ -236,37 +219,49 @@ func _apply_procedural_materials() -> void:
 	if geo == null:
 		return
 
-	# Floors (distinct PBR surface response per area; damp concrete reflects flashlight beams)
-	var floor_elevator := _make_pbr_material("rusty_metal", Color(0.82, 0.78, 0.70), 0.68, 0.24, 1.1, 0.42)
-	var floor_hallway := _make_pbr_material("industrial_floor", Color(0.76, 0.80, 0.84), 0.58, 0.05, 1.2, 0.38)
-	var floor_storage := _make_pbr_material("industrial_floor", Color(0.84, 0.76, 0.68), 0.58, 0.05, 1.2, 0.38)
-	var floor_server := _make_pbr_material("rusty_metal", Color(0.55, 0.64, 0.76), 0.55, 0.26, 1.1, 0.45)
-	var floor_office := _make_pbr_material("office_floor", Color(0.78, 0.82, 0.78), 0.68, 0.04, 1.25, 0.45)
-	var floor_lab := _make_pbr_material("office_floor", Color(0.62, 0.74, 0.66), 0.64, 0.08, 1.25, 0.45)
-	var floor_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.74, 0.20, 1.2, 0.46)
-	var floor_generator := _make_pbr_material("industrial_floor", Color(0.46, 0.50, 0.52), 0.16, 0.22, 1.15, 0.42)
-	var floor_cctv := _make_pbr_material("office_floor", Color(0.54, 0.62, 0.68), 0.52, 0.12, 1.15, 0.44)
-	var floor_catwalk := _make_pbr_material("rusty_metal", Color(0.48, 0.52, 0.56), 0.56, 0.28, 1.2, 0.52)
-	var floor_director := _make_pbr_material("office_floor", Color(0.64, 0.56, 0.48), 0.42, 0.10, 1.1, 0.46)
+	# Floors (metallic capped at 0.18..0.30 so industrial metal stays readable under Forward+)
+	var floor_elev := _make_pbr_material("rusty_metal", Color(0.82, 0.78, 0.70), 0.68, 0.24, 1.1, 0.42)
+	var floor_hub := _make_pbr_material("industrial_floor", Color(0.76, 0.80, 0.84), 0.56, 0.08, 1.2, 0.38)
+	var floor_spine := _make_pbr_material("industrial_floor", Color(0.68, 0.72, 0.78), 0.52, 0.10, 1.2, 0.38)
+	var floor_sec := _make_pbr_material("office_floor", Color(0.56, 0.64, 0.72), 0.52, 0.12, 1.15, 0.44)
+	var floor_gen := _make_pbr_material("industrial_floor", Color(0.50, 0.48, 0.44), 0.42, 0.24, 1.2, 0.42)
+	var floor_arsip := _make_pbr_material("office_floor", Color(0.78, 0.72, 0.62), 0.68, 0.05, 1.25, 0.45)
+	var floor_servis := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.72, 0.22, 1.2, 0.46)
+	var floor_gudang := _make_pbr_material("industrial_floor", Color(0.80, 0.74, 0.66), 0.58, 0.06, 1.2, 0.38)
+	var floor_decon := _make_pbr_material("office_floor", Color(0.62, 0.76, 0.68), 0.58, 0.08, 1.2, 0.45)
+	var floor_quar := _make_pbr_material("rusty_metal", Color(0.48, 0.58, 0.54), 0.54, 0.26, 1.15, 0.44)
 
-	# Walls (world-triplanar PBR prevents stretching on CSG boxes)
-	var wall_elevator := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.75, 0.24, 1.15, 0.38)
-	var wall_hallway := _make_pbr_material("concrete_walls", Color(0.72, 0.76, 0.80), 0.88, 0.04, 1.35, 0.34)
-	var wall_storage := _make_pbr_material("concrete_walls", Color(0.82, 0.72, 0.64), 0.88, 0.04, 1.35, 0.34)
-	var wall_server := _make_pbr_material("rusty_metal", Color(0.46, 0.54, 0.66), 0.70, 0.26, 1.2, 0.38)
-	var wall_office := _make_pbr_material("concrete_walls", Color(0.70, 0.76, 0.72), 0.88, 0.04, 1.35, 0.34)
-	var wall_lab := _make_pbr_material("concrete_walls", Color(0.56, 0.68, 0.60), 0.84, 0.06, 1.35, 0.36)
-	var wall_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.20, 1.25, 0.42)
-	var wall_generator := _make_pbr_material("concrete_walls", Color(0.52, 0.50, 0.46), 0.74, 0.22, 1.4, 0.32)
-	var wall_director := _make_pbr_material("concrete_walls", Color(0.58, 0.56, 0.52), 0.72, 0.16, 1.2, 0.38)
-	var mat_glass := StandardMaterial3D.new()
-	mat_glass.albedo_color = Color(0.42, 0.72, 0.62, 0.26)
-	mat_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat_glass.roughness = 0.08
-	mat_glass.metallic = 0.22
+	# Walls
+	var wall_elev := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.74, 0.24, 1.15, 0.38)
+	var wall_hub := _make_pbr_material("concrete_walls", Color(0.72, 0.76, 0.80), 0.86, 0.05, 1.35, 0.34)
+	var wall_sec := _make_pbr_material("concrete_walls", Color(0.56, 0.64, 0.72), 0.80, 0.12, 1.3, 0.34)
+	var wall_gen := _make_pbr_material("concrete_walls", Color(0.54, 0.50, 0.46), 0.74, 0.22, 1.4, 0.34)
+	var wall_arsip := _make_pbr_material("concrete_walls", Color(0.76, 0.70, 0.60), 0.88, 0.04, 1.35, 0.34)
+	var wall_servis := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.20, 1.25, 0.42)
+	var wall_gudang := _make_pbr_material("concrete_walls", Color(0.80, 0.72, 0.64), 0.88, 0.04, 1.35, 0.34)
+	var wall_decon := _make_pbr_material("concrete_walls", Color(0.58, 0.72, 0.64), 0.80, 0.06, 1.3, 0.36)
+	var wall_quar := _make_pbr_material("rusty_metal", Color(0.46, 0.56, 0.54), 0.70, 0.26, 1.25, 0.38)
+
+	var mat_glass_sec := StandardMaterial3D.new()
+	mat_glass_sec.albedo_color = Color(0.52, 0.76, 0.82, 0.24)
+	mat_glass_sec.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_glass_sec.roughness = 0.22
+	mat_glass_sec.metallic = 0.18
+
+	var mat_glass_decon := StandardMaterial3D.new()
+	mat_glass_decon.albedo_color = Color(0.40, 0.78, 0.62, 0.26)
+	mat_glass_decon.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_glass_decon.roughness = 0.14
+	mat_glass_decon.metallic = 0.18
+
+	var mat_glass_quar := StandardMaterial3D.new()
+	mat_glass_quar.albedo_color = Color(0.32, 0.68, 0.56, 0.32)
+	mat_glass_quar.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_glass_quar.roughness = 0.26
+	mat_glass_quar.metallic = 0.22
 
 	var mat_ceiling := _make_pbr_material("ceiling_panel", Color(0.52, 0.56, 0.62), 0.78, 0.22, 0.72, 0.35)
-	var mat_tunnel_ceiling := _make_pbr_material("ceiling_panel", Color(0.42, 0.38, 0.36), 0.84, 0.22, 0.72, 0.38)
+	var mat_servis_ceil := _make_pbr_material("ceiling_panel", Color(0.42, 0.38, 0.36), 0.84, 0.22, 0.72, 0.38)
 
 	var floors := geo.get_node_or_null("Floors")
 	if floors:
@@ -274,27 +269,25 @@ func _apply_procedural_materials() -> void:
 			if not (child is CSGPrimitive3D):
 				continue
 			var n := child.name
-			var assigned := floor_hallway
+			var assigned := floor_hub
 			if n.contains("Elevator"):
-				assigned = floor_elevator
+				assigned = floor_elev
+			elif n.contains("Spine"):
+				assigned = floor_spine
+			elif n.contains("Security"):
+				assigned = floor_sec
 			elif n.contains("Generator"):
-				assigned = floor_generator
-			elif n.contains("CCTV"):
-				assigned = floor_cctv
-			elif n.contains("Catwalk") or n.contains("Ramp") or n.contains("Stair"):
-				assigned = floor_catwalk
-			elif n.contains("Director"):
-				assigned = floor_director
-			elif n.contains("LabB04"):
-				assigned = floor_lab
-			elif n.contains("Tunnel"):
-				assigned = floor_tunnel
-			elif n.contains("Storage"):
-				assigned = floor_storage
-			elif n.contains("Server"):
-				assigned = floor_server
-			elif n.contains("Office"):
-				assigned = floor_office
+				assigned = floor_gen
+			elif n.contains("Arsip"):
+				assigned = floor_arsip
+			elif n.contains("Servis"):
+				assigned = floor_servis
+			elif n.contains("Gudang"):
+				assigned = floor_gudang
+			elif n.contains("Decon"):
+				assigned = floor_decon
+			elif n.contains("Quarantine"):
+				assigned = floor_quar
 			(child as CSGPrimitive3D).material = assigned
 
 	for group_name in ["OuterWalls", "InteriorWalls"]:
@@ -305,37 +298,36 @@ func _apply_procedural_materials() -> void:
 			if not (child is CSGPrimitive3D):
 				continue
 			var n := child.name
-			var assigned := wall_hallway
-			if n.contains("Glass"):
-				assigned = mat_glass
-			elif n == "CentralIsland":
-				assigned = wall_hallway
-			elif n.contains("Generator"):
-				assigned = wall_generator
-			elif n.contains("Director"):
-				assigned = wall_director
-			elif n.contains("Catwalk") or n.contains("Rail"):
-				assigned = floor_catwalk
-			elif n.contains("LabB04"):
-				assigned = wall_lab
-			elif n.contains("Tunnel"):
-				assigned = wall_tunnel
+			var assigned := wall_hub
+			if n.contains("Glass_Security"):
+				assigned = mat_glass_sec
+			elif n.contains("Glass_Decon"):
+				assigned = mat_glass_decon
+			elif n.contains("Glass_Quarantine"):
+				assigned = mat_glass_quar
 			elif n.contains("Elev"):
-				assigned = wall_elevator
-			elif n.contains("Server"):
-				assigned = wall_server
-			elif n.contains("Storage"):
-				assigned = wall_storage
-			elif n.contains("Office"):
-				assigned = wall_office
+				assigned = wall_elev
+			elif n.contains("Security"):
+				assigned = wall_sec
+			elif n.contains("Generator"):
+				assigned = wall_gen
+			elif n.contains("Arsip"):
+				assigned = wall_arsip
+			elif n.contains("Servis"):
+				assigned = wall_servis
+			elif n.contains("Gudang"):
+				assigned = wall_gudang
+			elif n.contains("Decon"):
+				assigned = wall_decon
+			elif n.contains("Quarantine"):
+				assigned = wall_quar
 			(child as CSGPrimitive3D).material = assigned
 
 	var ceilings := geo.get_node_or_null("Ceilings")
 	if ceilings:
 		for child in ceilings.get_children():
 			if child is CSGPrimitive3D:
-				var cn := child.name
-				(child as CSGPrimitive3D).material = mat_tunnel_ceiling if cn.contains("Tunnel") else mat_ceiling
+				(child as CSGPrimitive3D).material = mat_servis_ceil if child.name.contains("Servis") else mat_ceiling
 
 	var trim := get_node_or_null("ElevatorHazardTrim") as MeshInstance3D
 	if trim:
@@ -344,39 +336,8 @@ func _apply_procedural_materials() -> void:
 		mat_hazard.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mat_hazard.roughness = 0.74
 		mat_hazard.metallic = 0.12
-		mat_hazard.uv1_triplanar = false
 		mat_hazard.uv1_scale = Vector3(4.0, 1.0, 1.0)
 		trim.material_override = mat_hazard
-
-	_apply_prop_materials()
-
-
-func _apply_prop_materials() -> void:
-	var props := get_node_or_null("PropPlaceholders")
-	if props == null:
-		return
-
-	var mat_rack := _make_pbr_material("rusty_metal", Color(0.62, 0.56, 0.48), 0.78, 0.26, 1.1, 0.65)
-	var mat_srv := StandardMaterial3D.new()
-	mat_srv.albedo_texture = _tex_server_rack()
-	mat_srv.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mat_srv.roughness = 0.62
-	mat_srv.metallic = 0.42
-	mat_srv.uv1_triplanar = true
-	mat_srv.uv1_scale = Vector3(0.45, 0.45, 0.45)
-	mat_srv.emission_enabled = true
-	mat_srv.emission = Color(0.16, 0.36, 0.44, 1.0)
-	mat_srv.emission_energy_multiplier = 0.08
-	var mat_desk := _make_pbr_material("concrete_walls", Color(0.66, 0.60, 0.52), 0.72, 0.08, 0.9, 0.8)
-
-	for pair in [["StorageProps", mat_rack], ["ServerProps", mat_srv], ["OfficeProps", mat_desk]]:
-		var grp := props.get_node_or_null(pair[0])
-		if grp == null:
-			continue
-		for body in grp.get_children():
-			var mesh := body.get_node_or_null("Mesh") as MeshInstance3D
-			if mesh:
-				mesh.material_override = pair[1]
 
 
 func _make_pbr_material(
@@ -390,40 +351,30 @@ func _make_pbr_material(
 	var mat := StandardMaterial3D.new()
 	var base_path := "res://assets/textures/pbr/%s/" % slot
 	mat.albedo_color = tint
-	var color_path := base_path + "color.jpg"
-	if ResourceLoader.exists(color_path):
-		mat.albedo_texture = load(color_path) as Texture2D
-
-	var normal_path := base_path + "normal_gl.jpg"
-	if ResourceLoader.exists(normal_path):
+	if ResourceLoader.exists(base_path + "color.jpg"):
+		mat.albedo_texture = load(base_path + "color.jpg") as Texture2D
+	if ResourceLoader.exists(base_path + "normal_gl.jpg"):
 		mat.normal_enabled = true
-		mat.normal_texture = load(normal_path) as Texture2D
+		mat.normal_texture = load(base_path + "normal_gl.jpg") as Texture2D
 		mat.normal_scale = normal_scale_val
-
-	var rough_path := base_path + "roughness.jpg"
-	if ResourceLoader.exists(rough_path):
+	if ResourceLoader.exists(base_path + "roughness.jpg"):
 		mat.roughness = roughness_mult
-		mat.roughness_texture = load(rough_path) as Texture2D
+		mat.roughness_texture = load(base_path + "roughness.jpg") as Texture2D
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	else:
 		mat.roughness = roughness_mult
-
-	var ao_path := base_path + "ao.jpg"
-	if ResourceLoader.exists(ao_path):
+	if ResourceLoader.exists(base_path + "ao.jpg"):
 		mat.ao_enabled = true
 		mat.ao_on_uv2 = false
-		mat.ao_texture = load(ao_path) as Texture2D
+		mat.ao_texture = load(base_path + "ao.jpg") as Texture2D
 		mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		mat.ao_light_affect = 0.65
-
-	var metal_path := base_path + "metallic.jpg"
-	if ResourceLoader.exists(metal_path):
+	if ResourceLoader.exists(base_path + "metallic.jpg"):
 		mat.metallic = metallic_val
-		mat.metallic_texture = load(metal_path) as Texture2D
+		mat.metallic_texture = load(base_path + "metallic.jpg") as Texture2D
 		mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	else:
 		mat.metallic = metallic_val
-
 	mat.uv1_triplanar = true
 	mat.uv1_world_triplanar = true
 	mat.uv1_triplanar_sharpness = 4.0
@@ -440,8 +391,7 @@ func _tex_hazard() -> ImageTexture:
 	var black := Color(0.07, 0.07, 0.08)
 	for y in range(256):
 		for x in range(256):
-			var stripe := ((x + y) % 64) < 32
-			var base := yellow if stripe else black
+			var base := yellow if ((x + y) % 64) < 32 else black
 			var grime := rng.randf_range(-0.07, 0.03)
 			img.set_pixel(
 				x,
@@ -450,26 +400,6 @@ func _tex_hazard() -> ImageTexture:
 					clampf(base.r + grime, 0.0, 1.0), clampf(base.g + grime, 0.0, 1.0), clampf(base.b + grime, 0.0, 1.0)
 				)
 			)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-
-func _tex_server_rack() -> ImageTexture:
-	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
-	var dark := Color(0.11, 0.13, 0.18)
-	var slot := Color(0.06, 0.07, 0.10)
-	var led_g := Color(0.22, 0.85, 0.45)
-	var led_a := Color(0.95, 0.58, 0.18)
-	for y in range(128):
-		for x in range(128):
-			var is_slot := (y % 16) >= 4 and (y % 16) <= 10 and x >= 10 and x <= 118
-			var col := slot if is_slot else dark
-			if is_slot and (y % 16) == 7:
-				if x == 18 or x == 26:
-					col = led_g
-				elif x == 34 and ((y / 16) % 2 == 0):
-					col = led_a
-			img.set_pixel(x, y, col)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
@@ -549,6 +479,15 @@ func _add_decor_cyl(
 	return mi
 
 
+func _place_gltf(parent: Node3D, path: String, size_m: float, pos: Vector3, rot_y: float = 0.0) -> Node3D:
+	var inst := LootModelFactory.instantiate_normalized_gltf(path, size_m, true, false)
+	if inst != null:
+		inst.position = pos
+		inst.rotation_degrees = Vector3(0.0, rot_y, 0.0)
+		parent.add_child(inst)
+	return inst
+
+
 func _build_environmental_storytelling() -> void:
 	if get_node_or_null("EnvironmentalProps") != null:
 		return
@@ -560,25 +499,23 @@ func _build_environmental_storytelling() -> void:
 	add_child(env_root)
 
 	var mat_steel := _pmat("steel_dark", Color(0.18, 0.20, 0.24), 0.68, 0.48)
-	var mat_wood := _pmat("wood_crate", Color(0.46, 0.34, 0.20), 0.0, 0.85)
-	var mat_cardboard := _pmat("cardboard", Color(0.56, 0.45, 0.30), 0.0, 0.90)
-	var mat_drum := _pmat("drum_blue", Color(0.18, 0.32, 0.44), 0.55, 0.50)
 	var mat_hazard := _pmat("hazard_band", Color(0.90, 0.66, 0.14), 0.15, 0.52)
-	var mat_coil := _pmat("coil_amber", Color(0.68, 0.44, 0.18), 0.55, 0.38, Color(0.82, 0.48, 0.16), 0.40)
+	var mat_coil := _pmat("coil_amber", Color(0.68, 0.44, 0.18), 0.55, 0.38, Color(0.82, 0.48, 0.16), 0.45)
 	var mat_chute_glow := _pmat("chute_olive", Color(0.28, 0.42, 0.24), 0.18, 0.42, Color(0.32, 0.52, 0.26), 0.42)
-	var mat_crt := _pmat("crt_beige", Color(0.68, 0.65, 0.56), 0.08, 0.70)
-	var mat_screen := _pmat("crt_screen", Color(0.14, 0.44, 0.34), 0.1, 0.3, Color(0.18, 0.62, 0.44), 0.48)
 	var mat_pipe := _pmat("pipe_gray", Color(0.28, 0.30, 0.33), 0.62, 0.46)
+	var mat_base := _pmat("baseboard_steel", Color(0.08, 0.09, 0.11), 0.55, 0.68)
+	var mat_bio := _pmat("lab_bio_glass", Color(0.18, 0.72, 0.36, 0.45), 0.15, 0.18, Color(0.16, 0.85, 0.38), 0.95)
+	mat_bio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_led_green_mat = _pmat("srv_led_g", Color(0.22, 0.95, 0.44), 0.0, 0.2, Color(0.22, 0.95, 0.44), 1.2)
 	_led_red_mat = _pmat("srv_led_r", Color(0.95, 0.24, 0.20), 0.0, 0.2, Color(0.95, 0.24, 0.20), 1.0)
 
-	# Safe Elevator iron frame & flanking grate bars (full 2.4m doorway stays clear)
+	# Zone 1: Safe Lift iron frame & grate bars
 	var elev_grp := Node3D.new()
 	elev_grp.name = "ElevatorFrame"
 	model_root.add_child(elev_grp)
 	_add_decor_box(elev_grp, "JambL", Vector3(0.16, 2.75, 0.24), Vector3(-1.28, 1.375, 12.14), mat_steel)
 	_add_decor_box(elev_grp, "JambR", Vector3(0.16, 2.75, 0.24), Vector3(1.28, 1.375, 12.14), mat_steel)
-	_add_decor_box(elev_grp, "HeaderTrack", Vector3(2.85, 0.20, 0.28), Vector3(0, 2.72, 12.14), mat_steel)
+	_add_decor_box(elev_grp, "HeaderTrack", Vector3(2.85, 0.20, 0.28), Vector3(0.0, 2.72, 12.14), mat_steel)
 	for side in [-1.0, 1.0]:
 		for i in range(4):
 			var bx: float = side * (1.52 + float(i) * 0.28)
@@ -593,36 +530,7 @@ func _build_environmental_storytelling() -> void:
 				6
 			)
 
-	# Upgrade ChargingDock with Poly Haven power_box_01 + glowing induction coils
-	var dock := get_node_or_null("Markers/Interactables/ChargingDock")
-	if dock != null and dock.get_node_or_null("ModelRoot") == null:
-		var dm := Node3D.new()
-		dm.name = "ModelRoot"
-		dock.add_child(dm)
-		var dock_mesh := dock.get_node_or_null("Mesh") as Node3D
-		if dock_mesh:
-			dock_mesh.visible = false
-		var pbox := LootModelFactory.instantiate_normalized_gltf(
-			"res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 1.25, true, false
-		)
-		if pbox != null:
-			pbox.position = Vector3(0.0, -0.61, 0.0)
-			dm.add_child(pbox)
-		# Bolted steel backplate, brackets, caps, and floor struts grounding the induction coils.
-		_add_decor_box(dm, "CoilBackplate", Vector3(0.66, 0.60, 0.08), Vector3(0.0, 0.28, 0.42), mat_steel)
-		_add_decor_box(dm, "CoilBracketLower", Vector3(0.66, 0.07, 0.22), Vector3(0.0, 0.04, 0.51), mat_steel)
-		_add_decor_box(dm, "CoilBracketUpper", Vector3(0.66, 0.06, 0.22), Vector3(0.0, 0.52, 0.51), mat_steel)
-		_add_decor_box(dm, "CoilStrutL", Vector3(0.08, 0.58, 0.08), Vector3(-0.26, -0.25, 0.52), mat_steel)
-		_add_decor_box(dm, "CoilStrutR", Vector3(0.08, 0.58, 0.08), Vector3(0.26, -0.25, 0.52), mat_steel)
-		_add_decor_cyl(dm, "CoilL", 0.075, 0.44, Vector3(-0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
-		_add_decor_cyl(dm, "CoilR", 0.075, 0.44, Vector3(0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
-		_add_decor_cyl(dm, "CoilCapTopL", 0.09, 0.05, Vector3(-0.20, 0.50, 0.52), mat_steel, Vector3.ZERO, 10)
-		_add_decor_cyl(dm, "CoilCapBotL", 0.09, 0.05, Vector3(-0.20, 0.06, 0.52), mat_steel, Vector3.ZERO, 10)
-		_add_decor_cyl(dm, "CoilCapTopR", 0.09, 0.05, Vector3(0.20, 0.50, 0.52), mat_steel, Vector3.ZERO, 10)
-		_add_decor_cyl(dm, "CoilCapBotR", 0.09, 0.05, Vector3(0.20, 0.06, 0.52), mat_steel, Vector3.ZERO, 10)
-		_add_decor_box(dm, "HazardBase", Vector3(0.92, 0.10, 1.30), Vector3(0, -0.56, 0.08), mat_hazard)
-
-	# Upgrade LootDepositBox with Poly Haven utility_box_01 + glowing green intake bar
+	# LootDepositBox (inside Safe Lift)
 	var deposit := get_node_or_null("Markers/Interactables/LootDepositBox")
 	if deposit != null and deposit.get_node_or_null("ModelRoot") == null:
 		var bm := Node3D.new()
@@ -631,380 +539,59 @@ func _build_environmental_storytelling() -> void:
 		var dep_mesh := deposit.get_node_or_null("Mesh") as Node3D
 		if dep_mesh:
 			dep_mesh.visible = false
-		var ubox := LootModelFactory.instantiate_normalized_gltf(
-			"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 1.35, true, false
+		_place_gltf(
+			bm, "res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 1.35, Vector3(0.0, -0.55, 0.0)
 		)
-		if ubox != null:
-			ubox.position = Vector3(0.0, -0.55, 0.0)
-			bm.add_child(ubox)
 		_add_decor_box(
-			bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.62), mat_chute_glow, Vector3.ZERO, false
+			bm,
+			"IntakeGlowBar",
+			Vector3(0.68, 0.07, 0.08),
+			Vector3(0.0, 0.40, 0.62),
+			mat_chute_glow,
+			Vector3.ZERO,
+			false
 		)
 
-	# Storage Room: Poly Haven worn_metal_rack + crates, cardboard boxes & metal drum (NavMesh-safe)
-	var storage_props := get_node_or_null("PropPlaceholders/StorageProps")
-	if storage_props != null:
-		var idx := 0
-		for rack in storage_props.get_children():
-			idx += 1
-			var rm := Node3D.new()
-			rm.name = "DecorRoot"
-			rack.add_child(rm)
-			var ph_mesh := rack.get_node_or_null("Mesh") as Node3D
-			var rack_gltf := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/worn_metal_rack/worn_metal_rack_1k.gltf", 2.4, true, false
-			)
-			if rack_gltf != null:
-				if ph_mesh:
-					ph_mesh.visible = false
-				rack_gltf.position = Vector3(0.0, -1.2, 0.0)
-				rack_gltf.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-				rm.add_child(rack_gltf)
-			var crate := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.78, true, false
-			)
-			if crate != null:
-				crate.position = Vector3(0.0, 0.92, -0.75)
-				crate.rotation_degrees = Vector3(0.0, 12.0 * (1 if idx % 2 == 0 else -1), 0.0)
-				rm.add_child(crate)
-			else:
-				_add_decor_box(rm, "CrateA", Vector3(0.72, 0.52, 0.82), Vector3(0, 1.46, -1.2), mat_wood)
-			var cbox := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf", 0.58, true, false
-			)
-			if cbox != null:
-				cbox.position = Vector3(0.04, 0.92, 0.15)
-				cbox.rotation_degrees = Vector3(0.0, -14.0 if idx % 2 == 0 else 18.0, 0.0)
-				rm.add_child(cbox)
-			else:
-				_add_decor_box(rm, "CardboardA", Vector3(0.56, 0.42, 0.60), Vector3(0.05, 1.41, 0.0), mat_cardboard)
-			var barrel := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.88, true, false
-			)
-			if barrel != null:
-				barrel.position = Vector3(0.0, -1.2, 1.85 if idx % 2 == 0 else -1.85)
-				rm.add_child(barrel)
-			else:
-				_add_decor_cyl(rm, "MetalDrum", 0.34, 0.76, Vector3(0, 1.58, 1.25), mat_drum, Vector3.ZERO, 10)
+	# ChargingDock (Zone 3: Generator Room)
+	var dock := get_node_or_null("Markers/Interactables/ChargingDock")
+	if dock != null and dock.get_node_or_null("ModelRoot") == null:
+		var dm := Node3D.new()
+		dm.name = "ModelRoot"
+		dock.add_child(dm)
+		var dock_mesh := dock.get_node_or_null("Mesh") as Node3D
+		if dock_mesh:
+			dock_mesh.visible = false
+		_place_gltf(
+			dm, "res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 1.25, Vector3(0.0, -0.61, 0.0)
+		)
+		_add_decor_box(dm, "CoilBackplate", Vector3(0.66, 0.60, 0.08), Vector3(0.0, 0.28, 0.42), mat_steel)
+		_add_decor_cyl(dm, "CoilL", 0.075, 0.44, Vector3(-0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
+		_add_decor_cyl(dm, "CoilR", 0.075, 0.44, Vector3(0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
+		_add_decor_box(dm, "HazardBase", Vector3(0.92, 0.10, 1.30), Vector3(0.0, -0.56, 0.08), mat_hazard)
 
-	# Server Room: animated green/red LED strips + wall-mounted industrial boxes
-	var server_props := get_node_or_null("PropPlaceholders/ServerProps")
-	if server_props != null:
-		for rack in server_props.get_children():
-			var sm := Node3D.new()
-			sm.name = "DecorRoot"
-			rack.add_child(sm)
-			_add_decor_box(
-				sm,
-				"LedStripG_L",
-				Vector3(0.04, 1.85, 0.04),
-				Vector3(-0.52, 0.1, -1.3),
-				_led_green_mat,
-				Vector3.ZERO,
-				false
-			)
-			_add_decor_box(
-				sm,
-				"LedStripR_L",
-				Vector3(0.04, 1.15, 0.04),
-				Vector3(-0.52, 0.25, 0.9),
-				_led_red_mat,
-				Vector3.ZERO,
-				false
-			)
-			_add_decor_box(
-				sm,
-				"LedStripG_R",
-				Vector3(0.04, 1.85, 0.04),
-				Vector3(0.52, 0.1, 1.2),
-				_led_green_mat,
-				Vector3.ZERO,
-				false
-			)
-			_add_decor_box(
-				sm,
-				"LedStripR_R",
-				Vector3(0.04, 1.05, 0.04),
-				Vector3(0.52, -0.1, -0.8),
-				_led_red_mat,
-				Vector3.ZERO,
-				false
-			)
-
-	var srv_wall_props := Node3D.new()
-	srv_wall_props.name = "ServerWallProps"
-	model_root.add_child(srv_wall_props)
-	var srv_pbox := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 0.95, true, false
-	)
-	if srv_pbox != null:
-		srv_pbox.position = Vector3(-17.45, 0.95, -10.2)
-		srv_pbox.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		srv_wall_props.add_child(srv_pbox)
-	var srv_ubox := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 1.0, true, false
-	)
-	if srv_ubox != null:
-		srv_ubox.position = Vector3(-17.45, 0.0, -7.8)
-		srv_ubox.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		srv_wall_props.add_child(srv_ubox)
-
-	# Office / Cafeteria: Poly Haven metal_office_desk, classic_laptop, SchoolChair_01 & cardboard box
-	var office_props := get_node_or_null("PropPlaceholders/OfficeProps")
-	if office_props != null:
-		var oidx := 0
-		for desk in office_props.get_children():
-			oidx += 1
-			var om := Node3D.new()
-			om.name = "DecorRoot"
-			desk.add_child(om)
-			var desk_ph := desk.get_node_or_null("Mesh") as Node3D
-			var desk_gltf := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.85, true, false
-			)
-			if desk_gltf != null:
-				if desk_ph:
-					desk_ph.visible = false
-				desk_gltf.position = Vector3(0.0, -0.45, 0.0)
-				om.add_child(desk_gltf)
-			var laptop := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf", 0.42, true, false
-			)
-			if laptop != null:
-				laptop.position = Vector3(-0.32, 0.34, -0.05)
-				laptop.rotation_degrees = Vector3(0.0, -14.0 if oidx % 2 == 0 else 12.0, 0.0)
-				om.add_child(laptop)
-			else:
-				_add_decor_box(om, "CrtBody", Vector3(0.52, 0.44, 0.46), Vector3(-0.35, 0.67, -0.18), mat_crt)
-			if oidx % 2 == 0:
-				var desk_box := LootModelFactory.instantiate_normalized_gltf(
-					"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf", 0.42, true, false
-				)
-				if desk_box != null:
-					desk_box.position = Vector3(0.45, 0.34, -0.08)
-					desk_box.rotation_degrees = Vector3(0.0, 22.0, 0.0)
-					om.add_child(desk_box)
-			var chair := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/SchoolChair_01/SchoolChair_01_1k.gltf", 0.88, true, false
-			)
-			if chair != null:
-				chair.position = Vector3(0.15, -0.45, 0.72)
-				chair.rotation_degrees = Vector3(0.0, 180.0 + (10.0 if oidx % 2 == 0 else -12.0), 0.0)
-				om.add_child(chair)
-
-	# Central Hallway storytelling props (tucked clear of 4m corridors & NavMesh)
-	var hall_props := Node3D.new()
-	hall_props.name = "HallwayProps"
-	model_root.add_child(hall_props)
-	var wet_sign := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/WetFloorSign_01/WetFloorSign_01_1k.gltf", 0.68, true, false
-	)
-	if wet_sign != null:
-		wet_sign.name = "WetFloorSign"
-		wet_sign.position = Vector3(2.05, 0.0, 5.65)
-		wet_sign.rotation_degrees = Vector3(0.0, -24.0, 0.0)
-		hall_props.add_child(wet_sign)
-	var hall_barrel := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.90, true, false
-	)
-	if hall_barrel != null:
-		hall_barrel.position = Vector3(-5.25, 0.0, 11.25)
-		hall_props.add_child(hall_barrel)
-
-	# Dark steel baseboard/plinth trims to ground walls & CentralIsland solidly to floor
-	var base_grp := Node3D.new()
-	base_grp.name = "Baseboards"
-	model_root.add_child(base_grp)
-	var mat_base := _pmat("baseboard_steel", Color(0.08, 0.09, 0.11), 0.55, 0.68)
+	# Hub structural column plinth, overhead conduits & storytelling props
 	_add_decor_box(
-		base_grp,
-		"CentralIslandPlinth",
-		Vector3(3.72, 0.16, 3.72),
-		Vector3(0.0, 0.08, 4.0),
-		mat_base,
-		Vector3.ZERO,
-		false
+		model_root, "HubColumnPlinth", Vector3(2.85, 0.18, 2.05), Vector3(0.0, 0.09, 7.2), mat_base, Vector3.ZERO, false
 	)
-	_add_decor_box(
-		base_grp, "HallWallBase_W", Vector3(0.08, 0.16, 12.0), Vector3(-5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false
+	_place_gltf(
+		model_root,
+		"res://assets/models/polyhaven/WetFloorSign_01/WetFloorSign_01_1k.gltf",
+		0.68,
+		Vector3(2.5, 0.0, 4.6),
+		-22.0
 	)
-	_add_decor_box(
-		base_grp, "HallWallBase_E", Vector3(0.08, 0.16, 12.0), Vector3(5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false
+	_place_gltf(model_root, "res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.90, Vector3(-8.8, 0.0, 9.0))
+	_add_decor_cyl(
+		model_root, "SpinePipeL", 0.06, 21.0, Vector3(-1.6, 3.55, -9.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 8
 	)
-	_add_decor_box(
-		base_grp,
-		"ElevWallBase_L_Hall",
-		Vector3(2.90, 0.16, 0.08),
-		Vector3(-2.70, 0.08, 11.78),
-		mat_base,
-		Vector3.ZERO,
-		false
-	)
-	_add_decor_box(
-		base_grp,
-		"ElevWallBase_R_Hall",
-		Vector3(2.90, 0.16, 0.08),
-		Vector3(2.70, 0.08, 11.78),
-		mat_base,
-		Vector3.ZERO,
-		false
-	)
-	_add_decor_box(
-		base_grp,
-		"ElevWallBase_L_In",
-		Vector3(2.90, 0.16, 0.08),
-		Vector3(-2.70, 0.08, 12.22),
-		mat_base,
-		Vector3.ZERO,
-		false
-	)
-	_add_decor_box(
-		base_grp,
-		"ElevWallBase_R_In",
-		Vector3(2.90, 0.16, 0.08),
-		Vector3(2.70, 0.08, 12.22),
-		mat_base,
-		Vector3.ZERO,
-		false
-	)
+	_add_decor_cyl(model_root, "SpinePipeR", 0.06, 21.0, Vector3(1.6, 3.55, -9.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 8)
 
-	# Overhead ceiling conduit pipes in Server Room & Central Hallway (zero NavMesh impact)
-	var pipe_grp := Node3D.new()
-	pipe_grp.name = "CeilingConduits"
-	model_root.add_child(pipe_grp)
-	_add_decor_cyl(pipe_grp, "HallPipeL", 0.065, 16.0, Vector3(-3.2, 3.55, 3.8), mat_pipe, Vector3(90, 0, 0), 8)
-	_add_decor_cyl(pipe_grp, "HallPipeR", 0.065, 16.0, Vector3(3.2, 3.55, 3.8), mat_pipe, Vector3(90, 0, 0), 8)
-	_add_decor_cyl(pipe_grp, "ServerTray", 0.09, 10.0, Vector3(-12.0, 3.55, -11.0), mat_steel, Vector3(90, 0, 0), 8)
-	_add_decor_box(pipe_grp, "ServerTrayBar", Vector3(0.55, 0.08, 10.0), Vector3(-12.0, 3.52, -11.0), mat_steel)
-	_add_decor_box(pipe_grp, "JunctionBox1", Vector3(0.42, 0.26, 0.42), Vector3(-3.2, 3.55, 6.2), mat_steel)
-	_add_decor_box(pipe_grp, "JunctionBox2", Vector3(0.42, 0.26, 0.42), Vector3(3.2, 3.55, 1.4), mat_steel)
+	# Zone 2: Pos Keamanan glass mullions & desk
+	_add_decor_box(model_root, "SecWinMullion1", Vector3(0.14, 1.54, 0.10), Vector3(-2.0, 1.8, -2.83), mat_steel)
+	_add_decor_box(model_root, "SecWinMullion2", Vector3(0.14, 1.54, 0.10), Vector3(-2.0, 1.8, -1.17), mat_steel)
+	_decorate_desks("PropPlaceholders/SecurityProps", false)
 
-	# Area 6: Lab Karantina B-04 props & breached Subjek #09 containment pod (NavMesh-safe)
-	var lab_props := get_node_or_null("PropPlaceholders/LabB04Props")
-	if lab_props != null:
-		var mat_bio := _pmat("lab_bio_glass", Color(0.18, 0.72, 0.36, 0.45), 0.15, 0.18, Color(0.16, 0.85, 0.38), 0.95)
-		mat_bio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var lidx := 0
-		for prop in lab_props.get_children():
-			lidx += 1
-			var lm := Node3D.new()
-			lm.name = "DecorRoot"
-			prop.add_child(lm)
-			var ph := prop.get_node_or_null("Mesh") as Node3D
-			if prop.name.begins_with("LabTable"):
-				var desk_gltf := LootModelFactory.instantiate_normalized_gltf(
-					"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.85, true, false
-				)
-				if desk_gltf != null:
-					if ph:
-						ph.visible = false
-					desk_gltf.position = Vector3(0.0, -0.45, 0.0)
-					lm.add_child(desk_gltf)
-				var lab_laptop := LootModelFactory.instantiate_normalized_gltf(
-					"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf", 0.42, true, false
-				)
-				if lab_laptop != null:
-					lab_laptop.position = Vector3(-0.36, 0.34, -0.05)
-					lab_laptop.rotation_degrees = Vector3(0.0, 12.0 if lidx % 2 == 0 else -14.0, 0.0)
-					lm.add_child(lab_laptop)
-				var lab_chair := LootModelFactory.instantiate_normalized_gltf(
-					"res://assets/models/polyhaven/SchoolChair_01/SchoolChair_01_1k.gltf", 0.88, true, false
-				)
-				if lab_chair != null:
-					lab_chair.position = Vector3(0.15, -0.45, 0.72)
-					lab_chair.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-					lm.add_child(lab_chair)
-			elif prop.name == "ContainmentPod":
-				if ph:
-					ph.visible = false
-				_add_decor_cyl(lm, "PodBase", 1.05, 0.32, Vector3(0, -1.09, 0), mat_steel, Vector3.ZERO, 12)
-				_add_decor_cyl(lm, "PodCap", 1.08, 0.28, Vector3(0, 1.11, 0), mat_steel, Vector3.ZERO, 12)
-				_add_decor_cyl(lm, "PodBioCore", 0.84, 1.88, Vector3(0, 0.0, 0), mat_bio, Vector3.ZERO, 12)
-				for a_i in range(4):
-					var ang := deg_to_rad(45.0 + float(a_i) * 90.0)
-					_add_decor_cyl(
-						lm,
-						"PodPillar_%d" % a_i,
-						0.08,
-						2.32,
-						Vector3(cos(ang) * 0.92, 0.0, sin(ang) * 0.92),
-						mat_steel,
-						Vector3.ZERO,
-						8
-					)
-				var pod_ctrl := LootModelFactory.instantiate_normalized_gltf(
-					"res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 0.95, true, false
-				)
-				if pod_ctrl != null:
-					pod_ctrl.position = Vector3(1.18, -1.25, 0.0)
-					pod_ctrl.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-					lm.add_child(pod_ctrl)
-
-	var lab_decor := Node3D.new()
-	lab_decor.name = "LabDecor"
-	model_root.add_child(lab_decor)
-	var lab_barrel := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.90, true, false
-	)
-	if lab_barrel != null:
-		lab_barrel.position = Vector3(-12.9, 0.0, -22.2)
-		lab_decor.add_child(lab_barrel)
-	var lab_crate := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.85, true, false
-	)
-	if lab_crate != null:
-		lab_crate.position = Vector3(12.6, 0.0, -32.6)
-		lab_crate.rotation_degrees = Vector3(0.0, 18.0, 0.0)
-		lab_decor.add_child(lab_crate)
-	var lab_box := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf", 0.60, true, false
-	)
-	if lab_box != null:
-		lab_box.position = Vector3(12.6, 0.0, -22.2)
-		lab_box.rotation_degrees = Vector3(0.0, -12.0, 0.0)
-		lab_decor.add_child(lab_box)
-	var lab_sign := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/WetFloorSign_01/WetFloorSign_01_1k.gltf", 0.68, true, false
-	)
-	if lab_sign != null:
-		lab_sign.position = Vector3(-5.2, 0.0, -22.2)
-		lab_sign.rotation_degrees = Vector3(0.0, 26.0, 0.0)
-		lab_decor.add_child(lab_sign)
-
-	# Area 7: Terowongan Servis overhead conduit pipes & flush wall utility boxes
-	var tun_grp := Node3D.new()
-	tun_grp.name = "TunnelConduits"
-	model_root.add_child(tun_grp)
-	_add_decor_cyl(tun_grp, "TunnelPipe_W", 0.06, 18.5, Vector3(-25.4, 2.62, -19.5), mat_pipe, Vector3(90, 0, 0), 8)
-	_add_decor_cyl(tun_grp, "TunnelPipe_E", 0.06, 18.5, Vector3(25.4, 2.62, -19.5), mat_pipe, Vector3(90, 0, 0), 8)
-	_add_decor_cyl(tun_grp, "TunnelPipe_Cross", 0.06, 25.0, Vector3(-10.5, 2.62, -20.4), mat_pipe, Vector3(0, 0, 90), 8)
-	var tun_ubox_w := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 0.85, true, false
-	)
-	if tun_ubox_w != null:
-		tun_ubox_w.position = Vector3(-25.55, 0.0, -15.5)
-		tun_ubox_w.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		tun_grp.add_child(tun_ubox_w)
-	var tun_ubox_e := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 0.85, true, false
-	)
-	if tun_ubox_e != null:
-		tun_ubox_e.position = Vector3(25.55, 0.0, -23.5)
-		tun_ubox_e.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-		tun_grp.add_child(tun_ubox_e)
-
-	# Compact support brackets under rack-mounted LoreNotes so clipboards don't float
-	var bracket_grp := Node3D.new()
-	bracket_grp.name = "LoreNoteBrackets"
-	model_root.add_child(bracket_grp)
-	_add_decor_box(bracket_grp, "StorageNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(-3.2, 0.92, -5.55), mat_steel)
-	_add_decor_box(bracket_grp, "ServerNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(-9.2, 1.01, -5.85), mat_steel)
-
-	# Mega-Facility v1.2 Fase 2 props: Generator, CCTV Annex, Lab B-04 Deep, Director Room
-	var mega_grp := Node3D.new()
-	mega_grp.name = "MegaFacilityProps"
-	model_root.add_child(mega_grp)
-
+	# Zone 3: Generator Room turbines, portable generator, propane tanks & steam pipes
 	var gen_props := get_node_or_null("PropPlaceholders/GeneratorProps")
 	if gen_props != null:
 		for gp in gen_props.get_children():
@@ -1015,106 +602,192 @@ func _build_environmental_storytelling() -> void:
 			if ph:
 				ph.visible = false
 			_add_decor_cyl(
-				gm, "TurbineDrum", 1.15, 3.6, Vector3(0.0, 0.15, 0.0), mat_steel, Vector3(90.0, 0.0, 0.0), 14
+				gm, "TurbineDrum", 1.05, 3.2, Vector3(0.0, 0.15, 0.0), mat_steel, Vector3(90.0, 0.0, 0.0), 14
 			)
-			_add_decor_box(gm, "BasePlinth", Vector3(2.8, 0.45, 4.2), Vector3(0.0, -0.95, 0.0), mat_pipe)
-			_add_decor_box(gm, "HazardBand", Vector3(2.86, 0.14, 4.24), Vector3(0.0, -0.72, 0.0), mat_hazard)
-			_add_decor_cyl(gm, "ExhaustPipe", 0.22, 3.2, Vector3(0.6, 2.1, -1.2), mat_pipe, Vector3.ZERO, 10)
-	_add_decor_cyl(
-		mega_grp, "GenSteamPipe1", 0.18, 17.5, Vector3(-28.0, 4.95, 5.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 10
-	)
-	_add_decor_cyl(
-		mega_grp, "GenSteamPipe2", 0.14, 17.5, Vector3(-31.5, 4.85, 5.0), mat_steel, Vector3(90.0, 0.0, 0.0), 10
-	)
-	var gen_barrel := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.92, true, false
-	)
-	if gen_barrel != null:
-		gen_barrel.position = Vector3(-34.6, 0.0, 12.2)
-		mega_grp.add_child(gen_barrel)
-	var gen_crate := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.88, true, false
-	)
-	if gen_crate != null:
-		gen_crate.position = Vector3(-34.2, 0.0, -2.0)
-		gen_crate.rotation_degrees = Vector3(0.0, 18.0, 0.0)
-		mega_grp.add_child(gen_crate)
-
-	# CCTV Annex monitor wall
-	var cctv_props := get_node_or_null("PropPlaceholders/CCTVProps")
-	if cctv_props != null:
-		for cp in cctv_props.get_children():
-			var cm := Node3D.new()
-			cm.name = "DecorRoot"
-			cp.add_child(cm)
-			var ph_c := cp.get_node_or_null("Mesh") as Node3D
-			var desk_c := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.85, true, false
-			)
-			if desk_c != null:
-				if ph_c:
-					ph_c.visible = false
-				desk_c.position = Vector3(0.0, -0.45, 0.0)
-				cm.add_child(desk_c)
-			_add_decor_box(cm, "CctvMonitor1", Vector3(0.55, 0.42, 0.34), Vector3(-0.42, 0.56, -0.18), mat_crt)
+			_add_decor_box(gm, "BasePlinth", Vector3(2.5, 0.45, 3.7), Vector3(0.0, -0.95, 0.0), mat_pipe)
+			_add_decor_box(gm, "HazardBand", Vector3(2.56, 0.14, 3.74), Vector3(0.0, -0.72, 0.0), mat_hazard)
+			_add_decor_cyl(gm, "ExhaustPipe", 0.20, 2.8, Vector3(0.55, 2.0, -1.0), mat_pipe, Vector3.ZERO, 10)
 			_add_decor_box(
-				cm,
-				"CctvScreen1",
-				Vector3(0.46, 0.32, 0.04),
-				Vector3(-0.42, 0.56, 0.01),
-				mat_screen,
-				Vector3.ZERO,
-				false
+				gm, "StatusLed", Vector3(0.08, 0.42, 0.08), Vector3(1.26, 0.55, 1.2), _led_red_mat, Vector3.ZERO, false
 			)
-			_add_decor_box(cm, "CctvMonitor2", Vector3(0.55, 0.42, 0.34), Vector3(0.32, 0.56, -0.18), mat_crt)
-			_add_decor_box(
-				cm, "CctvScreen2", Vector3(0.46, 0.32, 0.04), Vector3(0.32, 0.56, 0.01), mat_screen, Vector3.ZERO, false
-			)
-
-	# Director Observation Room (Floor 2)
-	var dir_props := get_node_or_null("PropPlaceholders/DirectorProps")
-	if dir_props != null:
-		for dp in dir_props.get_children():
-			var dm := Node3D.new()
-			dm.name = "DecorRoot"
-			dp.add_child(dm)
-			var ph_d := dp.get_node_or_null("Mesh") as Node3D
-			var desk_d := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf", 1.95, true, false
-			)
-			if desk_d != null:
-				if ph_d:
-					ph_d.visible = false
-				desk_d.position = Vector3(0.0, -0.45, 0.0)
-				dm.add_child(desk_d)
-			var d_laptop := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf", 0.44, true, false
-			)
-			if d_laptop != null:
-				d_laptop.position = Vector3(-0.45, 0.34, -0.05)
-				dm.add_child(d_laptop)
-			var d_chair := LootModelFactory.instantiate_normalized_gltf(
-				"res://assets/models/polyhaven/SchoolChair_01/SchoolChair_01_1k.gltf", 0.88, true, false
-			)
-			if d_chair != null:
-				d_chair.position = Vector3(0.0, -0.45, 0.78)
-				d_chair.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-				dm.add_child(d_chair)
-
-	# Lab B-04 Deep Bio-Wing accents
-	var deep_barrel := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.94, true, false
+	_add_decor_cyl(
+		model_root, "GenSteamPipe1", 0.16, 15.0, Vector3(-18.5, 4.75, 2.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 10
 	)
-	if deep_barrel != null:
-		deep_barrel.position = Vector3(-11.5, 0.0, -50.5)
-		mega_grp.add_child(deep_barrel)
-	var deep_crate := LootModelFactory.instantiate_normalized_gltf(
-		"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf", 0.90, true, false
+	_add_decor_cyl(
+		model_root, "GenSteamPipe2", 0.13, 15.0, Vector3(-21.2, 4.65, 2.0), mat_steel, Vector3(90.0, 0.0, 0.0), 10
 	)
-	if deep_crate != null:
-		deep_crate.position = Vector3(11.2, 0.0, -50.0)
-		deep_crate.rotation_degrees = Vector3(0.0, -20.0, 0.0)
-		mega_grp.add_child(deep_crate)
+	_place_gltf(
+		model_root,
+		"res://assets/models/polyhaven/portable_generator/portable_generator_1k.gltf",
+		0.95,
+		Vector3(-12.6, 0.0, 8.2),
+		18.0
+	)
+	_place_gltf(
+		model_root, "res://assets/models/polyhaven/propane_tank/propane_tank_1k.gltf", 0.90, Vector3(-22.8, 0.0, 8.6)
+	)
+	_place_gltf(
+		model_root, "res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.90, Vector3(-22.6, 0.0, -4.4)
+	)
+
+	# Zone 4: Ruang Arsip desks & racks
+	_decorate_desks("PropPlaceholders/ArsipProps", true)
+	_decorate_racks("PropPlaceholders/ArsipProps")
+
+	# Zone 5: Lorong Servis pipes + Gudang racks & LoreNote support tray
+	_add_decor_cyl(model_root, "ServisPipe1", 0.06, 7.6, Vector3(8.8, 2.85, -2.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 8)
+	_add_decor_cyl(
+		model_root, "ServisPipe2", 0.05, 7.6, Vector3(3.2, 2.85, -2.0), mat_steel, Vector3(90.0, 0.0, 0.0), 8
+	)
+	_place_gltf(
+		model_root,
+		"res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf",
+		0.9,
+		Vector3(9.45, 0.0, -3.5),
+		-90.0
+	)
+	_decorate_racks("PropPlaceholders/GudangProps")
+	_add_decor_box(model_root, "GudangNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(11.0, 0.92, -12.5), mat_steel)
+
+	# Zone 6: Dekontaminasi clinic tables & props
+	_decorate_desks("PropPlaceholders/DeconProps", false)
+	_place_gltf(
+		model_root, "res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.88, Vector3(-22.6, 0.0, -18.2)
+	)
+	_place_gltf(
+		model_root,
+		"res://assets/models/polyhaven/WetFloorSign_01/WetFloorSign_01_1k.gltf",
+		0.68,
+		Vector3(-5.0, 0.0, -11.2),
+		28.0
+	)
+
+	# Zone 7: Zona Karantina consoles & breached containment pod behind StoryFile_Bio09
+	_decorate_desks("PropPlaceholders/QuarantineProps", false)
+	var pod := Node3D.new()
+	pod.name = "BreachedContainmentPod"
+	pod.position = Vector3(0.0, 1.25, -29.8)
+	model_root.add_child(pod)
+	_add_decor_cyl(pod, "PodBase", 1.05, 0.30, Vector3(0.0, -1.10, 0.0), mat_steel, Vector3.ZERO, 12)
+	_add_decor_cyl(pod, "PodCap", 1.08, 0.26, Vector3(0.0, 1.12, 0.0), mat_steel, Vector3.ZERO, 12)
+	_add_decor_cyl(pod, "PodBioCore", 0.82, 1.88, Vector3(0.0, 0.0, -0.18), mat_bio, Vector3.ZERO, 12)
+	for a_i in range(4):
+		var ang := deg_to_rad(45.0 + float(a_i) * 90.0)
+		_add_decor_cyl(
+			pod,
+			"PodPillar_%d" % a_i,
+			0.08,
+			2.32,
+			Vector3(cos(ang) * 0.92, 0.0, sin(ang) * 0.92),
+			mat_steel,
+			Vector3.ZERO,
+			8
+		)
+	_place_gltf(
+		model_root,
+		"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf",
+		0.86,
+		Vector3(10.4, 0.0, -32.2),
+		-18.0
+	)
+	_place_gltf(
+		model_root, "res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.92, Vector3(-10.6, 0.0, -32.4)
+	)
+
+
+func _decorate_desks(group_path: String, add_cardboard: bool) -> void:
+	var grp := get_node_or_null(group_path)
+	if grp == null:
+		return
+	var idx := 0
+	for node in grp.get_children():
+		if not (node.name.contains("Desk") or node.name.contains("Table") or node.name.contains("Console")):
+			continue
+		idx += 1
+		var om := Node3D.new()
+		om.name = "DecorRoot"
+		node.add_child(om)
+		var ph := node.get_node_or_null("Mesh") as Node3D
+		if (
+			_place_gltf(
+				om,
+				"res://assets/models/polyhaven/metal_office_desk/metal_office_desk_1k.gltf",
+				1.85,
+				Vector3(0.0, -0.45, 0.0)
+			)
+			!= null
+		):
+			if ph:
+				ph.visible = false
+		_place_gltf(
+			om,
+			"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf",
+			0.42,
+			Vector3(-0.36, 0.34, -0.05),
+			-14.0 if idx % 2 == 0 else 12.0
+		)
+		if add_cardboard and idx % 2 == 0:
+			_place_gltf(
+				om,
+				"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf",
+				0.42,
+				Vector3(0.45, 0.34, -0.08),
+				22.0
+			)
+		_place_gltf(
+			om,
+			"res://assets/models/polyhaven/SchoolChair_01/SchoolChair_01_1k.gltf",
+			0.88,
+			Vector3(0.15, -0.45, 0.72),
+			180.0 + (10.0 if idx % 2 == 0 else -12.0)
+		)
+
+
+func _decorate_racks(group_path: String) -> void:
+	var grp := get_node_or_null(group_path)
+	if grp == null:
+		return
+	var idx := 0
+	for node in grp.get_children():
+		if not node.name.contains("Rack"):
+			continue
+		idx += 1
+		var rm := Node3D.new()
+		rm.name = "DecorRoot"
+		node.add_child(rm)
+		var ph := node.get_node_or_null("Mesh") as Node3D
+		if (
+			_place_gltf(
+				rm,
+				"res://assets/models/polyhaven/worn_metal_rack/worn_metal_rack_1k.gltf",
+				2.4,
+				Vector3(0.0, -1.2, 0.0),
+				90.0
+			)
+			!= null
+		):
+			if ph:
+				ph.visible = false
+		_place_gltf(
+			rm,
+			"res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf",
+			0.78,
+			Vector3(0.0, 0.92, -0.75),
+			12.0 if idx % 2 == 0 else -12.0
+		)
+		_place_gltf(
+			rm,
+			"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf",
+			0.58,
+			Vector3(0.04, 0.92, 0.15),
+			-14.0 if idx % 2 == 0 else 18.0
+		)
+		_place_gltf(
+			rm,
+			"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf",
+			0.88,
+			Vector3(0.0, -1.2, 1.85 if idx % 2 == 0 else -1.85)
+		)
 
 
 func _build_environmental_decals() -> void:
@@ -1131,43 +804,59 @@ func _build_environmental_decals() -> void:
 	var tex_stencil := _tex_decal_hazard_stencil()
 
 	var defs := [
-		# Atrium Utama (floor + walls + pillars)
-		["Decal_Atrium_Oil1", tex_oil, Vector3(-2.4, 0.02, 7.6), Vector3(0, 0, 0), Vector3(2.4, 0.4, 2.0), 0.9],
-		["Decal_Atrium_Crack1", tex_crack, Vector3(2.2, 0.02, 6.2), Vector3(0, 28, 0), Vector3(2.2, 0.4, 2.2), 0.85],
-		["Decal_Atrium_RustW", tex_rust, Vector3(-5.78, 1.8, 5.4), Vector3(0, 0, -90), Vector3(2.8, 0.5, 2.2), 0.78],
-		["Decal_Atrium_RustE", tex_rust, Vector3(5.78, 2.1, 3.2), Vector3(0, 0, 90), Vector3(2.6, 0.5, 2.4), 0.75],
-		["Decal_Atrium_Stencil", tex_stencil, Vector3(0.0, 0.02, 10.6), Vector3(0, 0, 0), Vector3(2.8, 0.4, 1.1), 0.85],
-		["Decal_Island_Crack", tex_crack, Vector3(0.0, 1.6, 5.82), Vector3(90, 0, 0), Vector3(2.4, 0.5, 2.2), 0.72],
-		# Storage & Office
-		["Decal_Storage_Oil", tex_oil, Vector3(0.4, 0.02, -9.2), Vector3(0, 15, 0), Vector3(2.2, 0.4, 1.8), 0.82],
-		["Decal_Storage_Rust", tex_rust, Vector3(-5.78, 1.5, -13.0), Vector3(0, 0, -90), Vector3(2.2, 0.5, 2.0), 0.76],
-		["Decal_Office_Crack", tex_crack, Vector3(11.8, 0.02, -10.5), Vector3(0, -18, 0), Vector3(2.0, 0.4, 2.0), 0.75],
-		# Server Room (scorch behind PowerBreaker!)
+		["Decal_Hub_Oil", tex_oil, Vector3(-2.6, 0.02, 8.8), Vector3(0.0, 0.0, 0.0), Vector3(2.4, 0.4, 2.0), 0.90],
+		["Decal_Hub_Crack", tex_crack, Vector3(2.8, 0.02, 6.2), Vector3(0.0, 28.0, 0.0), Vector3(2.2, 0.4, 2.2), 0.85],
+		[
+			"Decal_Hub_Stencil",
+			tex_stencil,
+			Vector3(0.0, 0.02, 10.6),
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(2.8, 0.4, 1.1),
+			0.85
+		],
 		[
 			"Decal_Breaker_Scorch",
 			tex_scorch,
-			Vector3(-17.78, 1.45, -14.2),
-			Vector3(0, 0, -90),
+			Vector3(-23.78, 1.45, 2.0),
+			Vector3(0.0, 0.0, -90.0),
 			Vector3(1.8, 0.5, 1.8),
 			0.92
 		],
-		["Decal_Server_Oil", tex_oil, Vector3(-12.0, 0.02, -11.5), Vector3(0, 0, 0), Vector3(2.2, 0.4, 2.2), 0.84],
-		# Lab B-04 & Deep Wing
-		["Decal_Lab_Rust1", tex_rust, Vector3(-8.5, 0.02, -28.0), Vector3(0, 42, 0), Vector3(2.8, 0.4, 2.6), 0.82],
-		["Decal_Lab_Deep_Oil", tex_oil, Vector3(0.0, 0.02, -44.0), Vector3(0, 10, 0), Vector3(4.2, 0.4, 3.6), 0.90],
+		["Decal_Gen_Oil1", tex_oil, Vector3(-16.5, 0.02, 3.8), Vector3(0.0, 22.0, 0.0), Vector3(3.6, 0.4, 3.0), 0.92],
+		["Decal_Gen_Rust", tex_rust, Vector3(-23.78, 2.2, 5.5), Vector3(0.0, 0.0, -90.0), Vector3(3.4, 0.6, 3.0), 0.80],
 		[
-			"Decal_Lab_Deep_Stencil",
+			"Decal_Servis_Rust",
+			tex_rust,
+			Vector3(9.78, 1.5, -2.0),
+			Vector3(0.0, 0.0, 90.0),
+			Vector3(2.2, 0.5, 2.4),
+			0.78
+		],
+		[
+			"Decal_Gudang_Oil",
+			tex_oil,
+			Vector3(12.5, 0.02, -13.0),
+			Vector3(0.0, 15.0, 0.0),
+			Vector3(2.6, 0.4, 2.0),
+			0.82
+		],
+		[
+			"Decal_Decon_Rust",
+			tex_rust,
+			Vector3(-10.0, 0.02, -12.5),
+			Vector3(0.0, 42.0, 0.0),
+			Vector3(2.6, 0.4, 2.4),
+			0.78
+		],
+		["Decal_Quar_Oil", tex_oil, Vector3(0.0, 0.02, -26.5), Vector3(0.0, 10.0, 0.0), Vector3(4.0, 0.4, 3.4), 0.90],
+		[
+			"Decal_Quar_Stencil",
 			tex_stencil,
-			Vector3(0.0, 0.02, -36.5),
-			Vector3(0, 0, 0),
+			Vector3(0.0, 0.02, -21.8),
+			Vector3(0.0, 0.0, 0.0),
 			Vector3(3.0, 0.4, 1.2),
 			0.85
 		],
-		# Generator Room & Director Room
-		["Decal_Gen_Oil1", tex_oil, Vector3(-25.5, 0.02, 5.2), Vector3(0, 22, 0), Vector3(3.8, 0.4, 3.2), 0.92],
-		["Decal_Gen_Oil2", tex_oil, Vector3(-31.0, 0.02, 9.0), Vector3(0, -15, 0), Vector3(3.2, 0.4, 2.8), 0.88],
-		["Decal_Gen_Rust", tex_rust, Vector3(-35.78, 2.2, 5.0), Vector3(0, 0, -90), Vector3(3.6, 0.6, 3.2), 0.80],
-		["Decal_Director_Crack", tex_crack, Vector3(2.4, 3.82, -37.2), Vector3(0, 12, 0), Vector3(2.0, 0.4, 2.0), 0.72],
 	]
 	for d in defs:
 		var dec := Decal.new()
@@ -1177,7 +866,6 @@ func _build_environmental_decals() -> void:
 		dec.rotation_degrees = d[3]
 		dec.size = d[4]
 		dec.albedo_mix = float(d[5])
-		dec.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		decal_root.add_child(dec)
 
 
@@ -1188,8 +876,7 @@ func _tex_decal_blob(col: Color, seed_val: int, roughness_factor: float) -> Imag
 	var center := Vector2(64.0, 64.0)
 	for y in range(128):
 		for x in range(128):
-			var p := Vector2(float(x), float(y))
-			var dist := p.distance_to(center) / 60.0
+			var dist := Vector2(float(x), float(y)).distance_to(center) / 60.0
 			var n := sin(float(x) * 0.14 + float(seed_val)) * cos(float(y) * 0.12 - float(seed_val)) * 0.22
 			var n2 := rng.randf_range(-0.08, 0.08)
 			var alpha := clampf((1.0 - (dist + n + n2)) * 1.45, 0.0, 1.0) * col.a * roughness_factor
@@ -1234,9 +921,6 @@ func _tex_decal_hazard_stencil() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-var _elev_door_tween: Tween = null
-
-
 func set_elevator_doors_closed(closed: bool, animate: bool = false) -> void:
 	var rig := get_node_or_null("ElevatorDoorRig")
 	if rig == null:
@@ -1275,8 +959,6 @@ func set_elevator_door_open(open: bool, animate: bool = false) -> void:
 func set_elevator_descent_flash(active: bool, time_val: float = 0.0) -> void:
 	var red_light := get_node_or_null("ElevatorDoorRig/ElevatorDescentLight") as OmniLight3D
 	var main_light := get_node_or_null("Lighting/ElevatorMainLight") as OmniLight3D
-	if main_light == null:
-		main_light = get_node_or_null("Lighting/ElevatorLight") as OmniLight3D
 	if red_light != null:
 		red_light.visible = active
 		if active:
@@ -1294,11 +976,11 @@ func _build_ssr_puddles() -> void:
 	add_child(root_node)
 
 	var puddle_defs: Array = [
-		["Puddle_CorridorLift", Vector3(1.2, 0.014, 8.6), Vector2(2.8, 2.2), 18.0, 401],
-		["Puddle_AtriumWest", Vector3(-3.8, 0.014, 2.6), Vector2(2.6, 2.0), -25.0, 402],
-		["Puddle_AtriumNorth", Vector3(0.6, 0.014, -1.6), Vector2(3.0, 2.4), 12.0, 403],
-		["Puddle_CorridorWest", Vector3(-9.2, 0.014, -2.1), Vector2(2.4, 1.8), 32.0, 404],
-		["Puddle_LabFront", Vector3(-0.4, 0.014, -18.4), Vector2(3.2, 2.3), -14.0, 405],
+		["Puddle_Hub", Vector3(1.8, 0.014, 9.2), Vector2(2.8, 2.2), 18.0, 401],
+		["Puddle_SpineWindow", Vector3(0.1, 0.014, -2.0), Vector2(2.6, 3.4), 6.0, 402],
+		["Puddle_Generator", Vector3(-15.8, 0.014, 3.5), Vector2(3.0, 2.4), 12.0, 403],
+		["Puddle_Decon", Vector3(-10.2, 0.014, -12.8), Vector2(2.8, 2.2), -18.0, 404],
+		["Puddle_Quarantine", Vector3(0.0, 0.014, -23.0), Vector2(3.4, 2.4), -14.0, 405],
 	]
 
 	for def_row in puddle_defs:
@@ -1309,12 +991,9 @@ func _build_ssr_puddles() -> void:
 		mat.roughness = 0.08
 		mat.metallic = 0.05
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
 		var pm := PlaneMesh.new()
-		var sz: Vector2 = def_row[2]
-		pm.size = sz
+		pm.size = def_row[2]
 		pm.material = mat
-
 		var mi := MeshInstance3D.new()
 		mi.name = str(def_row[0])
 		mi.mesh = pm
@@ -1355,8 +1034,9 @@ func _build_ambient_dust_particles() -> void:
 	qm.material = mat
 
 	for pair in [
-		["Dust_Atrium", Vector3(0.0, 2.2, 6.8), Vector3(4.8, 1.8, 4.8)],
-		["Dust_Corridor", Vector3(0.0, 1.8, -1.5), Vector3(6.5, 1.4, 2.6)]
+		["Dust_Hub", Vector3(0.0, 2.4, 7.0), Vector3(6.5, 1.8, 3.8)],
+		["Dust_Spine", Vector3(0.0, 1.8, -8.0), Vector3(1.6, 1.4, 8.0)],
+		["Dust_Quarantine", Vector3(0.0, 2.6, -26.5), Vector3(8.0, 1.8, 4.5)],
 	]:
 		var p := CPUParticles3D.new()
 		p.name = str(pair[0])

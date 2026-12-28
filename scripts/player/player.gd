@@ -621,17 +621,15 @@ func get_interact_prompt() -> String:
 	var round_mgr := get_round_manager()
 	var door := FacilityDoor.from_collider(target)
 	if door != null:
-		if door.is_locked:
-			return door.locked_hint
-		return "[E] Tutup %s" % door.display_name if door.is_open else "[E] Buka %s" % door.display_name
+		return door.get_interact_prompt(self)
 	var locker := HidingLocker.from_collider(target)
 	if locker != null:
 		return "Loker Terisi" if locker.is_occupied else "[E] Sembunyi di Loker"
 	if target is PowerBreaker:
 		var brk := target as PowerBreaker
 		if brk.is_activated:
-			return "Power Breaker Aktif (Lab B-04 Terbuka)"
-		return "[E] Nyalakan Power Breaker Lab B-04"
+			return "Power Breaker Aktif (Zona Karantina Terbuka)"
+		return "[E] Nyalakan Power Breaker Zona Karantina"
 	if target is StoryFile:
 		return "[E] Ambil %s (+250)" % (target as StoryFile).display_title
 	if target is TransmissionTerminal and round_mgr != null:

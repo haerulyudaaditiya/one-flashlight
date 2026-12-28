@@ -19,9 +19,9 @@ signal damage_flash_requested
 signal jumpscare_requested
 
 const LOOT_SCENE: PackedScene = preload("res://scenes/items/loot_item.tscn")
-const ENEMY_SCENE: PackedScene = preload("res://scenes/enemies/shy_stalker.tscn")
+const ENEMY_SCENE_PATH: String = "res://scenes/enemies/shy_stalker.tscn"
 const FLASHLIGHT_SPAWN_POS: Vector3 = Vector3(0.0, 0.8, 13.4)
-const ELEVATOR_ORIGIN: Vector3 = Vector3(0.0, 0.0, 15.0)
+const ELEVATOR_ORIGIN: Vector3 = Vector3(0.0, 0.0, 14.8)
 const INTERACT_MAX_DISTANCE: float = 3.5
 const INTEL_BONUS_VALUE: int = 50
 const TOTAL_LORE_NOTES: int = 5
@@ -37,7 +37,7 @@ const STORY_FILE_RADIO_MESSAGES: Array[String] = [
 	"ARSIP 2/3: Manajemen PT. Karsa sengaja memutus daya lift pukul 04:00 untuk menguji reaksi cahaya UV.",
 	(
 		"ARSIP 3/3 LENGKAP: Protokol Karantina Otomatis aktif! Kembali ke Lift dalam 60 detik, "
-		+ "atau unggah bukti di Terminal Transmisi Ruang CCTV!"
+		+ "atau unggah bukti di Terminal Transmisi Pos Keamanan (CCTV)!"
 	),
 ]
 const TRANSMISSION_COMPLETE_RADIO: String = "TRANSMISI 100%: Bukti PROYEK B-04 terkirim ke publik! Segera lari ke Lift!"
@@ -575,7 +575,8 @@ func _spawn_or_reset_enemy() -> void:
 	var stalker := enemy_container.get_node_or_null("ShyStalker") as ShyStalker
 	var spawn_pos := _get_farthest_waypoint_from_elevator()
 	if stalker == null:
-		stalker = ENEMY_SCENE.instantiate() as ShyStalker
+		var enemy_scene := load(ENEMY_SCENE_PATH) as PackedScene
+		stalker = enemy_scene.instantiate() as ShyStalker
 		stalker.name = "ShyStalker"
 		stalker.position = spawn_pos
 		enemy_container.add_child(stalker)
@@ -638,7 +639,7 @@ func handle_player_hit_by_enemy() -> void:
 
 
 func is_position_in_safe_zone(pos: Vector3) -> bool:
-	return absf(pos.x) <= 3.9 and pos.z >= 12.05 and pos.z <= 17.95
+	return absf(pos.x) <= 3.7 and pos.z >= 12.05 and pos.z <= 17.75
 
 
 func get_carried_loot() -> LootItem:
