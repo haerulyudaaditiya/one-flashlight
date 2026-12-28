@@ -119,7 +119,7 @@ text = "[E]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Ambil / Setor Loot, Isi Baterai, Tolong Rekan, Extract"
+text = "Interaksi: Senter, Pintu, Keypad, Kunci, Loker, Extract"
 autowrap_mode = 3
 
 [node name="K_Toggle" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
@@ -158,7 +158,33 @@ text = "[R]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Tepuk Senter Darurat"
+text = "Tepuk Senter (atasi kedip / overheat)"
+autowrap_mode = 3
+
+[node name="K_Overcharge" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[F]"
+
+[node name="D_Overcharge" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Overcharge UV (lawan adaptasi cahaya)"
+autowrap_mode = 3
+
+[node name="K_Map" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "[M] / [Tab]"
+
+[node name="D_Map" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "Denah Sektor B-04 / Dossier B-04"
 autowrap_mode = 3
 
 [node name="K_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
@@ -171,7 +197,7 @@ text = "[Esc]"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Menu Jeda (M Denah, Tab Dossier B-04)"
+text = "Menu Jeda / Tutup Modal"
 autowrap_mode = 3
 
 [node name="RulesCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]
@@ -206,7 +232,7 @@ text = "1. SATU SENTER UV"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
 theme_override_font_sizes/font_size = 14
-text = "Anda hanya membawa 1 senter fisik. Lempar (RMB) bila perlu dan isi ulang di Charging Dock Elevator."
+text = "Anda hanya membawa 1 senter fisik. Lempar (RMB) menyala ke lantai untuk menahan jalur, dan isi ulang di Ruang Generator."
 autowrap_mode = 3
 
 [node name="Rule2" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
@@ -222,13 +248,13 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
 theme_override_font_sizes/font_size = 16
-text = "2. SOROT THE SHY STALKER 3 DETIK"
+text = "2. SOROT WAJAH SUBJEK 09 (~1 DETIK)"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
 theme_override_font_sizes/font_size = 14
-text = "Musuh takut cahaya. Sorot langsung wajahnya hingga silau lalu kabur selama 3 detik."
+text = "Sorot wajah Subjek 09 ~1 detik hingga silau dan mundur. Jika ia beradaptasi terhadap cahaya, tekan [F] Overcharge UV."
 autowrap_mode = 3
 
 [node name="Rule3" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
@@ -244,13 +270,13 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
 theme_override_font_sizes/font_size = 16
-text = "3. AMBIL & SETOR BARANG"
+text = "3. ALUR INVESTIGASI 4 TAHAP"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
 theme_override_font_sizes/font_size = 14
-text = "Cari Barang Ringan (+100) & Berat (+500, lambat & berisik), setor ke Kotak Deposit, lalu Ekstraksi di Safe Elevator."
+text = "Pulihkan Generator -> Buka Keypad Pos Keamanan -> Ambil Kartu Karantina & Kunci Override -> Evakuasi Lift atau unggah bukti 8 dtk di CCTV."
 autowrap_mode = 3
 
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]

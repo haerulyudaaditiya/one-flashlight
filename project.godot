@@ -318,10 +318,10 @@ overcharge_flashlight={
 "ctrl_pressed": false,
 "meta_pressed": false,
 "pressed": false,
-"keycode": 71,
-"physical_keycode": 71,
+"keycode": 70,
+"physical_keycode": 70,
 "key_label": 0,
-"unicode": 103,
+"unicode": 102,
 "location": 0,
 "echo": false,
 "script": null

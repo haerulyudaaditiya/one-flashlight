@@ -27,17 +27,25 @@ const INTEL_BONUS_VALUE: int = 50
 const TOTAL_LORE_NOTES: int = 5
 const TOTAL_STORY_FILES: int = 3
 const STORY_FILE_SCORE_VALUE: int = 250
-const TRANSMISSION_DURATION: float = 15.0
+const KEYCARD_SCORE_VALUE: int = 150
+const LIFT_OVERRIDE_SCORE_VALUE: int = 250
+const TRANSMISSION_DURATION: float = 8.0
 const TRANSMISSION_BONUS_SCORE: int = 500
-const EVACUATION_DURATION: float = 60.0
+const EVACUATION_DURATION: float = 75.0
 const EVAC_STALKER_SPEED_MULT: float = 1.12
 const BASE_QUOTA_SCORE: int = 600
 const STORY_FILE_RADIO_MESSAGES: Array[String] = [
-	"ARSIP 1/3: Subjek 09 bukan anomali luar. Ia bekas kepala teknisi shift B-04 yang tidak pernah dievakuasi.",
-	"ARSIP 2/3: Manajemen PT. Karsa sengaja memutus daya lift pukul 04:00 untuk menguji reaksi cahaya UV.",
 	(
-		"ARSIP 3/3 LENGKAP: Protokol Karantina Otomatis aktif! Kembali ke Lift dalam 60 detik, "
-		+ "atau unggah bukti di Terminal Transmisi Pos Keamanan (CCTV)!"
+		"BERKAS 1/3: Subjek 09 adalah Hendra, eks kepala teknisi B-04. "
+		+ "PT. Karsa meninggalkannya saat kebocoran sel untuk menutupi eksperimen gagal."
+	),
+	(
+		"BERKAS 2/3: Manajemen sengaja membatasi kru hanya pada satu senter UV "
+		+ "dan memutus daya lift pukul 04:00 sebagai uji kendali cahaya."
+	),
+	(
+		"BERKAS 3/3: Seluruh bukti kejahatan PT. Karsa lengkap. "
+		+ "Ambil Kunci Override di Karantina dan unggah data di Pos Keamanan."
 	),
 ]
 const TRANSMISSION_COMPLETE_RADIO: String = "TRANSMISI 100%: Bukti PROYEK B-04 terkirim ke publik! Segera lari ke Lift!"
@@ -49,6 +57,10 @@ var round_time: float = 0.0
 var player_stats: Dictionary = {}
 var collected_lore_ids: Array[String] = []
 var current_act: int = 1
+var power_restored: bool = false
+var security_keypad_unlocked: bool = false
+var has_quarantine_keycard: bool = false
+var lift_override_collected: bool = false
 var collected_story_file_ids: Array[String] = []
 var story_files_collected: int = 0
 var evacuation_active: bool = false
@@ -93,7 +105,7 @@ func _physics_process(delta: float) -> void:
 
 
 func can_extract_now() -> bool:
-	return evacuation_active or current_act >= 3 or current_score >= quota_score
+	return lift_override_collected or evacuation_active
 
 
 func get_heavy_noise_radius() -> float:
@@ -142,6 +154,10 @@ func start_new_round() -> void:
 	var prev_state := round_state
 	round_state = RoundState.PLAYING
 	current_act = 1
+	power_restored = false
+	security_keypad_unlocked = false
+	has_quarantine_keycard = false
+	lift_override_collected = false
 	collected_story_file_ids.clear()
 	story_files_collected = 0
 	evacuation_active = false
@@ -156,9 +172,85 @@ func start_new_round() -> void:
 
 
 func on_power_breaker_activated() -> void:
+	power_restored = true
 	if current_act < 2:
 		current_act = 2
-		_emit_story_state()
+	_emit_story_state()
+
+
+func on_security_keypad_unlocked() -> void:
+	security_keypad_unlocked = true
+	if current_act < 3:
+		current_act = 3
+	_show_story_radio(
+		"POS KEAMANAN TERBUKA: Akses CCTV dan Terminal Transmisi aktif. Cari Kartu Akses Karantina di Dekontaminasi.",
+		6.0,
+		false
+	)
+	_emit_story_state()
+
+
+func collect_quarantine_keycard(bypass_dist: bool = false) -> bool:
+	if round_state != RoundState.PLAYING or has_quarantine_keycard:
+		return false
+	var player := _get_local_player()
+	var item := (
+		get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/QuarantineKeycard") as QuestKeyItem
+	)
+	if not bypass_dist:
+		if player == null or item == null or player.is_downed or player.is_hiding:
+			return false
+		if player.global_position.distance_to(item.global_position) > INTERACT_MAX_DISTANCE:
+			return false
+
+	has_quarantine_keycard = true
+	current_act = maxi(current_act, 3)
+	current_score += KEYCARD_SCORE_VALUE
+	if item != null:
+		item.set_collected(true)
+	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
+	if doors_root != null:
+		for ch in doors_root.get_children():
+			if ch is FacilityDoor and (ch as FacilityDoor).requires_keycard:
+				(ch as FacilityDoor).unlock_door()
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_loot_pickup", 0.04, 0.0)
+	_show_story_radio(
+		"KARTU AKSES KARANTINA DIAMBIL: Pintu Zona Karantina terbuka. Ambil Kunci Override Lift di dalam.", 6.0, false
+	)
+	_emit_story_state()
+	_emit_round_state(true)
+	return true
+
+
+func collect_lift_override(bypass_dist: bool = false) -> bool:
+	if round_state != RoundState.PLAYING or lift_override_collected:
+		return false
+	var player := _get_local_player()
+	var item := (
+		get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/LiftOverride") as QuestKeyItem
+	)
+	if not bypass_dist:
+		if player == null or item == null or player.is_downed or player.is_hiding:
+			return false
+		if player.global_position.distance_to(item.global_position) > INTERACT_MAX_DISTANCE:
+			return false
+
+	lift_override_collected = true
+	current_score += LIFT_OVERRIDE_SCORE_VALUE
+	if item != null:
+		item.set_collected(true)
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_loot_pickup", 0.04, 0.0)
+	_start_evacuation()
+	_show_story_radio(
+		"OVERRIDE LIFT AKTIF: Karantina menyegel sektor dalam 75 detik! Lari ke Lift atau unggah bukti 8 dtk di Pos Keamanan!",
+		6.5,
+		false
+	)
+	_emit_story_state()
+	_emit_round_state(true)
+	return true
 
 
 func collect_story_file(file_id: String) -> void:
@@ -189,14 +281,12 @@ func collect_story_file(file_id: String) -> void:
 	var msg_idx := clampi(story_files_collected - 1, 0, STORY_FILE_RADIO_MESSAGES.size() - 1)
 	_show_story_radio(STORY_FILE_RADIO_MESSAGES[msg_idx], 6.5, false)
 
-	if story_files_collected >= TOTAL_STORY_FILES and not evacuation_active:
-		_start_evacuation()
 	_emit_story_state()
 	_emit_round_state(true)
 
 
 func _start_evacuation() -> void:
-	current_act = 3
+	current_act = 4
 	evacuation_active = true
 	evacuation_timer = EVACUATION_DURATION
 	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
@@ -658,6 +748,10 @@ func reset_to_lobby() -> void:
 	round_time = 0.0
 	collected_lore_ids.clear()
 	current_act = 1
+	power_restored = false
+	security_keypad_unlocked = false
+	has_quarantine_keycard = false
+	lift_override_collected = false
 	collected_story_file_ids.clear()
 	story_files_collected = 0
 	evacuation_active = false
@@ -703,6 +797,12 @@ func _reset_facility_interactables() -> void:
 	var breaker := interactables.get_node_or_null("PowerBreaker") as PowerBreaker
 	if breaker != null:
 		breaker.reset_for_new_round()
+	var keycard := interactables.get_node_or_null("QuarantineKeycard") as QuestKeyItem
+	if keycard != null:
+		keycard.set_collected(false)
+	var override_key := interactables.get_node_or_null("LiftOverride") as QuestKeyItem
+	if override_key != null:
+		override_key.set_collected(false)
 
 
 func is_round_ended() -> bool:

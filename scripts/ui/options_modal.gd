@@ -16,6 +16,7 @@ signal back_pressed
 @onready var brightness_value: Label = $Center/Panel/Margin/VBox/BrightnessRow/BrightnessValue
 @onready var psx_filter_check: CheckBox = $Center/Panel/Margin/VBox/PsxRow/PsxFilterCheck
 @onready var fullscreen_check: CheckBox = $Center/Panel/Margin/VBox/FullscreenRow/FullscreenCheck
+@onready var reduce_shake_check: CheckBox = $Center/Panel/Margin/VBox/ReduceShakeRow/ReduceShakeCheck
 @onready var back_button: Button = $Center/Panel/Margin/VBox/Footer/BackButton
 
 
@@ -50,6 +51,8 @@ func sync_from_settings() -> void:
 		brightness_slider.set_value_no_signal(SettingsManager.brightness)
 	psx_filter_check.set_pressed_no_signal(SettingsManager.psx_shader_enabled)
 	fullscreen_check.set_pressed_no_signal(SettingsManager.fullscreen)
+	if reduce_shake_check:
+		reduce_shake_check.set_pressed_no_signal(SettingsManager.reduce_camera_shake)
 	_update_labels()
 
 
@@ -106,6 +109,11 @@ func _on_psx_filter_check_toggled(toggled_on: bool) -> void:
 func _on_fullscreen_check_toggled(toggled_on: bool) -> void:
 	if SettingsManager != null:
 		SettingsManager.set_fullscreen(toggled_on)
+
+
+func _on_reduce_shake_check_toggled(toggled_on: bool) -> void:
+	if SettingsManager != null:
+		SettingsManager.set_reduce_camera_shake(toggled_on)
 
 
 func _on_reset_button_pressed() -> void:

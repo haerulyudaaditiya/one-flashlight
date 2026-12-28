@@ -5,6 +5,7 @@ signal mouse_sensitivity_changed(value: float)
 signal psx_shader_changed(enabled: bool)
 signal graphics_quality_changed(quality: int)
 signal brightness_changed(value: float)
+signal reduce_camera_shake_changed(enabled: bool)
 signal profile_changed
 
 enum GraphicsQuality { HIGH = 0, MEDIUM = 1, LOW = 2 }
@@ -20,6 +21,7 @@ const MAX_SENSITIVITY: float = 0.012
 const DEFAULT_SENSITIVITY: float = 0.004
 const DEFAULT_PSX_SHADER_ENABLED: bool = true
 const DEFAULT_FULLSCREEN: bool = false
+const DEFAULT_REDUCE_CAMERA_SHAKE: bool = false
 const DEFAULT_GRAPHICS_QUALITY: int = GraphicsQuality.HIGH
 const MIN_BRIGHTNESS: float = 0.85
 const MAX_BRIGHTNESS: float = 1.85
@@ -83,6 +85,7 @@ var sfx_volume: float = DEFAULT_SFX_VOLUME
 var mouse_sensitivity: float = DEFAULT_SENSITIVITY
 var psx_shader_enabled: bool = DEFAULT_PSX_SHADER_ENABLED
 var fullscreen: bool = DEFAULT_FULLSCREEN
+var reduce_camera_shake: bool = DEFAULT_REDUCE_CAMERA_SHAKE
 var graphics_quality: int = DEFAULT_GRAPHICS_QUALITY
 var brightness: float = DEFAULT_BRIGHTNESS
 var player_callsign: String = DEFAULT_PLAYER_CALLSIGN
@@ -106,6 +109,7 @@ func load_settings() -> void:
 		mouse_sensitivity = DEFAULT_SENSITIVITY
 		psx_shader_enabled = DEFAULT_PSX_SHADER_ENABLED
 		fullscreen = DEFAULT_FULLSCREEN
+		reduce_camera_shake = DEFAULT_REDUCE_CAMERA_SHAKE
 		graphics_quality = DEFAULT_GRAPHICS_QUALITY
 		brightness = DEFAULT_BRIGHTNESS
 		player_callsign = DEFAULT_PLAYER_CALLSIGN
@@ -122,6 +126,7 @@ func load_settings() -> void:
 	)
 	psx_shader_enabled = bool(cfg.get_value("video", "psx_shader_enabled", DEFAULT_PSX_SHADER_ENABLED))
 	fullscreen = bool(cfg.get_value("video", "fullscreen", DEFAULT_FULLSCREEN))
+	reduce_camera_shake = bool(cfg.get_value("video", "reduce_camera_shake", DEFAULT_REDUCE_CAMERA_SHAKE))
 	graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", DEFAULT_GRAPHICS_QUALITY)), 0, 2)
 	brightness = clampf(float(cfg.get_value("video", "brightness", DEFAULT_BRIGHTNESS)), MIN_BRIGHTNESS, MAX_BRIGHTNESS)
 	player_callsign = sanitize_callsign(str(cfg.get_value("profile", "player_callsign", DEFAULT_PLAYER_CALLSIGN)))
@@ -148,6 +153,7 @@ func save_settings() -> Error:
 	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("video", "psx_shader_enabled", psx_shader_enabled)
 	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("video", "reduce_camera_shake", reduce_camera_shake)
 	cfg.set_value("video", "graphics_quality", graphics_quality)
 	cfg.set_value("video", "brightness", brightness)
 	cfg.set_value("profile", "player_callsign", player_callsign)
@@ -165,6 +171,7 @@ func apply_all_settings() -> void:
 	_apply_window_mode()
 	mouse_sensitivity_changed.emit(mouse_sensitivity)
 	psx_shader_changed.emit(psx_shader_enabled)
+	reduce_camera_shake_changed.emit(reduce_camera_shake)
 	graphics_quality_changed.emit(graphics_quality)
 	brightness_changed.emit(brightness)
 	profile_changed.emit()
@@ -214,6 +221,14 @@ func set_psx_shader_enabled(enabled: bool, auto_save: bool = true) -> void:
 func set_fullscreen(enabled: bool, auto_save: bool = true) -> void:
 	fullscreen = enabled
 	_apply_window_mode()
+	if auto_save:
+		save_settings()
+	settings_changed.emit()
+
+
+func set_reduce_camera_shake(enabled: bool, auto_save: bool = true) -> void:
+	reduce_camera_shake = enabled
+	reduce_camera_shake_changed.emit(reduce_camera_shake)
 	if auto_save:
 		save_settings()
 	settings_changed.emit()
@@ -301,6 +316,7 @@ func reset_defaults(auto_save: bool = true) -> void:
 	mouse_sensitivity = DEFAULT_SENSITIVITY
 	psx_shader_enabled = DEFAULT_PSX_SHADER_ENABLED
 	fullscreen = DEFAULT_FULLSCREEN
+	reduce_camera_shake = DEFAULT_REDUCE_CAMERA_SHAKE
 	graphics_quality = DEFAULT_GRAPHICS_QUALITY
 	brightness = DEFAULT_BRIGHTNESS
 	player_callsign = DEFAULT_PLAYER_CALLSIGN

@@ -11,6 +11,8 @@ const BATTERY_MAX: float = 100.0
 const BATTERY_DRAIN_RATE: float = 2.6
 const BATTERY_CHARGE_RATE: float = 10.0
 const FLICKER_THRESHOLD: float = 25.0
+const SLAP_PROMPT_THRESHOLD: float = 30.0
+const MIN_FLICKER_INTENSITY: float = 0.35
 const OVERCHARGE_MIN_BATTERY: float = 25.0
 const OVERCHARGE_BATTERY_COST: float = 35.0
 const OVERCHARGE_FLASH_DURATION: float = 0.35
@@ -402,11 +404,11 @@ func _update_light_visuals(delta: float) -> void:
 			sin(_flicker_time * 19.0) * 0.45 + sin(_flicker_time * 7.3) * 0.35 + sin(_flicker_time * 31.0) * 0.20
 		)
 		if wave < -0.35:
-			flicker_mult = 0.08
+			flicker_mult = MIN_FLICKER_INTENSITY
 		elif wave < 0.0:
-			flicker_mult = 0.42
+			flicker_mult = 0.52
 		else:
-			flicker_mult = clampf(0.75 + wave * 0.30, 0.55, 1.0)
+			flicker_mult = clampf(0.75 + wave * 0.25, 0.58, 1.0)
 	elif battery <= FLICKER_THRESHOLD and not is_charging:
 		_flicker_time += delta
 		var wave := sin(_flicker_time * 11.0) * 0.5 + sin(_flicker_time * 4.3) * 0.5
@@ -417,6 +419,7 @@ func _update_light_visuals(delta: float) -> void:
 		var prox_wave := sin(_flicker_time * 27.0) * 0.5 + sin(_flicker_time * 13.7) * 0.5
 		var jitter_amp := _proximity_terror * 0.24
 		flicker_mult *= clampf(1.0 - jitter_amp * (0.5 - 0.5 * prox_wave), 0.65, 1.0)
+	flicker_mult = clampf(flicker_mult, MIN_FLICKER_INTENSITY, 1.0)
 
 	if spot_light:
 		spot_light.light_energy = BASE_SPOT_ENERGY * flicker_mult
@@ -510,7 +513,7 @@ func throw_flashlight(throw_origin: Vector3, throw_dir: Vector3) -> void:
 	angular_velocity = Vector3.ZERO
 	_pending_throw_transform = spawn_xform
 	_pending_throw_impulse = safe_dir * impulse_mag + Vector3.UP * THROW_UP_IMPULSE
-	_pending_throw_torque = Vector3(randf_range(-1.5, 1.5), randf_range(-1.0, 1.0), randf_range(-1.5, 1.5))
+	_pending_throw_torque = Vector3(randf_range(-0.35, 0.35), randf_range(-0.5, 0.5), randf_range(-0.25, 0.25))
 	_update_charge_hum_audio()
 	state_changed.emit(is_held, is_on, battery, is_charging)
 
@@ -614,7 +617,7 @@ func needs_slap_warning() -> bool:
 		return true
 	if is_glitched and battery > 0.0:
 		return true
-	if battery <= FLICKER_THRESHOLD and _stabilize_timer <= 0.0 and battery > 0.0:
+	if battery < SLAP_PROMPT_THRESHOLD and _stabilize_timer <= 0.0 and battery > 0.0:
 		return true
 	if battery <= 0.0 and _emergency_boosts_used < SLAP_MAX_EMERGENCY_BOOSTS:
 		return true
@@ -655,26 +658,32 @@ func is_point_in_beam(target_pos: Vector3, exclude_rids: Array = []) -> bool:
 		return false
 
 	var origin := spot_light.global_position
-	var to_target := target_pos - origin
-	var dist := to_target.length()
-	if dist > BEAM_MAX_RANGE or dist < 0.01:
-		return false
-
 	var forward := -spot_light.global_transform.basis.z.normalized()
-	var angle_deg := rad_to_deg(acos(clampf(forward.dot(to_target / dist), -1.0, 1.0)))
-	if angle_deg > spot_light.spot_angle:
-		return false
-
 	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(origin, target_pos)
-	query.collision_mask = 2
-	query.collide_with_areas = false
 	var excludes: Array[RID] = [get_rid()]
 	for rid in exclude_rids:
 		if rid is RID:
 			excludes.append(rid)
-	query.exclude = excludes
-	return space.intersect_ray(query).is_empty()
+
+	var test_points: Array[Vector3] = [target_pos]
+	if not is_held:
+		test_points.append(target_pos - Vector3(0.0, 0.7, 0.0))
+
+	for pt in test_points:
+		var to_target := pt - origin
+		var dist := to_target.length()
+		if dist > BEAM_MAX_RANGE or dist < 0.01:
+			continue
+		var angle_deg := rad_to_deg(acos(clampf(forward.dot(to_target / dist), -1.0, 1.0)))
+		if angle_deg > spot_light.spot_angle:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(origin, pt)
+		query.collision_mask = 2
+		query.collide_with_areas = false
+		query.exclude = excludes
+		if space.intersect_ray(query).is_empty():
+			return true
+	return false
 
 
 func _get_holder_player() -> Character:
