@@ -178,13 +178,13 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
 theme_override_font_sizes/font_size = 15
-text = "[M] / [Tab]"
+text = "[M]"
 
 [node name="D_Map" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Denah Sektor B-04 / Dossier B-04"
+text = "Denah Sektor B-04 & Catatan Ditemukan"
 autowrap_mode = 3
 
 [node name="K_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]

@@ -56,6 +56,24 @@ func _cache_emergency_lights() -> void:
 	_light_b05_1 = get_node_or_null("Lighting/B05EmergencyLight1") as OmniLight3D
 	_light_b05_2 = get_node_or_null("Lighting/B05EmergencyLight2") as OmniLight3D
 	_light_b05_3 = get_node_or_null("Lighting/B05EmergencyLight3") as OmniLight3D
+	var corridor_dim_names: Array[String] = [
+		"HubWestLight",
+		"HubEastLight",
+		"SpineLightSouth",
+		"SpineLightNorth",
+		"ServisLight",
+		"GudangLight1",
+		"GudangLight2",
+		"ArsipLight1",
+		"ArsipLight2",
+		"DeconLight1",
+		"DeconLight2",
+	]
+	for dname in corridor_dim_names:
+		var dlight := get_node_or_null("Lighting/" + dname) as OmniLight3D
+		if dlight != null:
+			dlight.light_energy *= 0.78
+
 	_base_energies.clear()
 	for pair in [
 		["SpineLightSouth", _light_spine_s],
@@ -147,10 +165,40 @@ func _process(delta: float) -> void:
 	_tick_flicker(_light_b05_1, "B05EmergencyLight1", 4.6, 0.2, 0.35)
 	_tick_flicker(_light_b05_2, "B05EmergencyLight2", 3.4, 1.4, 0.28)
 	_tick_flicker(_light_b05_3, "B05EmergencyLight3", 5.8, 2.1, 0.38)
+	_apply_stalker_proximity_flicker()
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
 	if _led_red_mat:
 		_led_red_mat.emission_energy_multiplier = 0.65 + 0.85 * (0.5 + 0.5 * sin(_flicker_time * 4.2 + 1.1))
+
+
+func _apply_stalker_proximity_flicker() -> void:
+	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as Node3D
+	var stalker_active := stalker != null and not bool(stalker.get("is_dormant"))
+	var spos := stalker.global_position if stalker_active else Vector3.ZERO
+	for light_node in _evac_lights:
+		if light_node == null:
+			continue
+		var lname := light_node.name
+		if _surged_lights.has(lname):
+			continue
+		if not stalker_active:
+			if not _evacuation_lighting and not _base_energies.has(lname):
+				light_node.light_energy = float(_evac_orig_energies.get(lname, light_node.light_energy))
+			continue
+		var dist := light_node.global_position.distance_to(spos)
+		if dist < 9.0:
+			var prox := clampf((9.0 - dist) / 9.0, 0.0, 1.0)
+			var wave := 0.5 + 0.5 * sin(_flicker_time * 23.0 + dist * 3.1)
+			var glitch := 0.12 if (fmod(_flicker_time * 13.0 + dist, 1.0) < 0.22 * prox) else 1.0
+			var base_e := (
+				light_node.light_energy
+				if (_evacuation_lighting or _base_energies.has(lname))
+				else float(_evac_orig_energies.get(lname, light_node.light_energy))
+			)
+			light_node.light_energy = base_e * lerpf(1.0, (0.35 + 0.65 * wave) * glitch, prox)
+		elif not _evacuation_lighting and not _base_energies.has(lname):
+			light_node.light_energy = float(_evac_orig_energies.get(lname, light_node.light_energy))
 
 
 func _tick_flicker(light: OmniLight3D, lname: String, freq: float, phase: float, amp: float) -> void:

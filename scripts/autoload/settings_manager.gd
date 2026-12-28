@@ -11,14 +11,21 @@ signal profile_changed
 enum GraphicsQuality { HIGH = 0, MEDIUM = 1, LOW = 2 }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
-const CONFIG_VERSION: int = 2
+const CONFIG_VERSION: int = 3
 
-const DEFAULT_MASTER_VOLUME: float = 0.85
-const DEFAULT_BGM_VOLUME: float = 0.70
-const DEFAULT_SFX_VOLUME: float = 0.85
+const DEFAULT_MASTER_VOLUME: float = 1.0
+const DEFAULT_BGM_VOLUME: float = 1.0
+const DEFAULT_SFX_VOLUME: float = 1.0
 const MIN_SENSITIVITY: float = 0.001
 const MAX_SENSITIVITY: float = 0.012
 const DEFAULT_SENSITIVITY: float = 0.004
+const SENSITIVITY_PRESET_LABELS: Array[String] = [
+	"Rendah (0.6x)",
+	"Sedang (1.0x)",
+	"Tinggi (1.5x)",
+	"Sangat Tinggi (2.0x)",
+]
+const SENSITIVITY_PRESET_VALUES: Array[float] = [0.0024, 0.004, 0.006, 0.008]
 const DEFAULT_PSX_SHADER_ENABLED: bool = true
 const DEFAULT_FULLSCREEN: bool = false
 const DEFAULT_REDUCE_CAMERA_SHAKE: bool = false
@@ -140,8 +147,17 @@ func load_settings() -> void:
 		int(cfg.get_value("profile", "division_id", DEFAULT_DIVISION_ID)), 0, DIVISION_NAMES.size() - 1
 	)
 	var cfg_version := int(cfg.get_value("meta", "config_version", 1))
-	if cfg_version < CONFIG_VERSION:
+	var needs_save := false
+	if cfg_version < 2:
 		brightness = DEFAULT_BRIGHTNESS
+		needs_save = true
+	if cfg_version < 3:
+		master_volume = DEFAULT_MASTER_VOLUME
+		bgm_volume = DEFAULT_BGM_VOLUME
+		sfx_volume = DEFAULT_SFX_VOLUME
+		mouse_sensitivity = SENSITIVITY_PRESET_VALUES[get_sensitivity_preset_index()]
+		needs_save = true
+	if needs_save:
 		save_settings()
 
 
@@ -208,6 +224,22 @@ func set_mouse_sensitivity(value: float, auto_save: bool = true) -> void:
 	if auto_save:
 		save_settings()
 	settings_changed.emit()
+
+
+func get_sensitivity_preset_index() -> int:
+	var best_idx: int = 0
+	var best_diff: float = INF
+	for i in range(SENSITIVITY_PRESET_VALUES.size()):
+		var diff := absf(mouse_sensitivity - SENSITIVITY_PRESET_VALUES[i])
+		if diff < best_diff:
+			best_diff = diff
+			best_idx = i
+	return best_idx
+
+
+func set_mouse_sensitivity_preset(index: int, auto_save: bool = true) -> void:
+	var idx := clampi(index, 0, SENSITIVITY_PRESET_VALUES.size() - 1)
+	set_mouse_sensitivity(SENSITIVITY_PRESET_VALUES[idx], auto_save)
 
 
 func set_psx_shader_enabled(enabled: bool, auto_save: bool = true) -> void:

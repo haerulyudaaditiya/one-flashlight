@@ -11,14 +11,16 @@ enum AIState {
 	ATTACK_WINDUP,
 }
 
-const SPEED_PATROL: float = 2.6
-const SPEED_INVESTIGATE: float = 4.0
+const SPEED_PATROL: float = 2.1
+const SPEED_INVESTIGATE: float = 3.5
 const SPEED_CHASE: float = 5.2
 const SPEED_RETREAT: float = 6.2
-const ATTACK_WINDUP_RANGE: float = 2.2
-const ATTACK_WINDUP_DURATION: float = 0.42
-const ATTACK_HIT_RANGE: float = 2.45
-const ATTACK_WHIFF_RECOVERY: float = 0.60
+const ATTACK_WINDUP_RANGE: float = 2.4
+const ATTACK_WINDUP_DURATION: float = 0.38
+const ATTACK_LUNGE_DURATION: float = 0.22
+const ATTACK_LUNGE_SPEED: float = 9.5
+const ATTACK_HIT_RANGE: float = 2.35
+const ATTACK_WHIFF_RECOVERY: float = 0.55
 const HIT1_STAGGER_DURATION: float = 2.5
 
 const BEAM_EXPOSURE_TRIGGER: float = 0.65
@@ -35,8 +37,8 @@ const DOOR_BREACH_DURATION_PATROL: float = 0.85
 const DOOR_BREACH_BANG_INTERVAL: float = 0.62
 const DOOR_DETECT_RADIUS: float = 2.25
 
-const DETECT_RANGE_DARK: float = 10.0
-const DETECT_RANGE_LIT: float = 16.0
+const DETECT_RANGE_DARK: float = 6.5
+const DETECT_RANGE_LIT: float = 15.5
 const CHASE_GIVEUP_RANGE: float = 19.0
 const CHASE_LOST_LOS_TIMEOUT: float = 2.5
 const FLASHLIGHT_NEAR_PLAYER_RADIUS: float = 4.5
@@ -52,6 +54,7 @@ const FOOTSTEP_INTERVAL_FAST: float = 0.42
 const FOOTSTEP_INTERVAL_SLOW: float = 0.82
 const FOOTSTEP_MAX_DISTANCE: float = 22.0
 const FOOTSTEP_VOLUME_DB: float = 1.5
+const FOOTSTEP_SHAKE_RANGE: float = 10.0
 const BREAKER_WAKE_MIN_DIST: float = 14.0
 
 const SUBJEK_PBR_MAT: StandardMaterial3D = preload("res://assets/characters/enemies/subjek_09/subjek_09_pbr.tres")
@@ -72,6 +75,11 @@ var _scripted_anim_name: StringName = &"walk"
 var _windup_timer: float = 0.0
 var _windup_recovery_timer: float = 0.0
 var _windup_resolved: bool = false
+var _lunge_phase: int = 0
+var _lunge_timer: float = 0.0
+var _lunge_dir: Vector3 = Vector3.FORWARD
+var _eye_glint_root: Node3D = null
+var _eye_glint_mat: StandardMaterial3D = null
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed_multiplier: float = 1.0
@@ -173,6 +181,27 @@ func _setup_subjek09_rig() -> void:
 			_head_bone_marker.name = "HeadBoneMarker"
 			attach.add_child(_head_bone_marker)
 
+	if model_root != null and model_root.get_node_or_null("EyeGlintRoot") == null:
+		_eye_glint_root = Node3D.new()
+		_eye_glint_root.name = "EyeGlintRoot"
+		model_root.add_child(_eye_glint_root)
+		_eye_glint_mat = StandardMaterial3D.new()
+		_eye_glint_mat.albedo_color = Color(1.0, 0.90, 0.75, 1.0)
+		_eye_glint_mat.emission_enabled = true
+		_eye_glint_mat.emission = Color(1.0, 0.82, 0.62, 1.0)
+		_eye_glint_mat.emission_energy_multiplier = 2.4
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.015
+		eye_mesh.height = 0.03
+		for pair in [["LeftEyeGlint", -0.042], ["RightEyeGlint", 0.042]]:
+			var eye := MeshInstance3D.new()
+			eye.name = str(pair[0])
+			eye.mesh = eye_mesh
+			eye.material_override = _eye_glint_mat
+			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			eye.position = Vector3(float(pair[1]), 0.02, -0.105)
+			_eye_glint_root.add_child(eye)
+
 
 func _collect_rig_nodes(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -225,6 +254,9 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dorm
 	_windup_timer = 0.0
 	_windup_recovery_timer = 0.0
 	_windup_resolved = false
+	_lunge_phase = 0
+	_lunge_timer = 0.0
+	_lunge_dir = Vector3.FORWARD
 	_retreat_duration = RETREAT_DURATION
 	_footstep_timer = 0.0
 	footstep_sounds_played = 0
@@ -309,6 +341,9 @@ func change_state(new_state: int) -> void:
 			_windup_timer = 0.0
 			_windup_recovery_timer = 0.0
 			_windup_resolved = false
+			_lunge_phase = 0
+			_lunge_timer = 0.0
+			_lunge_dir = -global_transform.basis.z.normalized()
 			_play_stalker_anim(&"attack", 0.10, 1.0, true)
 			if AudioManager != null:
 				AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 22.0, 0.06, 0.5)
@@ -467,6 +502,13 @@ func _tick_footstep_audio(delta: float) -> void:
 			AudioManager.play_sfx_3d(
 				&"sfx_footstep_heavy", global_position, FOOTSTEP_MAX_DISTANCE, 0.05, FOOTSTEP_VOLUME_DB, 0.73
 			)
+		var local_p := _get_local_player()
+		if local_p != null and not local_p.is_downed:
+			var d := global_position.distance_to(local_p.global_position)
+			if d < FOOTSTEP_SHAKE_RANGE:
+				local_p.add_camera_trauma(
+					0.06 + clampf((FOOTSTEP_SHAKE_RANGE - d) / FOOTSTEP_SHAKE_RANGE, 0.0, 1.0) * 0.14
+				)
 
 
 func force_retreat_from(source_pos: Vector3, duration: float = 3.5) -> void:
@@ -837,14 +879,16 @@ func _steer_toward_nav(speed: float, delta: float) -> void:
 
 
 func _tick_attack_windup(delta: float) -> void:
-	velocity.x = 0.0
-	velocity.z = 0.0
 	var target := _get_local_player()
 	var round_mgr := _get_round_manager()
 	if target == null or target.is_downed:
+		velocity.x = 0.0
+		velocity.z = 0.0
 		change_state(AIState.PATROL)
 		return
 	if round_mgr != null and round_mgr.is_position_in_safe_zone(target.global_position):
+		velocity.x = 0.0
+		velocity.z = 0.0
 		change_state(AIState.PATROL)
 		return
 
@@ -852,23 +896,39 @@ func _tick_attack_windup(delta: float) -> void:
 		target.global_position.x - global_position.x, 0.0, target.global_position.z - global_position.z
 	)
 	if to_target.length_squared() > 0.001:
+		if _lunge_phase == 0:
+			_lunge_dir = to_target.normalized()
 		rotation.y = lerp_angle(rotation.y, atan2(-to_target.x, -to_target.z), minf(1.0, delta * TURN_SPEED))
 
-	if not _windup_resolved:
+	if _lunge_phase == 0:
+		velocity.x = 0.0
+		velocity.z = 0.0
 		_windup_timer += delta
 		if _windup_timer >= ATTACK_WINDUP_DURATION:
+			_lunge_phase = 1
+			_lunge_timer = 0.0
+			_play_stalker_anim(&"attack", 0.08, 1.35, true)
+	elif _lunge_phase == 1:
+		_lunge_timer += delta
+		velocity.x = _lunge_dir.x * ATTACK_LUNGE_SPEED
+		velocity.z = _lunge_dir.z * ATTACK_LUNGE_SPEED
+		var in_hit_range := global_position.distance_to(target.global_position) <= ATTACK_HIT_RANGE
+		if (
+			in_hit_range
+			and not target.is_invulnerable()
+			and not _is_player_hidden_safely(target)
+			and _has_line_of_sight(target)
+		):
 			_windup_resolved = true
-			var in_hit_range := global_position.distance_to(target.global_position) <= ATTACK_HIT_RANGE
-			if (
-				in_hit_range
-				and not target.is_invulnerable()
-				and not _is_player_hidden_safely(target)
-				and _has_line_of_sight(target)
-			):
-				_execute_melee_hit(target)
-			else:
-				_windup_recovery_timer = ATTACK_WHIFF_RECOVERY
+			_execute_melee_hit(target)
+			return
+		if _lunge_timer >= ATTACK_LUNGE_DURATION:
+			_lunge_phase = 2
+			_windup_resolved = true
+			_windup_recovery_timer = ATTACK_WHIFF_RECOVERY
 	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
 		_windup_recovery_timer -= delta
 		if _windup_recovery_timer <= 0.0:
 			change_state(AIState.CHASE)
@@ -1170,6 +1230,15 @@ func _apply_visuals(delta: float) -> void:
 	var blend := 1.0 if delta <= 0.0 else minf(1.0, delta * 10.0)
 	if model_root:
 		model_root.position = model_root.position.lerp(target_root_pos, blend)
+	if _eye_glint_root != null:
+		_eye_glint_root.global_position = get_head_global_position()
+	if _eye_glint_mat != null:
+		if current_state == AIState.STUNNED_SHY:
+			_eye_glint_mat.emission_energy_multiplier = 0.25
+		elif current_state == AIState.CHASE or current_state == AIState.ATTACK_WINDUP:
+			_eye_glint_mat.emission_energy_multiplier = 3.4
+		else:
+			_eye_glint_mat.emission_energy_multiplier = 2.2
 
 
 func _horizontal_distance(a: Vector3, b: Vector3) -> float:

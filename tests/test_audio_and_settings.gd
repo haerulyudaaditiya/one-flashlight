@@ -64,9 +64,16 @@ func _check_settings_defaults() -> void:
 	var master_vol := float(c.get("DEFAULT_MASTER_VOLUME", -1.0))
 	var bgm_vol := float(c.get("DEFAULT_BGM_VOLUME", -1.0))
 	var sfx_vol := float(c.get("DEFAULT_SFX_VOLUME", -1.0))
-	_expect(master_vol >= 0.0 and master_vol <= 1.0, "DEFAULT_MASTER_VOLUME in [0, 1]")
-	_expect(bgm_vol >= 0.0 and bgm_vol <= 1.0, "DEFAULT_BGM_VOLUME in [0, 1]")
-	_expect(sfx_vol >= 0.0 and sfx_vol <= 1.0, "DEFAULT_SFX_VOLUME in [0, 1]")
+	_expect(is_equal_approx(master_vol, 1.0), "DEFAULT_MASTER_VOLUME == 1.0")
+	_expect(is_equal_approx(bgm_vol, 1.0), "DEFAULT_BGM_VOLUME == 1.0")
+	_expect(is_equal_approx(sfx_vol, 1.0), "DEFAULT_SFX_VOLUME == 1.0")
+
+	var cfg_ver := int(c.get("CONFIG_VERSION", 0))
+	_expect(cfg_ver >= 3, "CONFIG_VERSION >= 3")
+
+	var sens_labels: Array = c.get("SENSITIVITY_PRESET_LABELS", [])
+	var sens_values: Array = c.get("SENSITIVITY_PRESET_VALUES", [])
+	_expect(sens_labels.size() == 4 and sens_values.size() == 4, "4 sensitivity presets defined")
 
 	var min_sens := float(c.get("MIN_SENSITIVITY", 0.0))
 	var def_sens := float(c.get("DEFAULT_SENSITIVITY", 0.0))

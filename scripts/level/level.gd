@@ -10,6 +10,7 @@ const LIFT_STAGE_B_TIMEOUT: float = 8.0
 var _is_in_session: bool = false
 var _proximity_terror: float = 0.0
 var _heartbeat_timer: float = 0.0
+var _breath_timer: float = 0.0
 var _jumpscare_active: bool = false
 var _jumpscare_timer: float = 0.0
 var _pending_gameover_data: Dictionary = {}
@@ -24,8 +25,13 @@ var _dossier_from_pause: bool = false
 var _flashlight_claimed_this_shift: bool = false
 var _hook_30s_triggered: bool = false
 var _security_ambush_triggered: bool = false
+var _first_encounter_triggered: bool = false
 var _b05_chase_triggered: bool = false
 var _escape_ending_started: bool = false
+var _intro_from_xform: Transform3D = Transform3D.IDENTITY
+var _intro_from_fov: float = 0.0
+var _has_intro_from_cam: bool = false
+var _menu_fade_tween: Tween = null
 var _scripted_scare_tween: Tween = null
 
 @onready var players_container: Node3D = $PlayersContainer
@@ -181,8 +187,8 @@ func _process(delta: float) -> void:
 			and stalker.current_state != ShyStalker.AIState.RETREAT
 		):
 			var dist := local_player.global_position.distance_to(stalker.global_position)
-			if dist < 12.0:
-				target_terror = clampf((12.0 - dist) / 9.5, 0.0, 1.0)
+			if dist < 16.0:
+				target_terror = clampf((16.0 - dist) / 13.5, 0.0, 1.0)
 				if stalker.current_state == ShyStalker.AIState.CHASE:
 					target_terror = clampf(target_terror * 1.35, 0.0, 1.0)
 	var terror_rate := 4.5 if target_terror > _proximity_terror else 2.5
@@ -215,10 +221,27 @@ func _process(delta: float) -> void:
 	):
 		_heartbeat_timer -= delta
 		if _heartbeat_timer <= 0.0:
-			AudioManager.play_sfx_2d(&"sfx_heartbeat", 0.03, lerpf(-16.0, -3.5, hb_intensity), 1.0)
-			_heartbeat_timer = lerpf(0.95, 0.38, hb_intensity)
+			AudioManager.play_sfx_2d(&"sfx_heartbeat", 0.03, lerpf(-18.0, -1.5, hb_intensity), 1.0)
+			_heartbeat_timer = lerpf(1.05, 0.34, hb_intensity)
 	else:
 		_heartbeat_timer = 0.0
+
+	if (
+		in_game
+		and local_player != null
+		and local_player.solo_injured
+		and round_manager != null
+		and round_manager.round_state == RoundManager.RoundState.PLAYING
+		and not _jumpscare_active
+		and DisplayServer.get_name() != "headless"
+		and AudioManager != null
+	):
+		_breath_timer -= delta
+		if _breath_timer <= 0.0:
+			AudioManager.play_sfx_2d(&"sfx_player_breath", 0.05, -8.0, 1.0)
+			_breath_timer = randf_range(1.35, 1.85)
+	else:
+		_breath_timer = 0.0
 
 	if game_hud:
 		game_hud.visible = in_game
@@ -346,10 +369,30 @@ func _process(delta: float) -> void:
 
 func start_single_player_game() -> void:
 	_is_in_session = true
+	if menu_camera != null:
+		_intro_from_xform = menu_camera.global_transform
+		_intro_from_fov = menu_camera.fov
+		_has_intro_from_cam = true
+	else:
+		_has_intro_from_cam = false
 	_ensure_player_spawned()
 	_ensure_flashlight_spawned()
+	if _menu_fade_tween != null and _menu_fade_tween.is_valid():
+		_menu_fade_tween.kill()
+		_menu_fade_tween = null
+	if DisplayServer.get_name() == "headless":
+		main_menu.hide_menu()
+	else:
+		main_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_menu_fade_tween = create_tween()
+		_menu_fade_tween.tween_property(main_menu, "modulate:a", 0.0, 0.4).set_ease(Tween.EASE_OUT)
+		_menu_fade_tween.tween_callback(
+			func() -> void:
+				main_menu.hide_menu()
+				main_menu.modulate.a = 1.0
+				main_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+		)
 	round_manager.start_new_round()
-	main_menu.hide_menu()
 	if AudioManager != null:
 		AudioManager.play_bgm(&"bgm_facility", 0.8)
 	_update_mouse_mode()
@@ -392,8 +435,14 @@ func _ensure_flashlight_spawned() -> void:
 
 
 func _reset_session_ui() -> void:
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	_is_in_session = false
+	if _menu_fade_tween != null and _menu_fade_tween.is_valid():
+		_menu_fade_tween.kill()
+		_menu_fade_tween = null
+	main_menu.modulate.a = 1.0
+	main_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	for child in players_container.get_children():
 		players_container.remove_child(child)
 		child.queue_free()
@@ -431,8 +480,11 @@ func _reset_session_ui() -> void:
 	_abort_scripted_scares()
 	_hook_30s_triggered = false
 	_security_ambush_triggered = false
+	_first_encounter_triggered = false
 	_b05_chase_triggered = false
 	_escape_ending_started = false
+	_has_intro_from_cam = false
+	_breath_timer = 0.0
 	_dossier_from_pause = false
 	_flashlight_claimed_this_shift = false
 	var fm_reset := get_node_or_null("Environment/FacilityMap")
@@ -521,20 +573,11 @@ func _input(event: InputEvent) -> void:
 	if is_gameplay_input_blocked():
 		return
 
-	if (
-		event is InputEventKey
-		and (event as InputEventKey).pressed
-		and not (event as InputEventKey).echo
-		and (event as InputEventKey).keycode == KEY_TAB
-	):
-		if _is_in_session and not main_menu.is_menu_visible():
-			open_dossier_modal(false)
-			get_viewport().set_input_as_handled()
-			return
-
 	if event.is_action_pressed("toggle_map"):
 		if _is_in_session and not main_menu.is_menu_visible():
 			if game_hud != null:
+				if round_manager != null:
+					game_hud.update_map_notes(round_manager.get_dossier_entries())
 				game_hud.toggle_facility_map()
 			get_viewport().set_input_as_handled()
 
@@ -614,8 +657,11 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 				_abort_scripted_scares()
 				_hook_30s_triggered = false
 				_security_ambush_triggered = false
+				_first_encounter_triggered = false
 				_b05_chase_triggered = false
 				_escape_ending_started = false
+				if round_manager != null:
+					game_hud.update_map_notes(round_manager.get_dossier_entries())
 				start_elevator_descent_intro(false)
 		else:
 			_was_in_playing_round = false
@@ -684,6 +730,9 @@ func _on_end_main_menu_pressed() -> void:
 func _on_damage_flash_requested() -> void:
 	if game_hud != null:
 		game_hud.trigger_damage_flash()
+	if DisplayServer.get_name() != "headless":
+		Engine.time_scale = 0.12
+		get_tree().create_timer(0.05, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
 
 
 func open_lore_note(note: LoreNote) -> void:
@@ -746,8 +795,11 @@ func _on_dossier_closed() -> void:
 
 
 func _on_lore_state_changed(_collected_count: int, _total_count: int) -> void:
-	if game_hud != null and game_hud.is_dossier_open() and round_manager != null:
-		game_hud.refresh_dossier(round_manager.get_dossier_entries())
+	if game_hud != null and round_manager != null:
+		var entries := round_manager.get_dossier_entries()
+		game_hud.update_map_notes(entries)
+		if game_hud.is_dossier_open():
+			game_hud.refresh_dossier(entries)
 
 
 func _is_cutscene_playing() -> bool:
@@ -842,6 +894,47 @@ func _check_scripted_scares(local_player: Character) -> void:
 		stalker.global_position = Vector3(0.0, 0.1, 10.5)
 		stalker.speed_multiplier = RoundManager.EVAC_STALKER_SPEED_MULT
 		stalker.change_state(ShyStalker.AIState.CHASE)
+		return
+
+	if (
+		not _first_encounter_triggered
+		and not _is_cutscene_playing()
+		and not _jumpscare_active
+		and not local_player.is_downed
+		and not local_player.is_hiding
+		and not round_manager.is_position_in_safe_zone(ppos)
+		and not stalker.is_dormant
+		and not stalker.is_scripted_event
+		and stalker.current_state != ShyStalker.AIState.STUNNED_SHY
+		and stalker.current_state != ShyStalker.AIState.RETREAT
+	):
+		var cam := local_player.get_camera()
+		var head_pos := stalker.get_head_global_position()
+		var dist := ppos.distance_to(stalker.global_position)
+		if cam != null and dist < 14.0:
+			var cam_fwd := -cam.global_transform.basis.z.normalized()
+			var dir_to_head := (head_pos - cam.global_position).normalized()
+			if cam_fwd.dot(dir_to_head) > 0.55:
+				var space := get_world_3d().direct_space_state
+				var ray_q := PhysicsRayQueryParameters3D.create(cam.global_position, head_pos)
+				ray_q.collision_mask = 2
+				ray_q.collide_with_areas = false
+				ray_q.exclude = [local_player.get_rid(), stalker.get_rid()]
+				if space != null and space.intersect_ray(ray_q).is_empty():
+					_first_encounter_triggered = true
+					if cutscene_director != null:
+						cutscene_director.play_first_encounter_cutscene(
+							stalker,
+							local_player,
+							func() -> void:
+								var lp := _get_local_player()
+								if lp != null and lp.get_camera() != null:
+									lp.get_camera().current = true
+								if is_instance_valid(stalker):
+									stalker.set_scripted_event(false)
+									stalker.change_state(ShyStalker.AIState.CHASE)
+								_update_mouse_mode()
+						)
 
 
 func play_breaker_cutscene(wake_origin: Vector3, dispatch_msg: String) -> void:
@@ -917,7 +1010,9 @@ func start_elevator_descent_intro(force_run: bool = false) -> void:
 	if game_hud != null:
 		game_hud.hide_cold_open(false)
 	if cutscene_director != null:
-		cutscene_director.play_intro_cutscene(stalker, fm, _on_intro_cutscene_finished)
+		var use_fov := _intro_from_fov if _has_intro_from_cam else 0.0
+		_has_intro_from_cam = false
+		cutscene_director.play_intro_cutscene(stalker, fm, _on_intro_cutscene_finished, _intro_from_xform, use_fov)
 	else:
 		_on_intro_cutscene_finished()
 
@@ -1035,6 +1130,7 @@ func _activate_menu_camera() -> void:
 
 
 func _show_pause_menu() -> void:
+	Engine.time_scale = 1.0
 	get_tree().paused = true
 	if game_hud != null:
 		game_hud.visible = false
