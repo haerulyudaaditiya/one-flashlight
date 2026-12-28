@@ -14,7 +14,7 @@ uniform float vhs_strength : hint_range(0.0, 0.5) = 0.0;
 uniform bool film_grain_enabled = true;
 uniform float grain_strength : hint_range(0.0, 0.25) = 0.042;
 uniform float chromatic_aberration : hint_range(0.0, 0.01) = 0.0018;
-uniform float vignette_strength : hint_range(0.0, 1.0) = 0.34;
+uniform float vignette_strength : hint_range(0.0, 1.0) = 0.18;
 uniform float terror_intensity : hint_range(0.0, 1.0) = 0.0;
 
 float bayer4(vec2 frag_xy) {

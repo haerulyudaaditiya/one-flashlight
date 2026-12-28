@@ -88,7 +88,7 @@ text = "ONE FLASHLIGHT"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.77, 0.84, 1)
 theme_override_font_sizes/font_size = 14
-text = "Protokol Salvage Sub-Level B-04 — PT. Karsa Logistik Malam"
+text = "Protokol Salvage Sub-Level B-04 - PT. Karsa Logistik Malam"
 autowrap_mode = 3
 
 [node name="HSeparator" type="HSeparator" parent="Margin/RootMenuPanel/Inner/VBox"]

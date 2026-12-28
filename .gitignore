@@ -39,6 +39,7 @@ builds/
 *.exe
 *.pck
 .claude/
+tmp_refs/
 
 # Secrets & credentials
 .env

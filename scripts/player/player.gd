@@ -3,26 +3,30 @@ extends CharacterBody3D
 
 enum SkinColor { BLUE, YELLOW, GREEN, RED }
 
-const NORMAL_SPEED: float = 6.0
-const SPRINT_SPEED: float = 10.0
+const NORMAL_SPEED: float = 3.6
+const SPRINT_SPEED: float = 6.2
+const GROUND_ACCEL: float = 11.0
+const GROUND_DECEL: float = 14.0
+const AIR_ACCEL: float = 3.5
 const STAMINA_MAX: float = 100.0
 const STAMINA_DRAIN_RATE: float = 26.0
 const STAMINA_REGEN_RATE: float = 16.0
 const STAMINA_REGEN_DELAY: float = 0.9
 const STAMINA_EXHAUSTED_DURATION: float = 2.0
-const JUMP_VELOCITY: float = 7.5
+const JUMP_VELOCITY: float = 4.2
 const FALL_GRAVITY_MULTIPLIER: float = 1.6
 const BASE_NICKNAME_HEIGHT: float = 2.0
 const SERVER_ANIMATION_REQUESTS_PER_SECOND: float = 10.0
 const SERVER_ANIMATION_REQUEST_BURST: float = 6.0
 const ALLOWED_ANIMATION_STATES := {
-	&"Idle": true,
-	&"Run": true,
-	&"Sprint": true,
-	&"Jump": true,
-	&"Fall": true,
+	&"idle": true,
+	&"walk": true,
+	&"run": true,
+	&"crouch_walk": true,
+	&"downed": true,
 }
-const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
+const HAZMAT_PBR_MAT: StandardMaterial3D = preload("res://assets/characters/player/hazmat_crew/hazmat_crew_pbr.tres")
+const HAZMAT_FP_ARM_SCENE: PackedScene = preload("res://assets/characters/player/hazmat_fp_arms.glb")
 
 @export var skin_color: SkinColor = SkinColor.BLUE
 
@@ -33,12 +37,6 @@ const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 @export var _body: Node3D = null
 @export var _spring_arm_offset: SpringArmCharacter = null
 
-@export_category("Skin Colors")
-@export var blue_texture: CompressedTexture2D
-@export var yellow_texture: CompressedTexture2D
-@export var green_texture: CompressedTexture2D
-@export var red_texture: CompressedTexture2D
-
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed_multiplier: float = 1.0
 var can_sprint: bool = true
@@ -47,6 +45,7 @@ var is_exhausted: bool = false
 var is_hiding: bool = false
 var hiding_locker_id: String = ""
 var is_downed: bool = false
+var solo_injured: bool = false
 var carried_loot_name: String = ""
 var carried_loot_value: int = 0
 var carrying_heavy_loot: bool = false
@@ -86,6 +85,9 @@ var suit_color_id: int = 0
 var headgear_id: int = 0
 var division_id: int = 0
 var _headgear_socket: Node3D = null
+var _avatar_meshes: Array[MeshInstance3D] = []
+var _avatar_suit_mat: StandardMaterial3D = null
+var _skeleton: Skeleton3D = null
 var _fp_suit_mat: StandardMaterial3D = null
 var _fp_right_arm: Node3D = null
 var _fp_left_slap_arm: Node3D = null
@@ -93,19 +95,14 @@ var _fp_throw_anim_timer: float = 0.0
 var _fp_arm_sway_time: float = 0.0
 var _fp_arm_tween: Tween = null
 var _fp_slap_tween: Tween = null
-var _fp_right_arm_base_pos: Vector3 = Vector3(0.05, -0.055, 0.09)
-var _fp_right_arm_base_rot: Vector3 = Vector3(-0.14, 0.16, 0.06)
+var _fp_right_arm_base_pos: Vector3 = Vector3(0.035, -0.030, 0.035)
+var _fp_right_arm_base_rot: Vector3 = Vector3(0.14, 0.22, -0.58)
 
 @onready var nickname: Label3D = $PlayerNick/Nickname
 @onready var division_label: Label3D = get_node_or_null("PlayerNick/DivisionLabel") as Label3D
 @onready var interaction_raycast: RayCast3D = $SpringArmOffset/SpringArm3D/Camera3D/InteractionRayCast
 @onready var hand_pivot: Node3D = $SpringArmOffset/SpringArm3D/Camera3D/HandPivot
-
-@onready var _bottom_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/Bottom")
-@onready var _chest_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/Chest")
-@onready var _face_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/Face")
-@onready var _limbs_head_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/LimbsAndHead")
-@onready var _skeleton: Skeleton3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D")
+@onready var _hazmat_rig: Node3D = get_node_or_null("HazmatBody/HazmatRig") as Node3D
 @onready var _first_person_hud: CanvasLayer = $FirstPersonHUD
 
 
@@ -120,10 +117,28 @@ func _enter_tree() -> void:
 	cam.cull_mask = 3 if is_multiplayer_authority() else 1
 
 
+func _collect_rig_nodes(node: Node) -> void:
+	if node is MeshInstance3D:
+		_avatar_meshes.append(node as MeshInstance3D)
+	elif node is Skeleton3D and _skeleton == null:
+		_skeleton = node as Skeleton3D
+	for ch in node.get_children():
+		_collect_rig_nodes(ch)
+
+
 func _ready() -> void:
+	_avatar_meshes.clear()
+	_skeleton = null
+	if _hazmat_rig != null:
+		_collect_rig_nodes(_hazmat_rig)
+	_avatar_suit_mat = HAZMAT_PBR_MAT.duplicate() as StandardMaterial3D
+	for m in _avatar_meshes:
+		m.material_override = _avatar_suit_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
 	_setup_headgear_socket()
 	if is_preview_avatar:
-		_body.play_animation_state(&"Idle")
+		_body.play_animation_state(&"idle")
 		nickname.visible = false
 		if division_label != null:
 			division_label.visible = false
@@ -136,12 +151,16 @@ func _ready() -> void:
 		apply_character_profile(profile_callsign, suit_color_id, headgear_id, division_id)
 		return
 	apply_character_profile(profile_callsign, suit_color_id, headgear_id, division_id)
-	_body.play_animation_state(&"Idle")
+	_body.play_animation_state(&"idle")
 	nickname.visible = true
 	if division_label != null:
 		division_label.visible = true
 	_set_nickname_height(BASE_NICKNAME_HEIGHT)
 	_setup_revive_area()
+	if interaction_raycast != null:
+		interaction_raycast.add_exception(self)
+		if _revive_area != null:
+			interaction_raycast.add_exception(_revive_area)
 	_setup_carry_pivots()
 	if is_multiplayer_authority():
 		_setup_fp_hazmat_arms()
@@ -185,7 +204,7 @@ func _setup_carry_pivots() -> void:
 	if _body != null:
 		_world_carry_pivot = Node3D.new()
 		_world_carry_pivot.name = "WorldCarryPivot"
-		_world_carry_pivot.position = Vector3(0.0, 1.05, -0.45)
+		_world_carry_pivot.position = Vector3(0.0, 1.05, 0.45)
 		_body.add_child(_world_carry_pivot)
 		_world_carry_model_root = Node3D.new()
 		_world_carry_model_root.name = "WorldCarryModelRoot"
@@ -224,10 +243,9 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 	if not is_multiplayer_authority():
 		return
 	_body.visible = true
-	_bottom_mesh.visible = not first_person
-	_chest_mesh.visible = not first_person
-	_face_mesh.visible = not first_person
-	_limbs_head_mesh.visible = not first_person
+	for m in _avatar_meshes:
+		if m != null:
+			m.visible = not first_person
 	nickname.visible = not first_person
 	if division_label != null:
 		division_label.visible = not first_person
@@ -237,10 +255,9 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 		if strip != null:
 			strip.visible = not first_person
 	_first_person_hud.visible = false
-	for bone_name in FIRST_PERSON_HIDDEN_BONES:
-		var bone_index := _skeleton.find_bone(bone_name)
-		if bone_index >= 0:
-			_skeleton.set_bone_pose_scale(bone_index, Vector3.ZERO if first_person else Vector3.ONE)
+	if interaction_raycast != null:
+		var tp_dist: float = _spring_arm_offset.third_person_distance if _spring_arm_offset != null else 5.0
+		interaction_raycast.target_position = Vector3(0.0, 0.0, -2.5) if first_person else Vector3(0.0, 0.0, -(tp_dist + 2.8))
 	_update_carry_visuals()
 
 
@@ -285,12 +302,11 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP_VELOCITY
-			_request_animation(&"Jump", true)
 	else:
 		_apply_gravity(delta)
 
 	_update_stamina(delta)
-	_move()
+	_move(delta)
 	var collided := move_and_slide()
 	if collided:
 		_push_collided_items()
@@ -430,7 +446,7 @@ func _process(delta: float) -> void:
 		if delta > 0.0001:
 			var r_speed := Vector2(disp.x, disp.z).length() / delta
 			if r_speed > 0.8 and r_speed < 15.0 and not is_downed:
-				var interval := 0.65 if carrying_heavy_loot else (0.33 if r_speed > 7.0 else 0.48)
+				var interval := 0.65 if carrying_heavy_loot else (0.33 if r_speed > 4.6 else 0.48)
 				_remote_step_timer += delta
 				if _remote_step_timer >= interval:
 					_remote_step_timer = 0.0
@@ -464,12 +480,14 @@ func _freeze() -> void:
 	velocity.x = 0
 	velocity.z = 0
 	_current_speed = 0
-	_request_animation(&"Idle")
+	_request_animation(&"downed" if is_downed else &"idle")
 
 
-func _move() -> void:
+func _move(delta: float, override_input: Vector2 = Vector2.INF) -> void:
 	var input_direction := Vector2.ZERO
-	if is_multiplayer_authority():
+	if override_input != Vector2.INF:
+		input_direction = override_input
+	elif is_multiplayer_authority():
 		input_direction = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 
 	var direction: Vector3 = transform.basis * Vector3(input_direction.x, 0, input_direction.y).normalized()
@@ -477,14 +495,15 @@ func _move() -> void:
 	_is_running()
 	direction = direction.rotated(Vector3.UP, _spring_arm_offset.rotation.y)
 
-	if direction:
-		velocity.x = direction.x * _current_speed
-		velocity.z = direction.z * _current_speed
-		_body.apply_rotation(velocity)
-		return
+	var has_input := direction.length_squared() > 0.001
+	var target_horiz := Vector2(direction.x * _current_speed, direction.z * _current_speed) if has_input else Vector2.ZERO
+	var rate := (GROUND_ACCEL if has_input else GROUND_DECEL) if is_on_floor() else AIR_ACCEL
+	var cur_horiz := Vector2(velocity.x, velocity.z).move_toward(target_horiz, rate * delta)
+	velocity.x = cur_horiz.x
+	velocity.z = cur_horiz.y
 
-	velocity.x = move_toward(velocity.x, 0, _current_speed)
-	velocity.z = move_toward(velocity.z, 0, _current_speed)
+	if has_input:
+		_body.apply_rotation(velocity)
 
 
 func _is_running() -> bool:
@@ -526,7 +545,8 @@ func _recover_stamina(delta: float) -> void:
 	if _stamina_regen_delay_timer > 0.0:
 		_stamina_regen_delay_timer = maxf(0.0, _stamina_regen_delay_timer - delta)
 		return
-	stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN_RATE * delta)
+	var regen_mult := 0.5 if carrying_heavy_loot else 1.0
+	stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN_RATE * regen_mult * delta)
 
 
 func _handle_hiding_input() -> void:
@@ -545,6 +565,10 @@ func _handle_hiding_input() -> void:
 
 func get_interaction_target() -> Object:
 	if interaction_raycast and interaction_raycast.is_colliding():
+		if not _is_local_first_person():
+			var hit_point: Vector3 = interaction_raycast.get_collision_point()
+			if hit_point.distance_to(global_position + Vector3(0.0, 1.0, 0.0)) > 3.2:
+				return null
 		return interaction_raycast.get_collider()
 	return null
 
@@ -610,6 +634,7 @@ func teleport_to_spawn(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	is_downed = false
+	solo_injured = false
 	is_hiding = false
 	hiding_locker_id = ""
 	stamina = STAMINA_MAX
@@ -688,11 +713,24 @@ func sync_hiding_state(locker_id: String, exit_pos: Vector3, cam_anchor: Vector3
 
 
 @rpc("any_peer", "call_local", "reliable")
+func sync_solo_injured(injured: bool) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
+		return
+	var was_injured := solo_injured
+	solo_injured = injured
+	if injured and not was_injured and is_multiplayer_authority():
+		add_camera_trauma(0.55)
+
+
+@rpc("any_peer", "call_local", "reliable")
 func sync_downed_state(downed: bool) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
 		return
 	is_downed = downed
+	if not downed:
+		solo_injured = false
 	if downed:
 		_reviving_target_peer_id = 0
 		revive_target_peer_id = 0
@@ -717,8 +755,10 @@ func _apply_downed_visuals(downed: bool) -> void:
 	if _revive_area != null:
 		_revive_area.set_deferred("monitorable", downed)
 	if _body != null:
-		_body.rotation_degrees = Vector3(-75.0, 0.0, 0.0) if downed else Vector3.ZERO
-		_body.position = Vector3(0.0, 0.25, 0.0) if downed else Vector3.ZERO
+		_body.rotation_degrees.x = 0.0
+		_body.rotation_degrees.z = 0.0
+		_body.position = Vector3.ZERO
+		_body.play_animation_state(&"downed" if downed else &"idle", true)
 	if nickname != null:
 		if _base_nickname.is_empty() and not nickname.text.begins_with("[DOWNED] "):
 			_base_nickname = nickname.text
@@ -750,10 +790,10 @@ func _handle_flashlight_and_interact() -> void:
 			locker.request_toggle_hide.rpc_id(1)
 		elif target is PowerBreaker:
 			(target as PowerBreaker).request_activate.rpc_id(1)
-		elif target is Gremlin:
-			(target as Gremlin).request_shoo.rpc_id(1)
-		elif target is Area3D and (target as Area3D).get_parent() is Gremlin:
-			((target as Area3D).get_parent() as Gremlin).request_shoo.rpc_id(1)
+		elif target is StoryFile and round_mgr != null:
+			round_mgr.request_collect_story_file.rpc_id(1, (target as StoryFile).file_id)
+		elif target is TransmissionTerminal and round_mgr != null:
+			round_mgr.request_start_transmission.rpc_id(1)
 		elif target is LootItem and carried_loot_name.is_empty():
 			(target as LootItem).request_pickup.rpc_id(1)
 		elif target is LoreNote and round_mgr != null:
@@ -764,10 +804,8 @@ func _handle_flashlight_and_interact() -> void:
 			round_mgr.request_collect_lore_note.rpc_id(1, note.note_id)
 		elif target is Node and (target as Node).name == &"LootDepositBox" and round_mgr != null:
 			round_mgr.request_deposit_loot.rpc_id(1)
-		elif target is Node and (target as Node).name == &"UpgradeTerminal":
-			var lvl := get_node_or_null("/root/Level")
-			if lvl != null and lvl.has_method("open_upgrade_shop"):
-				lvl.open_upgrade_shop()
+		elif target is Node and (target as Node).name == &"EmergencyLocker" and round_mgr != null:
+			round_mgr.request_claim_emergency_locker.rpc_id(1)
 		elif target is CctvMonitor:
 			(target as CctvMonitor).request_next_channel.rpc_id(1)
 		elif target is Node and (target as Node).name == &"ExtractButton" and round_mgr != null:
@@ -778,6 +816,9 @@ func _handle_flashlight_and_interact() -> void:
 
 	if is_holder and Input.is_action_just_pressed("slap_flashlight"):
 		flashlight.request_slap.rpc_id(1)
+
+	if is_holder and Input.is_action_just_pressed("overcharge_flashlight"):
+		flashlight.request_overcharge.rpc_id(1)
 
 	if Input.is_action_just_pressed("panic_ping") and round_mgr != null:
 		round_mgr.request_panic_ping.rpc_id(1)
@@ -818,7 +859,7 @@ func _handle_flashlight_and_interact() -> void:
 
 func get_interact_prompt() -> String:
 	if is_downed:
-		return "KAMU TUMBANG — Tunggu rekan menolong [E]"
+		return "KAMU TUMBANG: Tunggu rekan menolong [E]"
 	var flashlight := get_shared_flashlight()
 	if is_hiding:
 		var fl_lit := flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id() and flashlight.is_on and flashlight.battery > 0.0
@@ -844,8 +885,16 @@ func get_interact_prompt() -> String:
 		if brk.is_activated:
 			return "Power Breaker Aktif (Lab B-04 Terbuka)"
 		return "[E] Nyalakan Power Breaker Lab B-04"
-	if target is Gremlin or (target is Area3D and (target as Area3D).get_parent() is Gremlin):
-		return "[E] Usir Gremlin!"
+	if target is StoryFile:
+		return "[E] Ambil %s (+250)" % (target as StoryFile).display_title
+	if target is TransmissionTerminal and round_mgr != null:
+		if round_mgr.transmission_complete:
+			return "Transmisi Bukti Selesai (100%)"
+		if round_mgr.transmission_active:
+			return "Mengunggah Bukti PROYEK B-04... %d%%" % roundi(round_mgr.transmission_progress * 100.0)
+		if round_mgr.evacuation_active:
+			return "[E] Unggah Bukti PROYEK B-04 (15 detik)"
+		return "Terminal Transmisi Offline (Butuh 3 Berkas B-04)"
 	if target is CctvMonitor:
 		return "[E] Ganti Kamera CCTV (%s)" % (target as CctvMonitor).get_channel_name()
 	if target is Area3D and (target as Area3D).name == &"ReviveArea":
@@ -878,14 +927,16 @@ func get_interact_prompt() -> String:
 			if not carried_loot_name.is_empty():
 				return "[E] Setor %s (+%d)" % [carried_loot_name, carried_loot_value]
 			return "Bawa loot ke sini untuk setor"
-		if tname == &"UpgradeTerminal":
-			return "[E] Buka Terminal Upgrade"
+		if tname == &"EmergencyLocker" and round_mgr != null:
+			return "Loker Darurat Kosong" if round_mgr.emergency_locker_claimed else "[E] Ambil Suplai Darurat (2 Flare)"
 		if tname == &"ExtractButton" and round_mgr != null:
-			if round_mgr.current_score < round_mgr.quota_score:
-				return "Kuota belum tercapai (%d / %d)" % [round_mgr.current_score, round_mgr.quota_score]
+			if not round_mgr.can_extract_now():
+				if round_mgr.current_act <= 1:
+					return "Listrik mati. Nyalakan Power Breaker dahulu"
+				return "Kumpulkan Berkas B-04 (%d / 3) untuk evakuasi" % round_mgr.story_files_collected
 			if not round_mgr.are_all_alive_players_in_safe_zone():
 				return "Tunggu semua rekan masuk Safe Elevator"
-			return "[E] EXTRACT (Selesaikan Shift)"
+			return "[E] EXTRACT (Evakuasi Lift)"
 	return ""
 
 
@@ -903,20 +954,6 @@ func _reset_position_after_fall() -> void:
 	velocity = Vector3.ZERO
 
 
-func _get_texture_from_name(color: SkinColor) -> CompressedTexture2D:
-	match color:
-		SkinColor.BLUE:
-			return blue_texture
-		SkinColor.GREEN:
-			return green_texture
-		SkinColor.RED:
-			return red_texture
-		SkinColor.YELLOW:
-			return yellow_texture
-		_:
-			return blue_texture
-
-
 func set_player_skin(skin_name: SkinColor) -> void:
 	skin_color = skin_name
 	var mapped_suit := 0
@@ -926,9 +963,9 @@ func set_player_skin(skin_name: SkinColor) -> void:
 		SkinColor.YELLOW:
 			mapped_suit = 0
 		SkinColor.GREEN:
-			mapped_suit = 4
-		SkinColor.RED:
 			mapped_suit = 2
+		SkinColor.RED:
+			mapped_suit = 1
 	suit_color_id = mapped_suit
 	_apply_suit_visuals(suit_color_id)
 
@@ -943,8 +980,9 @@ func _send_local_profile_to_server() -> void:
 func request_sync_profile(callsign: String, suit_id: int, hg_id: int, div_id: int) -> void:
 	if not multiplayer.is_server() or not _is_owner_request():
 		return
+	var max_suit := (SettingsManager.SUIT_PRESETS.size() - 1) if SettingsManager != null else 3
 	var clean_cs := Network.sanitize_nickname(callsign, "KRU-04")
-	var clean_suit := clampi(suit_id, 0, 5)
+	var clean_suit := clampi(suit_id, 0, max_suit)
 	var clean_hg := clampi(hg_id, 0, 3)
 	var clean_div := clampi(div_id, 0, 3)
 	var peer_id := str(name).to_int()
@@ -974,7 +1012,8 @@ func apply_character_profile(callsign: String, suit_id: int, hg_id: int, div_id:
 		_base_nickname = clean_cs
 		if nickname != null:
 			nickname.text = ("[DOWNED] " + clean_cs) if is_downed else clean_cs
-	suit_color_id = clampi(suit_id, 0, 5)
+	var max_suit := (SettingsManager.SUIT_PRESETS.size() - 1) if SettingsManager != null else 3
+	suit_color_id = clampi(suit_id, 0, max_suit)
 	headgear_id = clampi(hg_id, 0, 3)
 	division_id = clampi(div_id, 0, 3)
 	if division_label != null:
@@ -999,50 +1038,17 @@ func _refresh_profile_visibility() -> void:
 
 
 func _apply_suit_visuals(suit_id: int) -> void:
-	var chest_col := Color(0.68, 0.56, 0.16, 1.0)
+	var tint_col := Color(1.0, 0.98, 0.92, 1.0)
 	var strip_col := Color(0.95, 0.78, 0.22, 1.0)
-	var sleeve_col := Color(0.68, 0.56, 0.16, 1.0)
-	var bottom_col := Color(0.14, 0.13, 0.10, 1.0)
 	if SettingsManager != null:
 		var preset := SettingsManager.get_suit_preset(suit_id)
-		chest_col = preset.get("chest", chest_col)
+		tint_col = preset.get("tint", tint_col)
 		strip_col = preset.get("strip", strip_col)
-		sleeve_col = preset.get("sleeve", sleeve_col)
-		bottom_col = preset.get("bottom", bottom_col)
 
-	var mat_bottom := StandardMaterial3D.new()
-	mat_bottom.albedo_color = bottom_col
-	mat_bottom.roughness = 0.86
-	mat_bottom.metallic = 0.08
-	if _bottom_mesh:
-		_bottom_mesh.set_surface_override_material(0, mat_bottom)
-
-	var mat_chest := StandardMaterial3D.new()
-	mat_chest.albedo_color = chest_col
-	mat_chest.roughness = 0.78
-	mat_chest.metallic = 0.14
-	if _chest_mesh:
-		_chest_mesh.set_surface_override_material(0, mat_chest)
-
-	var mat_limbs := StandardMaterial3D.new()
-	mat_limbs.albedo_color = sleeve_col.darkened(0.28)
-	mat_limbs.roughness = 0.68
-	mat_limbs.metallic = 0.24
-	if _limbs_head_mesh:
-		_limbs_head_mesh.set_surface_override_material(0, mat_limbs)
-
-	var mat_visor := StandardMaterial3D.new()
-	mat_visor.albedo_color = Color(0.95, 0.72, 0.22, 1.0)
-	mat_visor.roughness = 0.20
-	mat_visor.metallic = 0.45
-	mat_visor.emission_enabled = true
-	mat_visor.emission = Color(0.98, 0.72, 0.20, 1.0)
-	mat_visor.emission_energy_multiplier = 1.2
-	if _face_mesh:
-		_face_mesh.set_surface_override_material(0, mat_visor)
-
+	if _avatar_suit_mat != null:
+		_avatar_suit_mat.albedo_color = tint_col
 	if _fp_suit_mat != null:
-		_fp_suit_mat.albedo_color = sleeve_col
+		_fp_suit_mat.albedo_color = tint_col
 
 	_ensure_shoulder_strips(strip_col)
 
@@ -1050,17 +1056,32 @@ func _apply_suit_visuals(suit_id: int) -> void:
 func _setup_headgear_socket() -> void:
 	if _headgear_socket != null:
 		return
-	var head_attach := get_node_or_null("GodotRobot3D/RobotArmature/Skeleton3D/HeadAttach") as Node3D
-	if head_attach != null:
-		_headgear_socket = head_attach.get_node_or_null("HeadgearSocket") as Node3D
-		if _headgear_socket == null:
-			_headgear_socket = Node3D.new()
-			_headgear_socket.name = "HeadgearSocket"
-			head_attach.add_child(_headgear_socket)
-	elif _body != null:
+	if _skeleton != null:
+		var head_idx := -1
+		for i in range(_skeleton.get_bone_count()):
+			var bname := _skeleton.get_bone_name(i)
+			if bname == "mixamorig_Head" or (bname.ends_with("Head") and not ("End" in bname)):
+				head_idx = i
+				break
+		if head_idx >= 0:
+			var attach := _skeleton.get_node_or_null("HeadAttach") as BoneAttachment3D
+			if attach == null:
+				attach = BoneAttachment3D.new()
+				attach.name = "HeadAttach"
+				attach.bone_name = _skeleton.get_bone_name(head_idx)
+				_skeleton.add_child(attach)
+			_headgear_socket = attach.get_node_or_null("HeadgearSocket") as Node3D
+			if _headgear_socket == null:
+				_headgear_socket = Node3D.new()
+				_headgear_socket.name = "HeadgearSocket"
+				# Undo rig 98.889x scale so headgear uses real meters.
+				_headgear_socket.scale = Vector3.ONE * (1.0 / 98.889)
+				attach.add_child(_headgear_socket)
+			return
+	if _body != null:
 		_headgear_socket = Node3D.new()
 		_headgear_socket.name = "HeadgearSocket"
-		_headgear_socket.position = Vector3(0.0, 1.0, 0.0)
+		_headgear_socket.position = Vector3(0.0, 1.56, 0.0)
 		_body.add_child(_headgear_socket)
 
 
@@ -1133,47 +1154,47 @@ func _rebuild_headgear(hg_id: int) -> void:
 
 	match clampi(hg_id, 0, 3):
 		0:
-			# Visor Standar
-			_add_hg_box(Vector3(0.64, 0.20, 0.10), Vector3(0.0, 0.44, 0.35), Vector3(-6, 0, 0), mat_amber_glass, "StandardVisorPlate")
-			_add_hg_box(Vector3(0.08, 0.14, 0.16), Vector3(-0.34, 0.44, 0.28), Vector3.ZERO, mat_dark, "VisorClipL")
-			_add_hg_box(Vector3(0.08, 0.14, 0.16), Vector3(0.34, 0.44, 0.28), Vector3.ZERO, mat_dark, "VisorClipR")
+			# Visor Standar (human ~0.24m head width)
+			_add_hg_box(Vector3(0.20, 0.07, 0.04), Vector3(0.0, 0.13, 0.125), Vector3(-6, 0, 0), mat_amber_glass, "StandardVisorPlate")
+			_add_hg_box(Vector3(0.03, 0.05, 0.06), Vector3(-0.11, 0.13, 0.10), Vector3.ZERO, mat_dark, "VisorClipL")
+			_add_hg_box(Vector3(0.03, 0.05, 0.06), Vector3(0.11, 0.13, 0.10), Vector3.ZERO, mat_dark, "VisorClipR")
 		1:
 			# Helm Proyek
 			var dome := MeshInstance3D.new()
 			dome.name = "HardHatDome"
 			var sm := SphereMesh.new()
-			sm.radius = 0.44
-			sm.height = 0.56
+			sm.radius = 0.155
+			sm.height = 0.20
 			sm.radial_segments = 16
 			sm.rings = 8
 			dome.mesh = sm
 			dome.material_override = mat_yellow
-			dome.position = Vector3(0.0, 0.62, 0.0)
-			dome.scale = Vector3(1.0, 0.85, 1.06)
+			dome.position = Vector3(0.0, 0.21, 0.0)
+			dome.scale = Vector3(1.0, 0.85, 1.08)
 			dome.layers = 1
 			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_headgear_socket.add_child(dome)
-			_add_hg_box(Vector3(0.12, 0.12, 0.72), Vector3(0.0, 0.79, 0.0), Vector3.ZERO, mat_yellow, "HardHatRidge")
-			_add_hg_box(Vector3(0.66, 0.05, 0.30), Vector3(0.0, 0.56, 0.36), Vector3(10, 0, 0), mat_yellow, "HardHatBrim")
-			_add_hg_box(Vector3(0.18, 0.10, 0.10), Vector3(0.0, 0.64, 0.44), Vector3.ZERO, mat_dark, "HardHatLampMount")
+			_add_hg_box(Vector3(0.045, 0.04, 0.24), Vector3(0.0, 0.275, 0.0), Vector3.ZERO, mat_yellow, "HardHatRidge")
+			_add_hg_box(Vector3(0.23, 0.02, 0.11), Vector3(0.0, 0.185, 0.125), Vector3(10, 0, 0), mat_yellow, "HardHatBrim")
+			_add_hg_box(Vector3(0.06, 0.035, 0.04), Vector3(0.0, 0.22, 0.155), Vector3.ZERO, mat_dark, "HardHatLampMount")
 		2:
 			# Masker Gas B-04
-			_add_hg_box(Vector3(0.46, 0.26, 0.24), Vector3(0.0, 0.24, 0.36), Vector3(6, 0, 0), mat_dark, "RespiratorBody")
-			_add_hg_cyl(0.10, 0.20, Vector3(-0.22, 0.19, 0.44), Vector3(90, 0, 26), mat_dark, "FilterL")
-			_add_hg_cyl(0.10, 0.20, Vector3(0.22, 0.19, 0.44), Vector3(90, 0, -26), mat_dark, "FilterR")
-			_add_hg_cyl(0.106, 0.045, Vector3(-0.25, 0.19, 0.50), Vector3(90, 0, 26), mat_yellow, "FilterBandL")
-			_add_hg_cyl(0.106, 0.045, Vector3(0.25, 0.19, 0.50), Vector3(90, 0, -26), mat_yellow, "FilterBandR")
-			_add_hg_cyl(0.095, 0.06, Vector3(-0.14, 0.43, 0.36), Vector3(90, 0, 0), mat_amber_glass, "GasLensL")
-			_add_hg_cyl(0.095, 0.06, Vector3(0.14, 0.43, 0.36), Vector3(90, 0, 0), mat_amber_glass, "GasLensR")
+			_add_hg_box(Vector3(0.15, 0.09, 0.085), Vector3(0.0, 0.075, 0.13), Vector3(6, 0, 0), mat_dark, "RespiratorBody")
+			_add_hg_cyl(0.036, 0.07, Vector3(-0.075, 0.055, 0.155), Vector3(90, 0, 26), mat_dark, "FilterL")
+			_add_hg_cyl(0.036, 0.07, Vector3(0.075, 0.055, 0.155), Vector3(90, 0, -26), mat_dark, "FilterR")
+			_add_hg_cyl(0.038, 0.018, Vector3(-0.085, 0.055, 0.175), Vector3(90, 0, 26), mat_yellow, "FilterBandL")
+			_add_hg_cyl(0.038, 0.018, Vector3(0.085, 0.055, 0.175), Vector3(90, 0, -26), mat_yellow, "FilterBandR")
+			_add_hg_cyl(0.032, 0.022, Vector3(-0.048, 0.135, 0.132), Vector3(90, 0, 0), mat_amber_glass, "GasLensL")
+			_add_hg_cyl(0.032, 0.022, Vector3(0.048, 0.135, 0.132), Vector3(90, 0, 0), mat_amber_glass, "GasLensR")
 		3:
 			# NVG Goggles
-			_add_hg_box(Vector3(0.76, 0.10, 0.72), Vector3(0.0, 0.54, 0.0), Vector3.ZERO, mat_dark, "NvgStrap")
-			_add_hg_box(Vector3(0.32, 0.14, 0.18), Vector3(0.0, 0.54, 0.35), Vector3.ZERO, mat_dark, "NvgMount")
+			_add_hg_box(Vector3(0.24, 0.036, 0.24), Vector3(0.0, 0.165, 0.0), Vector3.ZERO, mat_dark, "NvgStrap")
+			_add_hg_box(Vector3(0.11, 0.048, 0.065), Vector3(0.0, 0.165, 0.12), Vector3.ZERO, mat_dark, "NvgMount")
 			for i in range(4):
-				var ox := -0.21 + float(i) * 0.14
-				var oy := 0.45 if (i == 1 or i == 2) else 0.42
-				_add_hg_cyl(0.055, 0.20, Vector3(ox, oy, 0.44), Vector3(90, 0, 0), mat_dark, "NvgTube_%d" % i)
-				_add_hg_cyl(0.042, 0.03, Vector3(ox, oy, 0.54), Vector3(90, 0, 0), mat_nvg, "NvgLens_%d" % i)
+				var ox := -0.072 + float(i) * 0.048
+				var oy := 0.145 if (i == 1 or i == 2) else 0.135
+				_add_hg_cyl(0.019, 0.07, Vector3(ox, oy, 0.155), Vector3(90, 0, 0), mat_dark, "NvgTube_%d" % i)
+				_add_hg_cyl(0.015, 0.012, Vector3(ox, oy, 0.19), Vector3(90, 0, 0), mat_nvg, "NvgLens_%d" % i)
 
 
 func _ensure_shoulder_strips(strip_col: Color) -> void:
@@ -1186,8 +1207,8 @@ func _ensure_shoulder_strips(strip_col: Color) -> void:
 
 	if _shoulder_strips.is_empty():
 		var defs := [
-			["ShoulderStripL", &"shoulder.L", Vector3(-0.26, 1.24, 0.0)],
-			["ShoulderStripR", &"shoulder.R", Vector3(0.26, 1.24, 0.0)],
+			["ShoulderStripL", &"mixamorig_LeftShoulder", Vector3(-0.20, 1.44, 0.0)],
+			["ShoulderStripR", &"mixamorig_RightShoulder", Vector3(0.20, 1.44, 0.0)],
 		]
 		for d in defs:
 			var strip_name: String = d[0]
@@ -1196,7 +1217,7 @@ func _ensure_shoulder_strips(strip_col: Color) -> void:
 			var mi := MeshInstance3D.new()
 			mi.name = strip_name
 			var box := BoxMesh.new()
-			box.size = Vector3(0.11, 0.036, 0.16)
+			box.size = Vector3(0.08, 0.025, 0.12)
 			mi.mesh = box
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.material_override = mat_strip
@@ -1205,7 +1226,8 @@ func _ensure_shoulder_strips(strip_col: Color) -> void:
 				attach.name = strip_name + "Attach"
 				attach.bone_name = bone_name
 				_skeleton.add_child(attach)
-				mi.position = Vector3(0.0, 0.08, 0.0)
+				mi.scale = Vector3.ONE * (1.0 / 98.889)
+				mi.position = Vector3(0.0, 0.0007, 0.0)
 				attach.add_child(mi)
 			elif _body != null:
 				mi.position = fallback_pos
@@ -1260,26 +1282,14 @@ func apply_synced_nickname_height(height: float) -> void:
 func _setup_fp_hazmat_arms() -> void:
 	if _fp_right_arm != null or hand_pivot == null:
 		return
-	var mat_suit := StandardMaterial3D.new()
-	var sleeve_col := Color(0.68, 0.56, 0.16, 1.0)
+	_fp_suit_mat = HAZMAT_PBR_MAT.duplicate() as StandardMaterial3D
+	var tint_col := Color(1.0, 0.98, 0.92, 1.0)
 	if SettingsManager != null:
-		sleeve_col = SettingsManager.get_suit_preset(suit_color_id).get("sleeve", sleeve_col)
-	mat_suit.albedo_color = sleeve_col
-	mat_suit.roughness = 0.86
-	mat_suit.metallic = 0.04
-	const ROUGH_PATH := "res://assets/textures/pbr/concrete_walls/roughness.jpg"
-	if ResourceLoader.exists(ROUGH_PATH):
-		mat_suit.roughness_texture = load(ROUGH_PATH) as Texture2D
-	_fp_suit_mat = mat_suit
-
-	var mat_glove := StandardMaterial3D.new()
-	mat_glove.albedo_color = Color(0.08, 0.085, 0.095, 1.0)
-	mat_glove.roughness = 0.42
-	mat_glove.metallic = 0.15
-
-	var mat_cuff := StandardMaterial3D.new()
-	mat_cuff.albedo_color = Color(0.14, 0.14, 0.15, 1.0)
-	mat_cuff.roughness = 0.72
+		tint_col = SettingsManager.get_suit_preset(suit_color_id).get("tint", tint_col)
+	_fp_suit_mat.albedo_color = tint_col
+	_fp_suit_mat.roughness = 1.0
+	_fp_suit_mat.metallic = 0.05
+	_fp_suit_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_fp_right_arm = Node3D.new()
 	_fp_right_arm.name = "FpRightArm"
@@ -1288,11 +1298,11 @@ func _setup_fp_hazmat_arms() -> void:
 	_fp_right_arm.visible = false
 	hand_pivot.add_child(_fp_right_arm)
 
-	_add_fp_limb_mesh(_fp_right_arm, "RightSleeve", Vector3(0.095, 0.095, 0.42), Vector3(0.03, -0.025, 0.19), Vector3(PI * 0.5, 0.0, 0.0), mat_suit, true)
-	_add_fp_limb_mesh(_fp_right_arm, "RightCuff", Vector3(0.102, 0.102, 0.055), Vector3(0.015, -0.008, -0.025), Vector3(PI * 0.5, 0.0, 0.0), mat_cuff, true)
-	_add_fp_limb_mesh(_fp_right_arm, "RightPalm", Vector3(0.088, 0.082, 0.115), Vector3(-0.02, 0.012, -0.10), Vector3(PI * 0.5, 0.0, 0.0), mat_glove, true)
-	_add_fp_limb_mesh(_fp_right_arm, "RightThumb", Vector3(0.032, 0.032, 0.075), Vector3(-0.048, 0.052, -0.105), Vector3(PI * 0.5 + 0.15, 0.3, 0.0), mat_glove, true)
-	_add_fp_limb_mesh(_fp_right_arm, "RightFingers", Vector3(0.072, 0.052, 0.068), Vector3(-0.025, 0.036, -0.15), Vector3(0.35, 0.0, PI * 0.5), mat_glove, true)
+	var r_model := HAZMAT_FP_ARM_SCENE.instantiate() as Node3D
+	r_model.name = "HazmatFpArmModel"
+	r_model.scale = Vector3(0.95, 0.95, 0.95)
+	_fp_right_arm.add_child(r_model)
+	_apply_fp_arm_material(r_model, _fp_suit_mat)
 
 	var cam := get_camera()
 	if cam != null:
@@ -1302,32 +1312,22 @@ func _setup_fp_hazmat_arms() -> void:
 		_fp_left_slap_arm.rotation = Vector3(0.0, -0.45, 0.45)
 		_fp_left_slap_arm.visible = false
 		cam.add_child(_fp_left_slap_arm)
-		_add_fp_limb_mesh(_fp_left_slap_arm, "LeftSleeve", Vector3(0.095, 0.095, 0.34), Vector3(0.0, 0.0, 0.18), Vector3(PI * 0.5, 0.0, 0.0), mat_suit, true)
-		_add_fp_limb_mesh(_fp_left_slap_arm, "LeftCuff", Vector3(0.10, 0.10, 0.045), Vector3(0.0, 0.0, 0.0), Vector3(PI * 0.5, 0.0, 0.0), mat_cuff, true)
-		_add_fp_limb_mesh(_fp_left_slap_arm, "LeftOpenPalm", Vector3(0.095, 0.032, 0.12), Vector3(0.0, 0.0, -0.07), Vector3(0.1, 0.0, 0.25), mat_glove, false)
+		var l_model := HAZMAT_FP_ARM_SCENE.instantiate() as Node3D
+		l_model.name = "HazmatFpSlapArmModel"
+		l_model.scale = Vector3(-0.72, 0.72, 0.72)
+		_fp_left_slap_arm.add_child(l_model)
+		_apply_fp_arm_material(l_model, _fp_suit_mat)
 
 
-func _add_fp_limb_mesh(parent: Node3D, m_name: String, sz: Vector3, pos: Vector3, rot: Vector3, mat: Material, rounded: bool = false) -> void:
-	var mi := MeshInstance3D.new()
-	mi.name = m_name
-	if rounded:
-		var cap := CapsuleMesh.new()
-		cap.radius = sz.x * 0.5
-		cap.height = maxf(sz.z, cap.radius * 2.0 + 0.005)
-		cap.radial_segments = 12
-		cap.rings = 4
-		mi.mesh = cap
-	else:
-		var box := BoxMesh.new()
-		box.size = sz
-		mi.mesh = box
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation = rot
-	# Visual layer 2 is rendered ONLY by the local player's FP camera (cull_mask=3).
-	mi.layers = 2
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+func _apply_fp_arm_material(node: Node, mat: Material) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.material_override = mat
+		# Visual layer 2 is rendered ONLY by the local player's FP camera (cull_mask=3).
+		mi.layers = 2
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in node.get_children():
+		_apply_fp_arm_material(ch, mat)
 
 
 func _update_fp_hazmat_arms(delta: float) -> void:

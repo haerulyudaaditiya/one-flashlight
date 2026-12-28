@@ -2,17 +2,13 @@ class_name GameHUD
 extends CanvasLayer
 
 signal play_again_pressed
-signal next_shift_pressed
-signal upgrade_shop_pressed
-signal upgrade_buy_requested(upgrade_id: String)
-signal upgrade_shop_closed
 signal end_main_menu_pressed
 signal lore_modal_closed
 signal dossier_closed
 
 const RADIO_BRIEFING_TEXT: String = (
 	"DISPATCH [UNIT 04]: Suplai daya Sub-Level B-04 terputus. Alokasi inventaris terbatas pada satu unit senter. "
-	+ "Amankan aset sesuai kuota dan selesaikan prosedur ekstraksi di lift utama."
+	+ "Nyalakan Power Breaker, amankan 3 berkas kunci B-04, lalu lakukan evakuasi."
 )
 
 @onready var prompt_label: Label = $Root/PromptLabel
@@ -36,12 +32,26 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var lore_intel_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreIntelLabel") as Label
 @onready var lore_close_button: Button = get_node_or_null("Root/LoreModal/Center/LorePanel/Margin/VBox/LoreCloseButton") as Button
 @onready var quota_banner: Label = $Root/QuotaBanner
+@onready var evac_banner: Control = get_node_or_null("Root/EvacuationBanner") as Control
+@onready var evac_timer_label: Label = get_node_or_null("Root/EvacuationBanner/Margin/EvacuationTimerLabel") as Label
+@onready var tx_banner: Control = get_node_or_null("Root/TransmissionBanner") as Control
+@onready var tx_label: Label = get_node_or_null("Root/TransmissionBanner/Margin/VBox/TransmissionLabel") as Label
+@onready var tx_bar: ProgressBar = get_node_or_null("Root/TransmissionBanner/Margin/VBox/TransmissionBar") as ProgressBar
 @onready var terror_vignette: ColorRect = get_node_or_null("Root/TerrorVignette") as ColorRect
 @onready var damage_flash: ColorRect = $Root/DamageFlash
 @onready var bodycam_overlay: Control = get_node_or_null("Root/BodycamOverlay") as Control
 @onready var bodycam_rec_label: Label = get_node_or_null("Root/BodycamOverlay/RecLabel") as Label
 @onready var bodycam_time_label: Label = get_node_or_null("Root/BodycamOverlay/TimestampLabel") as Label
+@onready var cold_open_overlay: ColorRect = get_node_or_null("Root/ColdOpenOverlay") as ColorRect
+@onready var cold_open_label: Label = get_node_or_null("Root/ColdOpenOverlay/ColdOpenLabel") as Label
 @onready var score_panel: Control = get_node_or_null("Root/ScorePanel") as Control
+@onready var room_badge_panel: Control = get_node_or_null("Root/RoomBadgePanel") as Control
+@onready var room_name_label: Label = get_node_or_null("Root/RoomBadgePanel/Margin/RoomNameLabel") as Label
+@onready var map_hint_label: Label = get_node_or_null("Root/MapHintLabel") as Label
+@onready var facility_map_overlay: Control = get_node_or_null("Root/FacilityMapOverlay") as Control
+@onready var facility_map_canvas: FacilityMapCanvas = get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/FacilityMapCanvas") as FacilityMapCanvas
+@onready var injured_vignette: ColorRect = get_node_or_null("Root/InjuredVignette") as ColorRect
+@onready var injured_warning_label: Label = get_node_or_null("Root/InjuredWarningLabel") as Label
 @onready var objective_panel: Control = get_node_or_null("Root/ObjectivePanel") as Control
 @onready var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/VBox/ObjectiveTextLabel") as Label
 @onready var dossier_modal: ColorRect = get_node_or_null("Root/DossierModal") as ColorRect
@@ -58,23 +68,26 @@ const RADIO_BRIEFING_TEXT: String = (
 @onready var glitch_warning_label: Label = get_node_or_null("Root/GlitchWarningLabel") as Label
 @onready var panic_ping_layer: Control = get_node_or_null("Root/PanicPingLayer") as Control
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
+@onready var end_static_fx: ColorRect = get_node_or_null("Root/EndRoundOverlay/EndStaticFX") as ColorRect
+@onready var end_panel: PanelContainer = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel") as PanelContainer
+@onready var end_accent_bar: ColorRect = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndAccentBar") as ColorRect
+@onready var end_signal_label: Label = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/EndSignalLabel") as Label
 @onready var end_title_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitleLabel
 @onready var end_summary_label: Label = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel
 @onready var titles_panel: Control = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel") as Control
 @onready var titles_label: Label = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel/Margin/TitlesLabel") as Label
 @onready var play_again_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/PlayAgainButton
-@onready var next_shift_button: Button = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/NextShiftButton") as Button
-@onready var upgrade_shop_button: Button = get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/UpgradeShopButton") as Button
-@onready var upgrade_shop_modal: UpgradeShopModal = get_node_or_null("Root/UpgradeShopModal") as UpgradeShopModal
 @onready var end_main_menu_button: Button = $Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons/MainMenuButton
 
 
 var _flash_tween: Tween = null
 var _radio_tween: Tween = null
+var _cold_open_tween: Tween = null
 var _battery_fill_style: StyleBoxFlat = null
 var _stamina_fill_style: StyleBoxFlat = null
 var _battery_pulse_time: float = 0.0
 var _terror_pulse_time: float = 0.0
+var _injured_pulse_time: float = 0.0
 var _glitch_pulse_time: float = 0.0
 var _jumpscare_mode: bool = false
 var _active_pings: Array[Dictionary] = []
@@ -101,13 +114,6 @@ func _ready() -> void:
 		stamina_bar.add_theme_stylebox_override("fill", _stamina_fill_style)
 	if play_again_button:
 		play_again_button.pressed.connect(func() -> void: play_again_pressed.emit())
-	if next_shift_button:
-		next_shift_button.pressed.connect(func() -> void: next_shift_pressed.emit())
-	if upgrade_shop_button:
-		upgrade_shop_button.pressed.connect(func() -> void: upgrade_shop_pressed.emit())
-	if upgrade_shop_modal:
-		upgrade_shop_modal.buy_requested.connect(func(id: String) -> void: upgrade_buy_requested.emit(id))
-		upgrade_shop_modal.closed.connect(func() -> void: upgrade_shop_closed.emit())
 	if end_main_menu_button:
 		end_main_menu_button.pressed.connect(func() -> void: end_main_menu_pressed.emit())
 	if lore_close_button:
@@ -140,10 +146,37 @@ func update_hud(
 	credits: int = 0,
 	flares: int = 0,
 	has_radar: bool = false,
-	radar_dist: float = -1.0
+	radar_dist: float = -1.0,
+	is_overheated: bool = false,
+	current_act: int = 1,
+	story_files: int = 0,
+	story_files_total: int = 3,
+	evac_active: bool = false,
+	evac_timer: float = 60.0,
+	tx_active: bool = false,
+	tx_progress: float = 0.0,
+	tx_complete: bool = false
 ) -> void:
+	var hud_active := (not _jumpscare_mode) and (end_round_overlay == null or not end_round_overlay.visible)
 	if shift_credits_label:
-		shift_credits_label.text = "SHIFT %d/%d  |  KREDIT: %d" % [shift_num, max_shifts, credits]
+		shift_credits_label.text = "BABAK %d/3 | SKOR: %d | BERKAS B-04: %d/%d" % [current_act, score, story_files, story_files_total]
+		shift_credits_label.modulate = Color(1.0, 0.36, 0.28, 1.0) if evac_active else Color(0.45, 0.9, 1.0, 1.0)
+	if evac_banner:
+		evac_banner.visible = hud_active and evac_active
+		if evac_banner.visible and evac_timer_label != null:
+			evac_timer_label.text = "EVAKUASI KARANTINA: %.1fs" % maxf(0.0, evac_timer)
+			var ep := 0.70 + 0.30 * sin(Time.get_ticks_msec() * 0.012)
+			evac_timer_label.modulate = Color(1.0, 0.34, 0.26, ep)
+	if tx_banner:
+		var show_tx := hud_active and evac_active and (tx_active or tx_complete)
+		tx_banner.visible = show_tx
+		if show_tx:
+			var pct := 100 if tx_complete else roundi(clampf(tx_progress, 0.0, 1.0) * 100.0)
+			if tx_label:
+				tx_label.text = "TRANSMISI 100% TERKIRIM" if tx_complete else "TRANSMISI DATA: %d%%" % pct
+				tx_label.modulate = Color(0.36, 1.0, 0.78, 1.0) if tx_complete else Color(0.42, 0.92, 1.0, 1.0)
+			if tx_bar:
+				tx_bar.value = float(pct)
 	if flare_label:
 		flare_label.text = "[F] Flare: %d" % flares
 		flare_label.modulate = Color(0.5, 1.0, 0.62, 1.0) if flares > 0 else Color(0.56, 0.60, 0.65, 0.72)
@@ -184,6 +217,7 @@ func update_hud(
 		)
 		glitch_warning_label.visible = show_glitch
 		if show_glitch:
+			glitch_warning_label.text = "SENTER OVERHEAT! TEKAN [R] DINGINKAN!" if is_overheated else "SENTER KEDIP! TEKAN [R] TAMPAR!"
 			_glitch_pulse_time += get_process_delta_time()
 			var gp := 0.55 + 0.45 * sin(_glitch_pulse_time * 9.5)
 			glitch_warning_label.modulate = Color(1.0, 0.28, 0.20, gp)
@@ -209,7 +243,7 @@ func update_hud(
 			carry_label.modulate = Color(1.0, 0.78, 0.28, 1.0) if carried_heavy else Color(0.55, 0.92, 1.0, 1.0)
 
 	if quota_banner:
-		quota_banner.visible = (not _jumpscare_mode) and score >= quota and (end_round_overlay == null or not end_round_overlay.visible)
+		quota_banner.visible = (not _jumpscare_mode) and (not evac_active) and score >= quota and (end_round_overlay == null or not end_round_overlay.visible)
 
 	var clamped_bat := clampf(battery, 0.0, 100.0)
 	if battery_bar:
@@ -238,6 +272,9 @@ func update_hud(
 	elif is_charging:
 		status_label.text = "MENGISI BATERAI..."
 		status_label.modulate = Color(0.45, 0.9, 1.0, 1.0)
+	elif is_overheated:
+		status_label.text = "SENTER OVERHEAT: [R] DINGINKAN"
+		status_label.modulate = Color(1.0, 0.42, 0.18, 1.0)
 	elif clamped_bat <= 0.0:
 		status_label.text = "BATERAI HABIS"
 		status_label.modulate = Color(1.0, 0.32, 0.28, 1.0)
@@ -252,6 +289,38 @@ func update_hud(
 		status_label.modulate = Color(0.82, 0.85, 0.88, 1.0)
 
 
+func show_cold_open(duration: float = 4.2) -> void:
+	if cold_open_overlay == null:
+		return
+	if _cold_open_tween != null and _cold_open_tween.is_valid():
+		_cold_open_tween.kill()
+	cold_open_overlay.modulate.a = 1.0
+	cold_open_overlay.visible = true
+	if cold_open_label != null:
+		cold_open_label.visible_ratio = 0.0
+		var type_time := minf(2.6, maxf(0.6, duration * 0.62))
+		_cold_open_tween = create_tween()
+		_cold_open_tween.tween_property(cold_open_label, "visible_ratio", 1.0, type_time)
+
+
+func hide_cold_open(fade_out: bool = true) -> void:
+	if cold_open_overlay == null:
+		return
+	if _cold_open_tween != null and _cold_open_tween.is_valid():
+		_cold_open_tween.kill()
+	if not fade_out or not cold_open_overlay.visible:
+		cold_open_overlay.visible = false
+		cold_open_overlay.modulate.a = 1.0
+		return
+	_cold_open_tween = create_tween()
+	_cold_open_tween.tween_property(cold_open_overlay, "modulate:a", 0.0, 0.45)
+	_cold_open_tween.tween_callback(func() -> void:
+		if cold_open_overlay != null:
+			cold_open_overlay.visible = false
+			cold_open_overlay.modulate.a = 1.0
+	)
+
+
 func show_radio_briefing(duration: float = 5.0, custom_text: String = "") -> void:
 	if radio_banner == null or radio_body == null:
 		return
@@ -261,6 +330,8 @@ func show_radio_briefing(duration: float = 5.0, custom_text: String = "") -> voi
 	radio_body.visible_ratio = 0.0
 	radio_banner.modulate.a = 1.0
 	radio_banner.visible = true
+	if AudioManager != null:
+		AudioManager.play_sfx_2d(&"sfx_radio_static", 0.04, -4.0)
 	var type_time := minf(2.2, maxf(0.4, duration * 0.44))
 	var hold_time := maxf(0.6, duration - type_time - 0.5)
 	_radio_tween = create_tween()
@@ -402,17 +473,25 @@ func show_end_round(
 	intel_count: int = 0,
 	intel_total: int = 5,
 	funny_titles: Array = [],
-	is_inter_shift: bool = false,
-	shift_num: int = 1,
-	max_shifts: int = 3,
-	credits_earned: int = 0,
-	total_credits: int = 0
+	_is_inter_shift: bool = false,
+	_shift_num: int = 1,
+	_max_shifts: int = 1,
+	_credits_earned: int = 0,
+	_total_credits: int = 0,
+	ending_type: String = "",
+	story_files_collected: int = 0,
+	story_files_total: int = 3,
+	transmission_complete: bool = false
 ) -> void:
 	if end_round_overlay == null:
 		return
 	hide_radio_briefing()
 	close_lore_note()
 	clear_panic_pings()
+	if evac_banner:
+		evac_banner.visible = false
+	if tx_banner:
+		tx_banner.visible = false
 	end_round_overlay.visible = true
 	if prompt_label:
 		prompt_label.visible = false
@@ -420,88 +499,97 @@ func show_end_round(
 		quota_banner.visible = false
 	if glitch_warning_label:
 		glitch_warning_label.visible = false
+
+	var resolved := ending_type
+	if resolved.is_empty():
+		if is_victory and transmission_complete:
+			resolved = "transmission"
+		elif is_victory:
+			resolved = "contract"
+		else:
+			resolved = "lost_contact"
+
+	var accent_col := Color(0.45, 0.88, 0.56, 1.0)
+	var bg_panel_col := Color(0.05, 0.07, 0.06, 0.90)
+	var overlay_tint := Color(0.02, 0.03, 0.025, 0.82)
+	var signal_txt := "STATUS: KONTRAK DITUTUP // PT. KARSA LOGISTIK MALAM"
+	var title_txt := "KONTRAK TERPENUHI"
+	var narrative := "Lift tiba di permukaan. Seluruh arsip B-04 disita manajemen PT. Karsa. Kebenaran tetap terkubur."
+
+	if resolved == "transmission":
+		accent_col = Color(0.32, 0.92, 1.0, 1.0)
+		bg_panel_col = Color(0.03, 0.075, 0.11, 0.92)
+		overlay_tint = Color(0.01, 0.03, 0.05, 0.84)
+		signal_txt = "TRANSMISI KELUAR // SINYAL PUBLIK TERKONFIRMASI"
+		title_txt = "TRANSMISI TERBUKA"
+		narrative = "Sinyal keluar terkonfirmasi. Dokumen PROYEK B-04 tersebar ke publik sebelum karantina menutup sektor."
+	elif resolved == "lost_contact":
+		accent_col = Color(0.95, 0.24, 0.20, 1.0)
+		bg_panel_col = Color(0.09, 0.03, 0.035, 0.90)
+		overlay_tint = Color(0.05, 0.015, 0.018, 0.86)
+		signal_txt = "NO SIGNAL // KAMERA B-04 TERPUTUS"
+		title_txt = "HILANG KONTAK"
+		narrative = "Kru dinyatakan hilang di Sub-Level B-04. Manajemen menjadwalkan shift pengganti besok malam."
+
+	end_round_overlay.color = overlay_tint
+	if end_static_fx:
+		end_static_fx.visible = (resolved == "lost_contact")
+	if end_panel:
+		var ps := StyleBoxFlat.new()
+		ps.bg_color = bg_panel_col
+		ps.border_width_left = 2
+		ps.border_width_top = 2
+		ps.border_width_right = 2
+		ps.border_width_bottom = 2
+		ps.border_color = accent_col
+		ps.corner_radius_top_left = 6
+		ps.corner_radius_top_right = 6
+		ps.corner_radius_bottom_right = 6
+		ps.corner_radius_bottom_left = 6
+		end_panel.add_theme_stylebox_override("panel", ps)
+	if end_accent_bar:
+		end_accent_bar.color = accent_col
+	if end_signal_label:
+		end_signal_label.text = signal_txt
+		end_signal_label.modulate = accent_col
 	if end_title_label:
-		if is_victory and is_inter_shift:
-			end_title_label.text = "SHIFT %02d/%02d SELESAI — EVALUASI SEMENTARA" % [shift_num, max_shifts]
-			end_title_label.modulate = Color(0.55, 0.86, 0.96, 1.0)
-		elif is_victory and intel_count >= intel_total:
-			end_title_label.text = "ARSIP B-04 — TRANSAKSI DIBOCORKAN"
-			end_title_label.modulate = Color(0.95, 0.72, 0.28, 1.0)
-		elif is_victory:
-			end_title_label.text = "SHIFT 03 SELESAI — KONTRAK DIPERPANJANG"
-			end_title_label.modulate = Color(0.58, 0.88, 0.68, 1.0)
-		else:
-			end_title_label.text = "OPERASI DIHENTIKAN — KEHILANGAN PERSONEL"
-			end_title_label.modulate = Color(0.95, 0.34, 0.30, 1.0)
+		end_title_label.text = title_txt
+		end_title_label.modulate = Color(0.94, 0.98, 1.0, 1.0) if resolved == "transmission" else accent_col
 	if end_summary_label:
-		var narrative := ""
-		if is_victory and is_inter_shift:
-			narrative = "Kuota shift %d terpenuhi. Kredit operasional dialokasikan. Lanjutkan pengadaan di Terminal Upgrade sebelum Shift %d." % [shift_num, shift_num + 1]
-		elif is_victory and intel_count >= intel_total:
-			narrative = "Seluruh catatan eksperimen Subjek #09 berhasil dikirim ke jaringan luar sebelum sinyal diputus. Lift utama dikunci dari permukaan."
-		elif is_victory:
-			narrative = "Kuota tercapai. Aset perusahaan diamankan. Evaluasi medis kru ditunda; akses Sub-Level B-04 tetap terbuka untuk jadwal berikutnya."
-		else:
-			narrative = "Sinyal biometrik kru terputus di Sub-Level B-04. Kontrak dibatalkan; unit pengganti dijadwalkan."
-		var credit_line := ""
-		if is_victory:
-			credit_line = "\nKredit Dialokasikan: +%d  (Total: %d)" % [credits_earned, total_credits]
-		end_summary_label.text = "%s\n\nSkor Aset: %d / %d%s\nBerkas Dossier: %d / %d\nDurasi Shift: %s" % [
-			narrative, score, quota, credit_line, intel_count, intel_total, _format_time(round_time)
+		var tx_status := "TERKIRIM (100%)" if transmission_complete else "TIDAK DIKIRIM"
+		end_summary_label.text = "%s\n\nSkor Akhir: %d\nBerkas B-04: %d / %d\nStatus Transmisi: %s\nWaktu Bertahan: %s" % [
+			narrative, score, story_files_collected, story_files_total, tx_status, _format_time(round_time)
 		]
 	if titles_panel and titles_label:
 		if funny_titles.is_empty():
 			titles_panel.visible = false
 			titles_label.text = ""
 		else:
-			var lines: PackedStringArray = ["CATATAN EVALUASI HR // SHIFT" if is_inter_shift else "CATATAN EVALUASI HR // AKHIR KONTRAK"]
+			var lines: PackedStringArray = ["CATATAN EVALUASI HR // SUB-LEVEL B-04"]
 			for item in funny_titles:
 				if item is Dictionary:
 					var t := str(item.get("title", ""))
 					var n := str(item.get("nick", ""))
 					var d := str(item.get("detail", ""))
 					if d.is_empty():
-						lines.append("%s — %s" % [t, n])
+						lines.append("%s: %s" % [t, n])
 					else:
-						lines.append("%s — %s (%s)" % [t, n, d])
+						lines.append("%s: %s (%s)" % [t, n, d])
 			titles_label.text = "\n".join(lines)
 			titles_panel.visible = true
-	if upgrade_shop_button:
-		upgrade_shop_button.visible = is_victory and is_inter_shift
-	if next_shift_button:
-		next_shift_button.visible = is_victory and is_inter_shift and can_retry
 	if play_again_button:
-		play_again_button.visible = (not is_inter_shift) and can_retry
-	if is_victory and is_inter_shift and next_shift_button and next_shift_button.visible:
-		next_shift_button.grab_focus()
-	elif play_again_button and play_again_button.visible:
+		play_again_button.visible = can_retry
+	if play_again_button and play_again_button.visible:
 		play_again_button.grab_focus()
 	elif end_main_menu_button:
 		end_main_menu_button.grab_focus()
 
 
-func open_upgrade_shop(credits: int, upgrades_dict: Dictionary, flares: int) -> void:
-	if upgrade_shop_modal != null:
-		upgrade_shop_modal.open_shop(credits, upgrades_dict, flares)
-
-
-func refresh_upgrade_shop(credits: int, upgrades_dict: Dictionary, flares: int) -> void:
-	if upgrade_shop_modal != null:
-		upgrade_shop_modal.refresh_state(credits, upgrades_dict, flares)
-
-
-func close_upgrade_shop() -> void:
-	if upgrade_shop_modal != null:
-		upgrade_shop_modal.close_shop()
-
-
-func is_upgrade_shop_open() -> bool:
-	return upgrade_shop_modal != null and upgrade_shop_modal.is_shop_open()
-
-
 func hide_end_round() -> void:
 	if end_round_overlay:
 		end_round_overlay.visible = false
+	if end_static_fx:
+		end_static_fx.visible = false
 
 
 func trigger_damage_flash() -> void:
@@ -524,6 +612,61 @@ func set_proximity_terror(intensity: float) -> void:
 	_terror_pulse_time += get_process_delta_time()
 	var pulse := 0.55 + 0.45 * sin(_terror_pulse_time * (5.2 + clamped * 4.5))
 	terror_vignette.color = Color(0.45, 0.02, 0.03, clamped * 0.22 * pulse)
+
+
+func toggle_facility_map() -> bool:
+	var next_open := not is_facility_map_open()
+	set_facility_map_open(next_open)
+	return next_open
+
+
+func set_facility_map_open(open: bool) -> void:
+	if facility_map_overlay == null:
+		return
+	facility_map_overlay.visible = open and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	if facility_map_overlay.visible and facility_map_canvas != null:
+		facility_map_canvas.queue_redraw()
+
+
+func is_facility_map_open() -> bool:
+	return facility_map_overlay != null and facility_map_overlay.visible
+
+
+func update_navigation(
+	player_pos: Vector3,
+	player_forward: Vector3,
+	breaker_active: bool,
+	current_act: int = 1,
+	collected_story_ids: Array[String] = [],
+	evac_active: bool = false,
+	tx_active: bool = false,
+	tx_complete: bool = false
+) -> void:
+	if room_name_label:
+		room_name_label.text = FacilityMapCanvas.resolve_room_name(player_pos)
+	if facility_map_canvas:
+		facility_map_canvas.update_map_state(
+			player_pos,
+			player_forward,
+			breaker_active,
+			current_act,
+			collected_story_ids,
+			evac_active,
+			tx_active,
+			tx_complete
+		)
+
+
+func set_solo_injured(injured: bool) -> void:
+	var show_inj := injured and not _jumpscare_mode and (end_round_overlay == null or not end_round_overlay.visible)
+	if injured_vignette:
+		injured_vignette.visible = show_inj
+		if show_inj and injured_vignette.material is ShaderMaterial:
+			_injured_pulse_time += get_process_delta_time()
+			var pulse := 0.50 + 0.16 * sin(_injured_pulse_time * 3.4)
+			(injured_vignette.material as ShaderMaterial).set_shader_parameter("intensity", pulse)
+	if injured_warning_label:
+		injured_warning_label.visible = show_inj
 
 
 func update_objective(stage_text: String, is_complete: bool = false) -> void:
@@ -566,7 +709,7 @@ func refresh_dossier(entries: Array) -> void:
 			btn.add_theme_font_size_override("font_size", 12)
 			var status_txt := "TERBUKA" if is_unlocked else "BELUM DITEMUKAN"
 			var loc_txt := str(e.get("location", "-"))
-			btn.text = "BERKAS %02d — %s\n[%s]" % [i + 1, loc_txt, status_txt]
+			btn.text = "BERKAS %02d: %s\n[%s]" % [i + 1, loc_txt, status_txt]
 			btn.modulate = Color(0.70, 0.96, 0.76, 1.0) if is_unlocked else Color(0.68, 0.72, 0.78, 0.85)
 			btn.pressed.connect(select_dossier_index.bind(i))
 			dossier_list.add_child(btn)
@@ -594,7 +737,7 @@ func select_dossier_index(idx: int) -> void:
 	if dossier_detail_location:
 		dossier_detail_location.text = "SEKTOR: %s" % loc_txt
 	if dossier_detail_title:
-		dossier_detail_title.text = str(e.get("title", "ARSIP RAHASIA")) if is_unlocked else "BERKAS %02d — TERENKRIPSI" % (_selected_dossier_index + 1)
+		dossier_detail_title.text = str(e.get("title", "ARSIP RAHASIA")) if is_unlocked else "BERKAS %02d: TERENKRIPSI" % (_selected_dossier_index + 1)
 	if dossier_detail_body:
 		dossier_detail_body.text = (
 			str(e.get("body", ""))
@@ -618,6 +761,10 @@ func set_jumpscare_mode(active: bool) -> void:
 	_jumpscare_mode = active
 	if score_panel:
 		score_panel.visible = not active
+	if room_badge_panel:
+		room_badge_panel.visible = not active
+	if map_hint_label:
+		map_hint_label.visible = not active
 	if objective_panel:
 		objective_panel.visible = not active
 	if battery_panel:
@@ -630,10 +777,16 @@ func set_jumpscare_mode(active: bool) -> void:
 		prompt_label.visible = false
 	if quota_banner and active:
 		quota_banner.visible = false
+	if evac_banner and active:
+		evac_banner.visible = false
+	if tx_banner and active:
+		tx_banner.visible = false
 	if active:
 		hide_radio_briefing()
 		close_lore_note()
 		close_dossier()
+		set_facility_map_open(false)
+		set_solo_injured(false)
 		clear_panic_pings()
 		set_downed_bodycam(false)
 		if glitch_warning_label:

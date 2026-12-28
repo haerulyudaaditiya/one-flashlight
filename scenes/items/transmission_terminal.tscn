@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/transmission_terminal.gd" id="1_tx"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Cabinet"]
+albedo_color = Color(0.11, 0.14, 0.18, 1)
+metallic = 0.68
+roughness = 0.44
+
+[sub_resource type="BoxMesh" id="BoxMesh_Cabinet"]
+material = SubResource("Mat_Cabinet")
+size = Vector3(0.95, 1.7, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Screen"]
+size = Vector3(0.72, 0.44, 0.05)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_Antenna"]
+material = SubResource("Mat_Cabinet")
+top_radius = 0.025
+bottom_radius = 0.025
+height = 0.75
+radial_segments = 8
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Terminal"]
+size = Vector3(1.05, 1.75, 0.65)
+
+[node name="TransmissionTerminal" type="StaticBody3D"]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_tx")
+
+[node name="CabinetMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_Cabinet")
+
+[node name="ScreenMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.25)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_Screen")
+
+[node name="AntennaMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.32, 1.15, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_Antenna")
+
+[node name="BeaconLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0.5)
+light_color = Color(0.24, 0.76, 1, 1)
+light_energy = 0.0
+shadow_enabled = false
+omni_range = 3.6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_Terminal")
+
+[node name="Label" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+billboard = 1
+modulate = Color(0.62, 0.68, 0.74, 0.85)
+text = "TERMINAL TRANSMISI [OFFLINE]"
+font_size = 22
+outline_size = 6

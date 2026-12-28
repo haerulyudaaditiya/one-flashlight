@@ -3,7 +3,7 @@ extends StaticBody3D
 
 const BREAKER_NOISE_RADIUS: float = 24.0
 const BREAKER_NOISE_PRIORITY: int = 3
-const DISPATCH_MESSAGE: String = "DISPATCH: Listrik Lab B-04 aktif. Hati-hati, sesuatu mendengar panelnya menyala."
+const DISPATCH_MESSAGE: String = "PUSAT: Listrik aktif, pintu Lab B-04 terbuka. Pergerakan Subjek 09 terdeteksi! Amankan 3 berkas kunci B-04 pada Denah [M]. Sorot matanya dengan senter UV."
 
 @export var target_door_id: String = "door_lab_b04"
 
@@ -11,6 +11,7 @@ var is_activated: bool = false
 
 var _lever_tween: Tween = null
 var _status_mat: StandardMaterial3D = null
+var _idle_spark_timer: float = 2.4
 
 @onready var status_light: MeshInstance3D = $StatusLight
 @onready var lever_pivot: Node3D = $LeverPivot
@@ -28,6 +29,16 @@ func _ready() -> void:
 	if status_light != null:
 		status_light.material_override = _status_mat
 	_apply_visuals(false)
+
+
+func _process(delta: float) -> void:
+	if is_activated or DisplayServer.get_name() == "headless":
+		return
+	_idle_spark_timer -= delta
+	if _idle_spark_timer <= 0.0:
+		_idle_spark_timer = randf_range(2.6, 4.6)
+		if spark_particles != null:
+			spark_particles.restart()
 
 
 func reset_for_new_round() -> void:
@@ -68,6 +79,10 @@ func request_activate() -> void:
 				(child as FacilityDoor).unlock_door()
 	if rm != null:
 		rm.emit_noise(global_position, BREAKER_NOISE_RADIUS, BREAKER_NOISE_PRIORITY)
+		rm.on_power_breaker_activated()
+	var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
+	if stalker != null and stalker.is_dormant:
+		stalker.wake_from_breaker(player.global_position)
 	_sync_breaker_state.rpc(true, true)
 
 
@@ -75,6 +90,9 @@ func request_activate() -> void:
 func _sync_breaker_state(active: bool, play_fx: bool) -> void:
 	is_activated = active
 	_apply_visuals(play_fx)
+	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
+	if fm != null and fm.has_method("set_breaker_power_active"):
+		fm.call("set_breaker_power_active", active)
 	if not play_fx:
 		return
 	if spark_particles != null:

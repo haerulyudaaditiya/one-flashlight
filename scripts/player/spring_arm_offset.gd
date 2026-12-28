@@ -14,7 +14,7 @@ signal perspective_changed(first_person: bool)
 @export_range(0.0, 1.0, 0.05) var first_person_distance := 0.0
 @export_range(0.0, 3.0, 0.05) var third_person_height := 2.0
 @export_range(1.0, 179.0, 1.0) var third_person_fov := 75.0
-@export_range(1.0, 179.0, 1.0) var first_person_fov := 90.0
+@export_range(1.0, 179.0, 1.0) var first_person_fov := 76.0
 
 var is_first_person: bool = true
 var _yaw := 0.0
@@ -24,7 +24,7 @@ var _breath_time: float = 0.0
 var _bob_time: float = 0.0
 var _bob_amount: float = 0.0
 var _roll_angle: float = 0.0
-var _current_fov: float = 90.0
+var _current_fov: float = 76.0
 var _proximity_shake: float = 0.0
 var _trauma: float = 0.0
 var _shake_time: float = 0.0
@@ -188,7 +188,7 @@ func _process(delta: float) -> void:
 		bob_freq = 12.5
 		bob_amp = 0.048
 	if moving:
-		target_bob_amt = clampf(_last_feel_speed / 5.5, 0.35, 1.15)
+		target_bob_amt = clampf(_last_feel_speed / 3.8, 0.35, 1.15)
 		_bob_time += delta * bob_freq
 	_bob_amount = lerpf(_bob_amount, target_bob_amt, minf(1.0, delta * 9.0))
 
@@ -201,9 +201,9 @@ func _process(delta: float) -> void:
 
 	var target_fov := first_person_fov
 	if _last_feel_heavy:
-		target_fov = first_person_fov - 3.0
+		target_fov = first_person_fov - 2.5
 	elif _last_feel_sprinting and moving:
-		target_fov = first_person_fov + 6.5
+		target_fov = first_person_fov + 4.5
 	_current_fov = lerpf(_current_fov, target_fov, minf(1.0, delta * 8.0))
 	_camera.fov = _current_fov
 

@@ -4,7 +4,7 @@ extends Node3D
 @export var door_id: String = "door_storage"
 @export var display_name: String = "Pintu Gudang"
 @export var starts_locked: bool = false
-@export var locked_hint: String = "TERKUNCI — NYALAKAN BREAKER DI RUANG SERVER"
+@export var locked_hint: String = "TERKUNCI: NYALAKAN BREAKER DI RUANG SERVER"
 @export var open_angle_deg: float = -95.0
 
 var is_open: bool = false

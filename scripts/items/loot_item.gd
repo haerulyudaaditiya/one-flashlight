@@ -6,7 +6,7 @@ enum LootTier { LIGHT, HEAVY }
 const LIGHT_VALUE: int = 100
 const HEAVY_VALUE: int = 500
 const LIGHT_SPEED_MULT: float = 1.0
-const HEAVY_SPEED_MULT: float = 0.7
+const HEAVY_SPEED_MULT: float = 0.72
 const LIGHT_NOISE_RADIUS: float = 4.0
 const HEAVY_NOISE_RADIUS: float = 14.0
 const PICKUP_MAX_DISTANCE: float = 3.2

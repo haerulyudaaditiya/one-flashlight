@@ -10,15 +10,20 @@ enum AIState {
 	BREACHING_DOOR,
 }
 
-const SPEED_PATROL: float = 2.8
-const SPEED_INVESTIGATE: float = 4.2
-const SPEED_CHASE: float = 5.0
-const SPEED_RETREAT: float = 6.5
+const SPEED_PATROL: float = 2.6
+const SPEED_INVESTIGATE: float = 4.0
+const SPEED_CHASE: float = 6.5
+const SPEED_RETREAT: float = 6.2
 
-const BEAM_EXPOSURE_TRIGGER: float = 0.25
+const BEAM_EXPOSURE_TRIGGER: float = 0.65
 const STUN_DURATION: float = 0.6
 const RETREAT_DURATION: float = 3.0
 const INVESTIGATE_WAIT_DURATION: float = 2.5
+const LAST_KNOWN_SEARCH_DURATION: float = 3.5
+const LIGHT_ADAPT_WINDOW: float = 35.0
+const LIGHT_ADAPT_STUN_THRESHOLD: int = 2
+const LIGHT_ADAPT_DURATION: float = 14.0
+const LIGHT_ADAPT_BEAM_SPEED_MULT: float = 0.55
 const DOOR_BREACH_DURATION_CHASE: float = 2.5
 const DOOR_BREACH_DURATION_PATROL: float = 0.85
 const DOOR_BREACH_BANG_INTERVAL: float = 0.62
@@ -27,7 +32,7 @@ const DOOR_DETECT_RADIUS: float = 2.25
 const DETECT_RANGE_DARK: float = 10.0
 const DETECT_RANGE_LIT: float = 16.0
 const CHASE_GIVEUP_RANGE: float = 19.0
-const CHASE_LOST_LOS_TIMEOUT: float = 3.0
+const CHASE_LOST_LOS_TIMEOUT: float = 2.5
 const FLASHLIGHT_NEAR_PLAYER_RADIUS: float = 4.5
 
 const PERCEPTION_INTERVAL: float = 0.15
@@ -37,6 +42,14 @@ const STUCK_MIN_DISTANCE: float = 0.35
 const WAYPOINT_ARRIVE_DISTANCE: float = 1.0
 const ATTACK_COOLDOWN_DURATION: float = 1.0
 const TURN_SPEED: float = 8.0
+const FOOTSTEP_INTERVAL_FAST: float = 0.42
+const FOOTSTEP_INTERVAL_SLOW: float = 0.82
+const FOOTSTEP_MAX_DISTANCE: float = 22.0
+const FOOTSTEP_VOLUME_DB: float = 1.5
+const BREAKER_WAKE_MIN_DIST: float = 14.0
+
+const SUBJEK_PBR_MAT: StandardMaterial3D = preload("res://assets/characters/enemies/subjek_09/subjek_09_pbr.tres")
+const SUBJEK_ANIM_LIB: AnimationLibrary = preload("res://assets/characters/enemies/subjek_09/subjek_09_anims.res")
 
 @export var synced_position: Vector3 = Vector3.ZERO
 @export var synced_rotation_y: float = 0.0
@@ -46,6 +59,16 @@ const TURN_SPEED: float = 8.0
 		current_state = value
 		if is_node_ready() and prev != value:
 			_on_state_changed_audio(prev, value)
+@export var is_light_adapted: bool = false
+@export var is_shielding_beam: bool = false
+@export var is_dormant: bool = false
+@export var attack_anim_trigger: int = 0:
+	set(value):
+		var changed := value != attack_anim_trigger
+		attack_anim_trigger = value
+		if is_node_ready() and changed and value > 0:
+			_attack_anim_timer = 0.85
+			_play_stalker_anim(&"attack", 0.12, 1.15, true)
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var shift_speed_multiplier: float = 1.0
@@ -56,13 +79,21 @@ var _active_noise_priority: int = -1
 var _active_noise_origin: Vector3 = Vector3.ZERO
 var _investigate_arrived: bool = false
 var _investigate_wait_timer: float = 0.0
+var _investigate_target_duration: float = INVESTIGATE_WAIT_DURATION
 
 var _chase_target_peer_id: int = 0
 var _lost_los_timer: float = 0.0
+var _last_seen_player_pos: Vector3 = Vector3.ZERO
 
 var _beam_exposure_time: float = 0.0
+var _recent_stun_times: Array[float] = []
+var _light_adapt_timer: float = 0.0
+var _elapsed_time: float = 0.0
 var _state_timer: float = 0.0
+var _retreat_duration: float = RETREAT_DURATION
 var _retreat_source_pos: Vector3 = Vector3.ZERO
+var _footstep_timer: float = 0.0
+var footstep_sounds_played: int = 0
 
 var _perception_timer: float = 0.0
 var _repath_timer: float = 0.0
@@ -70,10 +101,17 @@ var _attack_cooldown: float = 0.0
 
 var _stuck_timer: float = 0.0
 var _stuck_check_pos: Vector3 = Vector3.ZERO
-var _anim_time: float = 0.0
 var _stun_shudder_time: float = 0.0
 var _idle_audio_timer: float = 3.0
-var _eye_material: StandardMaterial3D = null
+var _attack_anim_timer: float = 0.0
+var _current_anim: StringName = &""
+var _last_remote_pos: Vector3 = Vector3.ZERO
+var _has_last_remote_pos: bool = false
+var _remote_horiz_speed: float = 0.0
+var _anim_player: AnimationPlayer = null
+var _rig_skeleton: Skeleton3D = null
+var _head_bone_marker: Node3D = null
+var _rig_meshes: Array[MeshInstance3D] = []
 var _breach_door: FacilityDoor = null
 var _pre_breach_state: int = AIState.PATROL
 var _pre_breach_state_timer: float = 0.0
@@ -85,16 +123,8 @@ var _breach_bang_timer: float = 0.0
 @onready var hitbox_area: Area3D = $HitboxArea3D
 @onready var visual_pivot: Node3D = $VisualPivot
 @onready var model_root: Node3D = get_node_or_null("VisualPivot/ModelRoot") as Node3D
-@onready var spine_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot") as Node3D
-@onready var left_leg_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/LeftLegPivot") as Node3D
-@onready var right_leg_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/RightLegPivot") as Node3D
-@onready var left_arm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/LeftArmPivot") as Node3D
-@onready var right_arm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/RightArmPivot") as Node3D
-@onready var left_forearm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/LeftArmPivot/ForearmPivot") as Node3D
-@onready var right_forearm_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/RightArmPivot/ForearmPivot") as Node3D
-@onready var head_pivot: Node3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot") as Node3D
-@onready var eye_left: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot/EyeLeft") as MeshInstance3D
-@onready var eye_right: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/SpinePivot/HeadPivot/EyeRight") as MeshInstance3D
+@onready var subjek_rig: Node3D = get_node_or_null("VisualPivot/ModelRoot/Subjek09Rig") as Node3D
+@onready var head_marker: Node3D = get_node_or_null("VisualPivot/ModelRoot/HeadMarker") as Node3D
 
 
 func _enter_tree() -> void:
@@ -102,7 +132,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	_setup_eye_material()
+	_setup_subjek09_rig()
 	_cache_waypoints()
 
 	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
@@ -126,20 +156,60 @@ func _ready() -> void:
 		_apply_visuals(0.0)
 
 
-func _setup_eye_material() -> void:
-	if eye_left == null or eye_right == null:
+func _setup_subjek09_rig() -> void:
+	if subjek_rig == null:
 		return
-	var base_mat := eye_left.get_active_material(0)
-	if base_mat is StandardMaterial3D:
-		_eye_material = base_mat.duplicate() as StandardMaterial3D
-	else:
-		_eye_material = StandardMaterial3D.new()
-		_eye_material.albedo_color = Color(0.95, 0.28, 0.22, 1.0)
-		_eye_material.emission_enabled = true
-		_eye_material.emission = Color(0.95, 0.24, 0.18, 1.0)
-		_eye_material.emission_energy_multiplier = 1.4
-	eye_left.material_override = _eye_material
-	eye_right.material_override = _eye_material
+	_rig_meshes.clear()
+	_collect_rig_nodes(subjek_rig)
+
+	var pbr_mat := SUBJEK_PBR_MAT.duplicate() as StandardMaterial3D
+	for m in _rig_meshes:
+		m.material_override = pbr_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	if _anim_player != null:
+		if _anim_player.has_animation_library(&""):
+			_anim_player.remove_animation_library(&"")
+		_anim_player.add_animation_library(&"", SUBJEK_ANIM_LIB)
+		_play_stalker_anim(&"idle", 0.0, 1.0, true)
+
+	if _rig_skeleton != null:
+		var head_idx := -1
+		for i in range(_rig_skeleton.get_bone_count()):
+			var bname := _rig_skeleton.get_bone_name(i)
+			if bname == "mixamorig_Head" or (bname.ends_with("Head") and not ("End" in bname)):
+				head_idx = i
+				break
+		if head_idx >= 0:
+			var attach := BoneAttachment3D.new()
+			attach.name = "HeadBoneAttach"
+			attach.bone_name = _rig_skeleton.get_bone_name(head_idx)
+			_rig_skeleton.add_child(attach)
+			_head_bone_marker = Marker3D.new()
+			_head_bone_marker.name = "HeadBoneMarker"
+			attach.add_child(_head_bone_marker)
+
+
+func _collect_rig_nodes(node: Node) -> void:
+	if node is MeshInstance3D:
+		_rig_meshes.append(node as MeshInstance3D)
+	elif node is AnimationPlayer and _anim_player == null:
+		_anim_player = node as AnimationPlayer
+	elif node is Skeleton3D and _rig_skeleton == null:
+		_rig_skeleton = node as Skeleton3D
+	for ch in node.get_children():
+		_collect_rig_nodes(ch)
+
+
+func _play_stalker_anim(anim_name: StringName, blend: float = 0.2, speed: float = 1.0, restart: bool = false) -> void:
+	if _anim_player == null or not _anim_player.has_animation(anim_name):
+		return
+	if not restart and _current_anim == anim_name and _anim_player.is_playing():
+		_anim_player.speed_scale = speed
+		return
+	_current_anim = anim_name
+	_anim_player.speed_scale = speed
+	_anim_player.play(anim_name, blend)
 
 
 func _cache_waypoints() -> void:
@@ -155,15 +225,21 @@ func _cache_waypoints() -> void:
 
 
 func get_head_global_position() -> Vector3:
-	if head_pivot != null:
-		return head_pivot.global_position
-	return global_position + Vector3(0.0, 1.95, 0.0)
+	if _head_bone_marker != null and _head_bone_marker.is_inside_tree():
+		return _head_bone_marker.global_position
+	if head_marker != null:
+		return head_marker.global_position
+	return global_position + Vector3(0.0, 1.72, 0.0)
 
 
-func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0) -> void:
+func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dormant: bool = false) -> void:
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		return
 	shift_speed_multiplier = maxf(0.5, speed_mult)
+	is_dormant = start_dormant
+	_retreat_duration = RETREAT_DURATION
+	_footstep_timer = 0.0
+	footstep_sounds_played = 0
 	_cache_waypoints()
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
@@ -172,13 +248,22 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0) -> void:
 	_active_noise_origin = Vector3.ZERO
 	_investigate_arrived = false
 	_investigate_wait_timer = 0.0
+	_investigate_target_duration = INVESTIGATE_WAIT_DURATION
 	_chase_target_peer_id = 0
 	_lost_los_timer = 0.0
+	_last_seen_player_pos = spawn_pos
 	_beam_exposure_time = 0.0
+	is_light_adapted = false
+	is_shielding_beam = false
+	_recent_stun_times.clear()
+	_light_adapt_timer = 0.0
+	_elapsed_time = 0.0
 	_state_timer = 0.0
 	_perception_timer = 0.0
 	_repath_timer = 0.0
 	_attack_cooldown = 0.0
+	_attack_anim_timer = 0.0
+	attack_anim_trigger = 0
 	_stuck_timer = 0.0
 	_stuck_check_pos = spawn_pos
 	_breach_door = null
@@ -213,6 +298,9 @@ func change_state(new_state: int) -> void:
 		AIState.CHASE:
 			_lost_los_timer = 0.0
 			_active_noise_priority = -1
+			var chase_target := _get_player_by_id(_chase_target_peer_id)
+			if chase_target != null:
+				_last_seen_player_pos = chase_target.global_position
 		AIState.STUNNED_SHY:
 			velocity.x = 0.0
 			velocity.z = 0.0
@@ -221,6 +309,7 @@ func change_state(new_state: int) -> void:
 			_active_noise_priority = -1
 		AIState.RETREAT:
 			_beam_exposure_time = 0.0
+			_retreat_duration = RETREAT_DURATION
 			var flee_target := _get_farthest_waypoint(_retreat_source_pos)
 			_set_nav_target(flee_target)
 		AIState.BREACHING_DOOR:
@@ -246,20 +335,42 @@ func _physics_process(delta: float) -> void:
 		_sync_transform()
 		return
 
+	if is_dormant:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_apply_gravity(delta)
+		move_and_slide()
+		_sync_transform()
+		return
+
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_state_timer += delta
+	_elapsed_time += delta
+
+	if is_light_adapted and current_state != AIState.STUNNED_SHY and current_state != AIState.RETREAT:
+		_light_adapt_timer = maxf(0.0, _light_adapt_timer - delta)
+		if _light_adapt_timer <= 0.0:
+			is_light_adapted = false
+			is_shielding_beam = false
 
 	# Light counterplay checked every physics tick while vulnerable.
 	if current_state != AIState.STUNNED_SHY and current_state != AIState.RETREAT:
 		if _is_exposed_to_flashlight():
-			_beam_exposure_time += delta
-			if _beam_exposure_time >= BEAM_EXPOSURE_TRIGGER:
-				var fl := _get_shared_flashlight()
-				_retreat_source_pos = fl.global_position if fl != null else global_position
-				change_state(AIState.STUNNED_SHY)
-				_sync_transform()
-				return
+			if is_light_adapted:
+				is_shielding_beam = true
+				_beam_exposure_time = 0.0
+			else:
+				is_shielding_beam = false
+				_beam_exposure_time += delta
+				if _beam_exposure_time >= BEAM_EXPOSURE_TRIGGER:
+					_record_normal_stun()
+					var fl := _get_shared_flashlight()
+					_retreat_source_pos = fl.global_position if fl != null else global_position
+					change_state(AIState.STUNNED_SHY)
+					_sync_transform()
+					return
 		else:
+			is_shielding_beam = false
 			_beam_exposure_time = 0.0
 
 	match current_state:
@@ -288,9 +399,16 @@ func _process(delta: float) -> void:
 		var t := minf(1.0, delta * 18.0)
 		global_position = global_position.lerp(synced_position, t)
 		rotation.y = lerp_angle(rotation.y, synced_rotation_y, t)
+		if _has_last_remote_pos and delta > 0.0001:
+			_remote_horiz_speed = Vector2(global_position.x - _last_remote_pos.x, global_position.z - _last_remote_pos.z).length() / delta
+		else:
+			_has_last_remote_pos = true
+			_remote_horiz_speed = 0.0
+		_last_remote_pos = global_position
 
 	_apply_visuals(delta)
 	_tick_idle_audio(delta)
+	_tick_footstep_audio(delta)
 
 
 func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
@@ -299,19 +417,23 @@ func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 	var rm := _get_round_manager()
 	if rm != null and rm.round_state != RoundManager.RoundState.PLAYING:
 		return
+	var allow_bgm := rm == null or not rm.evacuation_active
 	if new_state == AIState.CHASE:
 		AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 28.0, 0.05, 1.0)
-		AudioManager.play_bgm(&"bgm_chase", 0.6)
+		if allow_bgm:
+			AudioManager.play_bgm(&"bgm_chase", 0.6)
 	elif prev_state == AIState.CHASE and new_state != AIState.BREACHING_DOOR:
-		AudioManager.play_bgm(&"bgm_facility", 0.8)
+		if allow_bgm:
+			AudioManager.play_bgm(&"bgm_facility", 0.8)
 	elif prev_state == AIState.BREACHING_DOOR and new_state != AIState.CHASE and AudioManager.current_bgm == &"bgm_chase":
-		AudioManager.play_bgm(&"bgm_facility", 0.8)
+		if allow_bgm:
+			AudioManager.play_bgm(&"bgm_facility", 0.8)
 	if new_state == AIState.STUNNED_SHY:
 		AudioManager.play_sfx_3d(&"sfx_stalker_shy_screech", global_position, 26.0, 0.06, 1.5)
 
 
 func _tick_idle_audio(delta: float) -> void:
-	if AudioManager == null:
+	if AudioManager == null or is_dormant:
 		return
 	if current_state != AIState.PATROL and current_state != AIState.INVESTIGATE_NOISE and current_state != AIState.CHASE:
 		return
@@ -322,6 +444,94 @@ func _tick_idle_audio(delta: float) -> void:
 	if _idle_audio_timer <= 0.0:
 		_idle_audio_timer = randf_range(3.2, 5.2)
 		AudioManager.play_sfx_3d(&"sfx_stalker_idle", global_position, 18.0, 0.08, -2.5)
+
+
+func _tick_footstep_audio(delta: float) -> void:
+	if is_dormant:
+		return
+	if current_state != AIState.PATROL and current_state != AIState.INVESTIGATE_NOISE and current_state != AIState.CHASE and current_state != AIState.RETREAT:
+		return
+	var rm := _get_round_manager()
+	if rm == null or rm.round_state != RoundManager.RoundState.PLAYING:
+		return
+	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
+	var horiz_speed := Vector2(velocity.x, velocity.z).length() if is_server_side else _remote_horiz_speed
+	if horiz_speed <= 0.35:
+		_footstep_timer = minf(_footstep_timer, 0.15)
+		return
+	_footstep_timer -= delta
+	if _footstep_timer <= 0.0:
+		var interval := FOOTSTEP_INTERVAL_FAST if (current_state == AIState.CHASE or current_state == AIState.RETREAT) else FOOTSTEP_INTERVAL_SLOW
+		_footstep_timer = interval
+		footstep_sounds_played += 1
+		if AudioManager != null:
+			AudioManager.play_sfx_3d(&"sfx_footstep_heavy", global_position, FOOTSTEP_MAX_DISTANCE, 0.05, FOOTSTEP_VOLUME_DB, 0.73)
+
+
+func force_retreat_from(source_pos: Vector3, duration: float = 3.5) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	_retreat_source_pos = source_pos
+	_chase_target_peer_id = 0
+	_breach_door = null
+	change_state(AIState.RETREAT)
+	_retreat_duration = maxf(0.5, duration)
+	_sync_transform()
+
+
+func wake_from_breaker(activator_pos: Vector3) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	if not is_dormant:
+		return
+	is_dormant = false
+	_cache_waypoints()
+	var chosen_wp := _pick_breaker_wake_waypoint(activator_pos)
+	global_position = chosen_wp
+	velocity = Vector3.ZERO
+	var to_act := Vector3(activator_pos.x - chosen_wp.x, 0.0, activator_pos.z - chosen_wp.z)
+	if to_act.length_squared() > 0.01:
+		rotation.y = atan2(-to_act.x, -to_act.z)
+	_active_noise_origin = activator_pos
+	_active_noise_priority = 3
+	_investigate_target_duration = INVESTIGATE_WAIT_DURATION
+	change_state(AIState.INVESTIGATE_NOISE)
+	_sync_transform()
+	if multiplayer.has_multiplayer_peer():
+		_play_wake_alert_sfx.rpc(chosen_wp)
+	else:
+		_play_wake_alert_sfx(chosen_wp)
+
+
+func _pick_breaker_wake_waypoint(activator_pos: Vector3) -> Vector3:
+	var best_wp := Vector3.INF
+	var best_dist := INF
+	var players_container := get_node_or_null("/root/Level/PlayersContainer")
+	for wp in _waypoints:
+		if absf(wp.y - activator_pos.y) > 1.5:
+			continue
+		var d_act := _horizontal_distance(wp, activator_pos)
+		if d_act < BREAKER_WAKE_MIN_DIST:
+			continue
+		var safe_from_all := true
+		if players_container != null:
+			for ch in players_container.get_children():
+				var pl := ch as Character
+				if pl != null and not pl.is_downed and _horizontal_distance(wp, pl.global_position) < BREAKER_WAKE_MIN_DIST:
+					safe_from_all = false
+					break
+		if safe_from_all and d_act < best_dist:
+			best_dist = d_act
+			best_wp = wp
+	if best_wp != Vector3.INF:
+		return best_wp
+	return _get_farthest_waypoint(activator_pos)
+
+
+@rpc("authority", "call_local", "reliable")
+func _play_wake_alert_sfx(alert_pos: Vector3) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_stalker_alert", alert_pos, 36.0, 0.04, 2.0)
 
 
 func _tick_patrol(delta: float) -> void:
@@ -380,7 +590,7 @@ func _tick_investigate_noise(delta: float) -> void:
 		velocity.z = 0.0
 		_investigate_wait_timer += delta
 		rotation.y += sin(_investigate_wait_timer * 2.8) * delta * 1.4
-		if _investigate_wait_timer >= INVESTIGATE_WAIT_DURATION:
+		if _investigate_wait_timer >= _investigate_target_duration:
 			change_state(AIState.PATROL)
 
 
@@ -423,10 +633,15 @@ func _tick_chase(delta: float) -> void:
 
 	if _has_line_of_sight(target):
 		_lost_los_timer = 0.0
+		_last_seen_player_pos = target.global_position
 	else:
 		_lost_los_timer += delta
 		if _lost_los_timer >= CHASE_LOST_LOS_TIMEOUT:
-			change_state(AIState.PATROL)
+			_active_noise_origin = _last_seen_player_pos if _last_seen_player_pos != Vector3.ZERO else target.global_position
+			_active_noise_priority = 2
+			_investigate_target_duration = LAST_KNOWN_SEARCH_DURATION
+			_chase_target_peer_id = 0
+			change_state(AIState.INVESTIGATE_NOISE)
 			return
 
 	_repath_timer -= delta
@@ -448,7 +663,7 @@ func _tick_stunned(_delta: float) -> void:
 
 
 func _tick_retreat(delta: float) -> void:
-	if _state_timer >= RETREAT_DURATION:
+	if _state_timer >= _retreat_duration:
 		change_state(AIState.PATROL)
 		return
 	_steer_toward_nav(SPEED_RETREAT * shift_speed_multiplier, delta)
@@ -472,6 +687,7 @@ func _tick_breaching_door(delta: float) -> void:
 
 	if _breach_bang_timer <= 0.0:
 		_breach_door.trigger_breach_bang()
+		_play_stalker_anim(&"attack", 0.10, 1.15, true)
 		_breach_bang_timer = DOOR_BREACH_BANG_INTERVAL
 	else:
 		_breach_bang_timer -= delta
@@ -580,9 +796,10 @@ func _steer_toward_nav(speed: float, delta: float) -> void:
 		velocity.z = 0.0
 		return
 
+	var eff_speed := speed * (LIGHT_ADAPT_BEAM_SPEED_MULT if (is_light_adapted and is_shielding_beam) else 1.0)
 	var norm_dir := dir.normalized()
-	velocity.x = norm_dir.x * speed
-	velocity.z = norm_dir.z * speed
+	velocity.x = norm_dir.x * eff_speed
+	velocity.z = norm_dir.z * eff_speed
 	var target_yaw := atan2(-norm_dir.x, -norm_dir.z)
 	rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * TURN_SPEED))
 
@@ -620,6 +837,8 @@ func _check_stuck(delta: float, repath_on_stuck: bool) -> bool:
 func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		return
+	if is_dormant:
+		return
 	var round_mgr := _get_round_manager()
 	if round_mgr != null:
 		if round_mgr.round_state != RoundManager.RoundState.PLAYING:
@@ -635,7 +854,32 @@ func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
 
 	_active_noise_priority = priority
 	_active_noise_origin = origin
+	_investigate_target_duration = INVESTIGATE_WAIT_DURATION
 	change_state(AIState.INVESTIGATE_NOISE)
+
+
+func _record_normal_stun() -> void:
+	var cutoff := _elapsed_time - LIGHT_ADAPT_WINDOW
+	var kept: Array[float] = []
+	for t in _recent_stun_times:
+		if t >= cutoff:
+			kept.append(t)
+	kept.append(_elapsed_time)
+	_recent_stun_times = kept
+	if _recent_stun_times.size() >= LIGHT_ADAPT_STUN_THRESHOLD:
+		is_light_adapted = true
+		_light_adapt_timer = LIGHT_ADAPT_DURATION
+		_recent_stun_times.clear()
+
+
+func force_overcharge_stun(source_pos: Vector3) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		return
+	_retreat_source_pos = source_pos
+	is_shielding_beam = false
+	_breach_door = null
+	change_state(AIState.STUNNED_SHY)
+	_sync_transform()
 
 
 func _is_exposed_to_flashlight() -> bool:
@@ -736,7 +980,7 @@ func _check_hitbox_overlaps() -> void:
 
 func _try_attack_player(player: Character) -> void:
 	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
-	if not is_server_side or _attack_cooldown > 0.0:
+	if not is_server_side or _attack_cooldown > 0.0 or is_dormant:
 		return
 	if current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT:
 		return
@@ -751,10 +995,13 @@ func _try_attack_player(player: Character) -> void:
 		return
 
 	_attack_cooldown = ATTACK_COOLDOWN_DURATION
+	attack_anim_trigger += 1
+	_attack_anim_timer = 0.85
+	_play_stalker_anim(&"attack", 0.12, 1.15, true)
 	var peer_id := str(player.name).to_int()
 	round_mgr.handle_player_hit_by_enemy(peer_id)
 
-	if round_mgr.round_state == RoundManager.RoundState.PLAYING:
+	if round_mgr.round_state == RoundManager.RoundState.PLAYING and current_state != AIState.RETREAT:
 		_retreat_source_pos = player.global_position
 		_chase_target_peer_id = 0
 		change_state(AIState.PATROL)
@@ -798,109 +1045,45 @@ func _sync_transform() -> void:
 
 
 func _apply_visuals(delta: float) -> void:
-	var target_l_arm := Vector3.ZERO
-	var target_r_arm := Vector3.ZERO
-	var target_l_forearm := Vector3(12.0, 0.0, 0.0)
-	var target_r_forearm := Vector3(12.0, 0.0, 0.0)
-	var target_l_leg := Vector3.ZERO
-	var target_r_leg := Vector3.ZERO
-	var target_spine_rot := Vector3(12.0, 0.0, 0.0)
-	var target_head_rot := Vector3(-12.0, 0.0, 0.0)
-	var target_root_pos := Vector3.ZERO
-	var eyes_visible := true
-	var eye_energy := 1.3
+	if _attack_anim_timer > 0.0:
+		_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
 
-	match current_state:
-		AIState.STUNNED_SHY:
-			_stun_shudder_time += delta
-			var shudder_x := sin(_stun_shudder_time * 42.0) * 0.024
-			target_root_pos = Vector3(shudder_x, -0.05, 0.16)
-			target_spine_rot = Vector3(-10.0, 0.0, 0.0)
-			target_l_arm = Vector3(145.0, 0.0, 24.0)
-			target_r_arm = Vector3(145.0, 0.0, -24.0)
-			target_l_forearm = Vector3(55.0, 0.0, 28.0)
-			target_r_forearm = Vector3(55.0, 0.0, -28.0)
-			target_head_rot = Vector3(-28.0, 0.0, 0.0)
-			eyes_visible = false
-			eye_energy = 0.0
-		AIState.RETREAT:
-			_anim_time += delta * 11.0
-			var stride := sin(_anim_time)
-			target_root_pos = Vector3(0.0, absf(stride) * 0.07, 0.04)
-			target_spine_rot = Vector3(18.0, 0.0, stride * 4.5)
-			target_l_leg = Vector3(stride * 34.0, 0.0, 0.0)
-			target_r_leg = Vector3(-stride * 34.0, 0.0, 0.0)
-			target_l_arm = Vector3(82.0 + stride * 12.0, 0.0, -16.0)
-			target_r_arm = Vector3(82.0 - stride * 12.0, 0.0, 16.0)
-			target_l_forearm = Vector3(38.0, 0.0, 10.0)
-			target_r_forearm = Vector3(38.0, 0.0, -10.0)
-			target_head_rot = Vector3(-20.0, 0.0, 0.0)
-			eye_energy = 0.35
-		AIState.CHASE:
-			_anim_time += delta * 9.0
-			var stride := sin(_anim_time)
-			target_root_pos = Vector3(0.0, absf(stride) * 0.06, 0.0)
-			target_spine_rot = Vector3(19.0, 0.0, stride * 4.0)
-			target_l_leg = Vector3(stride * 28.0, 0.0, 0.0)
-			target_r_leg = Vector3(-stride * 28.0, 0.0, 0.0)
-			target_l_arm = Vector3(48.0 + stride * 18.0, 0.0, -6.0)
-			target_r_arm = Vector3(48.0 - stride * 18.0, 0.0, 6.0)
-			target_l_forearm = Vector3(28.0 + absf(stride) * 10.0, 0.0, 0.0)
-			target_r_forearm = Vector3(28.0 + absf(stride) * 10.0, 0.0, 0.0)
-			target_head_rot = Vector3(-6.0, 0.0, 0.0)
-			eye_energy = 2.0
-		AIState.BREACHING_DOOR:
-			_anim_time += delta * 14.0
-			var slam := absf(sin(_anim_time))
-			target_root_pos = Vector3(0.0, 0.03 * slam, -0.14 * slam)
-			target_spine_rot = Vector3(22.0 + 10.0 * slam, 0.0, sin(_anim_time * 0.5) * 4.0)
-			target_l_arm = Vector3(88.0 + 25.0 * slam, 0.0, -10.0)
-			target_r_arm = Vector3(88.0 + 25.0 * slam, 0.0, 10.0)
-			target_l_forearm = Vector3(32.0, 0.0, 0.0)
-			target_r_forearm = Vector3(32.0, 0.0, 0.0)
-			target_head_rot = Vector3(-14.0, 0.0, 0.0)
-			eye_energy = 2.4
-		_:
-			var speed_mult := 5.8 if current_state == AIState.INVESTIGATE_NOISE else 3.8
-			_anim_time += delta * speed_mult
-			var stride := sin(_anim_time)
-			target_root_pos = Vector3(0.0, absf(stride) * 0.035, 0.0)
-			target_spine_rot = Vector3(12.0, 0.0, stride * 2.5)
-			target_l_leg = Vector3(stride * 18.0, 0.0, 0.0)
-			target_r_leg = Vector3(-stride * 18.0, 0.0, 0.0)
-			target_l_arm = Vector3(stride * 14.0, 0.0, -5.0)
-			target_r_arm = Vector3(-stride * 14.0, 0.0, 5.0)
-			target_l_forearm = Vector3(16.0, 0.0, 0.0)
-			target_r_forearm = Vector3(16.0, 0.0, 0.0)
-			target_head_rot = Vector3(-12.0, 0.0, 0.0)
-			eye_energy = 1.3
+	var target_root_pos := Vector3.ZERO
+	var is_server_side := not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
+	var horiz_speed := Vector2(velocity.x, velocity.z).length() if is_server_side else _remote_horiz_speed
+
+	if is_dormant:
+		_play_stalker_anim(&"idle", 0.25, 1.0)
+	elif _attack_anim_timer > 0.0 and current_state != AIState.STUNNED_SHY:
+		_play_stalker_anim(&"attack", 0.12, 1.15)
+	else:
+		match current_state:
+			AIState.STUNNED_SHY:
+				_stun_shudder_time += delta
+				var shudder_x := sin(_stun_shudder_time * 42.0) * 0.022
+				target_root_pos = Vector3(shudder_x, 0.0, 0.08)
+				_play_stalker_anim(&"stun", 0.15, 1.0)
+			AIState.RETREAT:
+				_play_stalker_anim(&"chase", 0.18, 1.25)
+			AIState.CHASE:
+				var chase_spd := 0.62 if (is_light_adapted and is_shielding_beam) else 1.05
+				_play_stalker_anim(&"chase", 0.18, chase_spd)
+			AIState.BREACHING_DOOR:
+				_play_stalker_anim(&"attack", 0.15, 1.1)
+			AIState.INVESTIGATE_NOISE:
+				if horiz_speed > 0.15:
+					_play_stalker_anim(&"walk", 0.22, 1.25)
+				else:
+					_play_stalker_anim(&"idle", 0.25, 1.0)
+			_:
+				if horiz_speed > 0.15:
+					_play_stalker_anim(&"walk", 0.22, 1.0)
+				else:
+					_play_stalker_anim(&"idle", 0.25, 1.0)
 
 	var blend := 1.0 if delta <= 0.0 else minf(1.0, delta * 10.0)
 	if model_root:
 		model_root.position = model_root.position.lerp(target_root_pos, blend)
-	if spine_pivot:
-		spine_pivot.rotation_degrees = spine_pivot.rotation_degrees.lerp(target_spine_rot, blend)
-	if left_leg_pivot:
-		left_leg_pivot.rotation_degrees = left_leg_pivot.rotation_degrees.lerp(target_l_leg, blend)
-	if right_leg_pivot:
-		right_leg_pivot.rotation_degrees = right_leg_pivot.rotation_degrees.lerp(target_r_leg, blend)
-	if left_arm_pivot:
-		left_arm_pivot.rotation_degrees = left_arm_pivot.rotation_degrees.lerp(target_l_arm, blend)
-	if right_arm_pivot:
-		right_arm_pivot.rotation_degrees = right_arm_pivot.rotation_degrees.lerp(target_r_arm, blend)
-	if left_forearm_pivot:
-		left_forearm_pivot.rotation_degrees = left_forearm_pivot.rotation_degrees.lerp(target_l_forearm, blend)
-	if right_forearm_pivot:
-		right_forearm_pivot.rotation_degrees = right_forearm_pivot.rotation_degrees.lerp(target_r_forearm, blend)
-	if head_pivot:
-		head_pivot.rotation_degrees = head_pivot.rotation_degrees.lerp(target_head_rot, blend)
-	if eye_left:
-		eye_left.visible = eyes_visible
-	if eye_right:
-		eye_right.visible = eyes_visible
-	if _eye_material:
-		_eye_material.emission_enabled = eyes_visible and eye_energy > 0.01
-		_eye_material.emission_energy_multiplier = eye_energy
 
 
 func _horizontal_distance(a: Vector3, b: Vector3) -> float:

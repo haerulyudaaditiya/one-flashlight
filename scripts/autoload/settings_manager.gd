@@ -4,11 +4,13 @@ signal settings_changed
 signal mouse_sensitivity_changed(value: float)
 signal psx_shader_changed(enabled: bool)
 signal graphics_quality_changed(quality: int)
+signal brightness_changed(value: float)
 signal profile_changed
 
 enum GraphicsQuality { HIGH = 0, MEDIUM = 1, LOW = 2 }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
+const CONFIG_VERSION: int = 2
 
 const DEFAULT_MASTER_VOLUME: float = 0.85
 const DEFAULT_BGM_VOLUME: float = 0.70
@@ -19,6 +21,9 @@ const DEFAULT_SENSITIVITY: float = 0.004
 const DEFAULT_PSX_SHADER_ENABLED: bool = true
 const DEFAULT_FULLSCREEN: bool = false
 const DEFAULT_GRAPHICS_QUALITY: int = GraphicsQuality.HIGH
+const MIN_BRIGHTNESS: float = 0.85
+const MAX_BRIGHTNESS: float = 1.85
+const DEFAULT_BRIGHTNESS: float = 1.35
 const DEFAULT_PLAYER_CALLSIGN: String = "KRU-04"
 const DEFAULT_SUIT_COLOR_ID: int = 0
 const DEFAULT_HEADGEAR_ID: int = 0
@@ -26,12 +31,10 @@ const DEFAULT_DIVISION_ID: int = 0
 const MAX_CALLSIGN_LENGTH: int = 18
 
 const SUIT_PRESETS: Array[Dictionary] = [
-	{"name": "Kuning Karsa", "chest": Color(0.68, 0.56, 0.16), "strip": Color(0.95, 0.78, 0.22), "sleeve": Color(0.68, 0.56, 0.16), "bottom": Color(0.14, 0.13, 0.10)},
-	{"name": "Oranye Evakuasi", "chest": Color(0.76, 0.34, 0.10), "strip": Color(0.98, 0.52, 0.16), "sleeve": Color(0.74, 0.34, 0.11), "bottom": Color(0.15, 0.11, 0.09)},
-	{"name": "Merah Darurat", "chest": Color(0.56, 0.14, 0.14), "strip": Color(0.92, 0.24, 0.22), "sleeve": Color(0.56, 0.15, 0.15), "bottom": Color(0.14, 0.09, 0.09)},
-	{"name": "Biru Teknisi", "chest": Color(0.15, 0.28, 0.46), "strip": Color(0.32, 0.68, 0.96), "sleeve": Color(0.16, 0.30, 0.48), "bottom": Color(0.09, 0.11, 0.15)},
-	{"name": "Hijau Biohazard", "chest": Color(0.18, 0.36, 0.22), "strip": Color(0.36, 0.86, 0.44), "sleeve": Color(0.20, 0.38, 0.24), "bottom": Color(0.09, 0.13, 0.10)},
-	{"name": "Hitam Taktis", "chest": Color(0.11, 0.12, 0.14), "strip": Color(0.66, 0.72, 0.78), "sleeve": Color(0.13, 0.14, 0.16), "bottom": Color(0.07, 0.075, 0.085)},
+	{"name": "Kuning Karsa", "tint": Color(1.0, 0.98, 0.92), "chest": Color(0.68, 0.56, 0.16), "strip": Color(0.95, 0.78, 0.22), "sleeve": Color(0.68, 0.56, 0.16), "bottom": Color(0.14, 0.13, 0.10)},
+	{"name": "Oranye Evakuasi", "tint": Color(1.0, 0.62, 0.42), "chest": Color(0.76, 0.34, 0.10), "strip": Color(0.98, 0.52, 0.16), "sleeve": Color(0.74, 0.34, 0.11), "bottom": Color(0.15, 0.11, 0.09)},
+	{"name": "Hijau Biohazard", "tint": Color(0.58, 0.88, 0.62), "chest": Color(0.18, 0.36, 0.22), "strip": Color(0.36, 0.86, 0.44), "sleeve": Color(0.20, 0.38, 0.24), "bottom": Color(0.09, 0.13, 0.10)},
+	{"name": "Abu Taktis", "tint": Color(0.52, 0.56, 0.62), "chest": Color(0.20, 0.22, 0.25), "strip": Color(0.66, 0.72, 0.78), "sleeve": Color(0.20, 0.22, 0.25), "bottom": Color(0.09, 0.10, 0.12)},
 ]
 const HEADGEAR_NAMES: Array[String] = [
 	"Visor Standar",
@@ -53,6 +56,7 @@ var mouse_sensitivity: float = DEFAULT_SENSITIVITY
 var psx_shader_enabled: bool = DEFAULT_PSX_SHADER_ENABLED
 var fullscreen: bool = DEFAULT_FULLSCREEN
 var graphics_quality: int = DEFAULT_GRAPHICS_QUALITY
+var brightness: float = DEFAULT_BRIGHTNESS
 var player_callsign: String = DEFAULT_PLAYER_CALLSIGN
 var suit_color_id: int = DEFAULT_SUIT_COLOR_ID
 var headgear_id: int = DEFAULT_HEADGEAR_ID
@@ -75,6 +79,7 @@ func load_settings() -> void:
 		psx_shader_enabled = DEFAULT_PSX_SHADER_ENABLED
 		fullscreen = DEFAULT_FULLSCREEN
 		graphics_quality = DEFAULT_GRAPHICS_QUALITY
+		brightness = DEFAULT_BRIGHTNESS
 		player_callsign = DEFAULT_PLAYER_CALLSIGN
 		suit_color_id = DEFAULT_SUIT_COLOR_ID
 		headgear_id = DEFAULT_HEADGEAR_ID
@@ -92,10 +97,15 @@ func load_settings() -> void:
 	psx_shader_enabled = bool(cfg.get_value("video", "psx_shader_enabled", DEFAULT_PSX_SHADER_ENABLED))
 	fullscreen = bool(cfg.get_value("video", "fullscreen", DEFAULT_FULLSCREEN))
 	graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", DEFAULT_GRAPHICS_QUALITY)), 0, 2)
+	brightness = clampf(float(cfg.get_value("video", "brightness", DEFAULT_BRIGHTNESS)), MIN_BRIGHTNESS, MAX_BRIGHTNESS)
 	player_callsign = sanitize_callsign(str(cfg.get_value("profile", "player_callsign", DEFAULT_PLAYER_CALLSIGN)))
 	suit_color_id = clampi(int(cfg.get_value("profile", "suit_color_id", DEFAULT_SUIT_COLOR_ID)), 0, SUIT_PRESETS.size() - 1)
 	headgear_id = clampi(int(cfg.get_value("profile", "headgear_id", DEFAULT_HEADGEAR_ID)), 0, HEADGEAR_NAMES.size() - 1)
 	division_id = clampi(int(cfg.get_value("profile", "division_id", DEFAULT_DIVISION_ID)), 0, DIVISION_NAMES.size() - 1)
+	var cfg_version := int(cfg.get_value("meta", "config_version", 1))
+	if cfg_version < CONFIG_VERSION:
+		brightness = DEFAULT_BRIGHTNESS
+		save_settings()
 
 
 func save_settings() -> Error:
@@ -107,10 +117,12 @@ func save_settings() -> Error:
 	cfg.set_value("video", "psx_shader_enabled", psx_shader_enabled)
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "graphics_quality", graphics_quality)
+	cfg.set_value("video", "brightness", brightness)
 	cfg.set_value("profile", "player_callsign", player_callsign)
 	cfg.set_value("profile", "suit_color_id", suit_color_id)
 	cfg.set_value("profile", "headgear_id", headgear_id)
 	cfg.set_value("profile", "division_id", division_id)
+	cfg.set_value("meta", "config_version", CONFIG_VERSION)
 	return cfg.save(SETTINGS_PATH)
 
 
@@ -122,6 +134,7 @@ func apply_all_settings() -> void:
 	mouse_sensitivity_changed.emit(mouse_sensitivity)
 	psx_shader_changed.emit(psx_shader_enabled)
 	graphics_quality_changed.emit(graphics_quality)
+	brightness_changed.emit(brightness)
 	profile_changed.emit()
 	settings_changed.emit()
 
@@ -177,6 +190,14 @@ func set_fullscreen(enabled: bool, auto_save: bool = true) -> void:
 func set_graphics_quality(quality: int, auto_save: bool = true) -> void:
 	graphics_quality = clampi(quality, 0, 2)
 	graphics_quality_changed.emit(graphics_quality)
+	if auto_save:
+		save_settings()
+	settings_changed.emit()
+
+
+func set_brightness(value: float, auto_save: bool = true) -> void:
+	brightness = clampf(value, MIN_BRIGHTNESS, MAX_BRIGHTNESS)
+	brightness_changed.emit(brightness)
 	if auto_save:
 		save_settings()
 	settings_changed.emit()
@@ -255,6 +276,7 @@ func reset_defaults(auto_save: bool = true) -> void:
 	psx_shader_enabled = DEFAULT_PSX_SHADER_ENABLED
 	fullscreen = DEFAULT_FULLSCREEN
 	graphics_quality = DEFAULT_GRAPHICS_QUALITY
+	brightness = DEFAULT_BRIGHTNESS
 	player_callsign = DEFAULT_PLAYER_CALLSIGN
 	suit_color_id = DEFAULT_SUIT_COLOR_ID
 	headgear_id = DEFAULT_HEADGEAR_ID

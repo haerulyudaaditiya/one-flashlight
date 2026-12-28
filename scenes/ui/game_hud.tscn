@@ -3,8 +3,23 @@
 [ext_resource type="Script" path="res://scripts/ui/game_hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
-[ext_resource type="PackedScene" path="res://scenes/ui/upgrade_shop_modal.tscn" id="4_shop"]
 [ext_resource type="Shader" path="res://assets/shaders/bodycam_glitch.gdshader" id="5_bodycam"]
+[ext_resource type="Script" path="res://scripts/ui/facility_map_canvas.gd" id="6_map_canvas"]
+
+[sub_resource type="Shader" id="Shader_injured_vignette"]
+code = "shader_type canvas_item;
+uniform float intensity : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	float dist = length(uv * vec2(1.15, 1.05));
+	float edge = smoothstep(0.28, 0.78, dist);
+	COLOR = vec4(0.68, 0.04, 0.04, edge * intensity);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_injured"]
+shader = SubResource("Shader_injured_vignette")
+shader_parameter/intensity = 0.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bodycam"]
 shader = ExtResource("5_bodycam")
@@ -35,6 +50,30 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_evac_banner"]
+bg_color = Color(0.18, 0.025, 0.025, 0.90)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.96, 0.22, 0.16, 0.90)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tx_banner"]
+bg_color = Color(0.03, 0.09, 0.14, 0.90)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.78, 1, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [node name="GameHUD" type="CanvasLayer"]
 layer = 5
 visible = false
@@ -50,12 +89,54 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2_theme")
 
+[node name="RoomBadgePanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 12.0
+offset_right = 380.0
+offset_bottom = 38.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/RoomBadgePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 2
+
+[node name="RoomNameLabel" type="Label" parent="Root/RoomBadgePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.76, 0.90, 0.96, 0.95)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 13
+text = "L1 // LIFT AMAN"
+
+[node name="MapHintLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -160.0
+offset_top = 16.0
+offset_right = -20.0
+offset_bottom = 38.0
+grow_horizontal = 0
+mouse_filter = 2
+modulate = Color(0.72, 0.88, 0.96, 0.85)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
+text = "[M] Denah"
+
 [node name="ScorePanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 20.0
-offset_top = 20.0
-offset_right = 310.0
-offset_bottom = 148.0
+offset_top = 44.0
+offset_right = 380.0
+offset_bottom = 172.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -78,7 +159,7 @@ mouse_filter = 2
 modulate = Color(0.45, 0.9, 1, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 15
-text = "SHIFT 1/3  |  KREDIT: 0"
+text = "BABAK 1/3 | SKOR: 0 | BERKAS B-04: 0/3"
 
 [node name="ScoreLabel" type="Label" parent="Root/ScorePanel/Margin/VBox"]
 layout_mode = 2
@@ -110,9 +191,9 @@ text = "Log Insiden: 0 / 5"
 [node name="ObjectivePanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 20.0
-offset_top = 156.0
-offset_right = 310.0
-offset_bottom = 228.0
+offset_top = 180.0
+offset_right = 380.0
+offset_bottom = 252.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -135,7 +216,7 @@ mouse_filter = 2
 modulate = Color(0.92, 0.72, 0.30, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 13
-text = "PROTOKOL SHIFT"
+text = "OBJEKTIF PROYEK B-04"
 
 [node name="ObjectiveTextLabel" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
 layout_mode = 2
@@ -205,7 +286,82 @@ theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
-text = "KUOTA TERCAPAI — KEMBALI KE ELEVATOR!"
+text = "KUOTA TERCAPAI. KEMBALI KE LIFT!"
+
+[node name="EvacuationBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -230.0
+offset_top = 14.0
+offset_right = 230.0
+offset_bottom = 62.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_evac_banner")
+
+[node name="Margin" type="MarginContainer" parent="Root/EvacuationBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 6
+
+[node name="EvacuationTimerLabel" type="Label" parent="Root/EvacuationBanner/Margin"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(1, 0.36, 0.28, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+text = "EVAKUASI KARANTINA: 60.0s"
+
+[node name="TransmissionBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -195.0
+offset_top = 68.0
+offset_right = 195.0
+offset_bottom = 118.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_tx_banner")
+
+[node name="Margin" type="MarginContainer" parent="Root/TransmissionBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 6
+
+[node name="VBox" type="VBoxContainer" parent="Root/TransmissionBanner/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="TransmissionLabel" type="Label" parent="Root/TransmissionBanner/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.42, 0.92, 1, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+text = "TRANSMISI DATA: 0%"
+
+[node name="TransmissionBar" type="ProgressBar" parent="Root/TransmissionBanner/Margin/VBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+max_value = 100.0
+show_percentage = false
 
 [node name="Crosshair" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -338,7 +494,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -560.0
+offset_left = -640.0
 offset_top = -42.0
 offset_right = -20.0
 offset_bottom = -16.0
@@ -348,7 +504,7 @@ mouse_filter = 2
 modulate = Color(1, 1, 1, 0.7)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
-text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Flare | Q: Panik | Tab: Dossier | E: Interaksi"
+text = "LMB: Senter | RMB: Lempar | R: Tepuk | F: Flare | Q: Panik | M: Denah | Tab: Dossier | E: Interaksi"
 
 [node name="GlitchWarningLabel" type="Label" parent="Root"]
 visible = false
@@ -390,6 +546,92 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0.45, 0.02, 0.03, 0)
+
+[node name="InjuredVignette" type="ColorRect" parent="Root"]
+visible = false
+material = SubResource("ShaderMaterial_injured")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="InjuredWarningLabel" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -360.0
+offset_top = -156.0
+offset_right = 360.0
+offset_bottom = -126.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+modulate = Color(1, 0.34, 0.24, 0.96)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+text = "LUKA BERAT. Kembali ke Lift untuk pulih atau sorot Subjek 09!"
+
+[node name="FacilityMapOverlay" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -484.0
+offset_top = -245.0
+offset_right = -20.0
+offset_bottom = 245.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/FacilityMapOverlay"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="Root/FacilityMapOverlay/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="MapHeader" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.55, 0.92, 0.98, 1)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 15
+text = "DENAH SUB-LEVEL B-04 // [M] TUTUP"
+
+[node name="FacilityMapCanvas" type="Control" parent="Root/FacilityMapOverlay/Margin/VBox"]
+custom_minimum_size = Vector2(440, 405)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+script = ExtResource("6_map_canvas")
+
+[node name="MapLegend" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.76, 0.84, 0.90, 0.88)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+text = "LIFT: HIJAU | BREAKER: KUNING | DATA: CYAN | TX: BIRU | L2: GARIS"
 
 [node name="DamageFlash" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -470,7 +712,7 @@ theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 22
 horizontal_alignment = 1
-text = "OPERATOR TUMBANG — MENUNGGU EVAKUASI REKAN [E]"
+text = "OPERATOR TUMBANG: MENUNGGU EVAKUASI REKAN [E]"
 
 [node name="LoreModal" type="ColorRect" parent="Root"]
 visible = false
@@ -551,7 +793,18 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.02, 0.02, 0.03, 0.78)
+color = Color(0.02, 0.02, 0.03, 0.82)
+
+[node name="EndStaticFX" type="ColorRect" parent="Root/EndRoundOverlay"]
+visible = false
+material = SubResource("ShaderMaterial_bodycam")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="Center" type="CenterContainer" parent="Root/EndRoundOverlay"]
 layout_mode = 1
@@ -562,28 +815,42 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="EndPanel" type="PanelContainer" parent="Root/EndRoundOverlay/Center"]
-custom_minimum_size = Vector2(580, 310)
+custom_minimum_size = Vector2(600, 330)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/EndRoundOverlay/Center/EndPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 24
+theme_override_constants/margin_top = 22
 theme_override_constants/margin_right = 28
 theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="Root/EndRoundOverlay/Center/EndPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 alignment = 1
+
+[node name="EndAccentBar" type="ColorRect" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.45, 0.88, 0.56, 1)
+
+[node name="EndSignalLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
+layout_mode = 2
+modulate = Color(0.76, 0.86, 0.90, 0.92)
+theme_override_fonts/font = ExtResource("3_oswald")
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+text = "LAPORAN AKHIR // SUB-LEVEL B-04"
 
 [node name="TitleLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 38
 horizontal_alignment = 1
-text = "SHIFT SELESAI!"
+text = "KONTRAK TERPENUHI"
 
 [node name="SummaryLabel" type="Label" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox"]
 layout_mode = 2
@@ -616,22 +883,6 @@ text = ""
 layout_mode = 2
 theme_override_constants/separation = 24
 alignment = 1
-
-[node name="UpgradeShopButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
-visible = false
-custom_minimum_size = Vector2(165, 44)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 18
-text = "Terminal Upgrade"
-
-[node name="NextShiftButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
-visible = false
-custom_minimum_size = Vector2(165, 44)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 18
-text = "Lanjut Shift"
 
 [node name="PlayAgainButton" type="Button" parent="Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/Buttons"]
 custom_minimum_size = Vector2(150, 44)
@@ -775,5 +1026,55 @@ mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 15
 text = "[TAB] / [ESC] TUTUP"
 
-[node name="UpgradeShopModal" parent="Root" instance=ExtResource("4_shop")]
+[node name="ColdOpenOverlay" type="ColorRect" parent="Root"]
 visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.01, 0.014, 0.02, 0.92)
+
+[node name="ColdOpenLabel" type="Label" parent="Root/ColdOpenOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -460.0
+offset_top = -70.0
+offset_right = 460.0
+offset_bottom = 70.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+modulate = Color(0.86, 0.90, 0.94, 0.96)
+theme_override_constants/line_spacing = 10
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "PT. KARSA LOGISTIK MALAM // DIVISI SALVAGE
+SEKTOR: SUB-LEVEL B-04 (STATUS: KARANTINA)
+04:18 WIB. TIM SHIFT SEBELUMNYA HILANG KONTAK."
+
+[node name="ColdOpenSkipHint" type="Label" parent="Root/ColdOpenOverlay"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -210.0
+offset_top = -44.0
+offset_right = -28.0
+offset_bottom = -18.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+modulate = Color(0.62, 0.66, 0.72, 0.85)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+text = "[SPACE] Lewati"

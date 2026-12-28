@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/enemies/subjek_09/textures/albedo.jpg" id="1_ik75v"]
+[ext_resource type="Texture2D" path="res://assets/characters/enemies/subjek_09/textures/metallic.jpg" id="2_tsjcj"]
+[ext_resource type="Texture2D" path="res://assets/characters/enemies/subjek_09/textures/roughness.jpg" id="3_m5eiq"]
+
+[resource]
+albedo_texture = ExtResource("1_ik75v")
+metallic = 0.12
+metallic_texture = ExtResource("2_tsjcj")
+roughness = 0.92
+roughness_texture = ExtResource("3_m5eiq")
+subsurf_scatter_enabled = true
+subsurf_scatter_strength = 0.35
+subsurf_scatter_skin_mode = true

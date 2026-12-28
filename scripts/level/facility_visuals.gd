@@ -17,6 +17,11 @@ var _led_red_mat: StandardMaterial3D = null
 var _prop_mats: Dictionary = {}
 var _surged_lights: Dictionary = {}
 var _surge_spark_mat: StandardMaterial3D = null
+var _cable_emissive_mat: StandardMaterial3D = null
+var _evacuation_lighting: bool = false
+var _evac_lights: Array[OmniLight3D] = []
+var _evac_orig_colors: Dictionary = {}
+var _evac_orig_energies: Dictionary = {}
 
 
 func _ready() -> void:
@@ -24,9 +29,18 @@ func _ready() -> void:
 	_cache_emergency_lights()
 	_build_environmental_storytelling()
 	_build_environmental_decals()
+	_build_power_cables()
+	_build_ssr_puddles()
+	_build_ambient_dust_particles()
 
 
 func set_multi_shadow_enabled(enabled: bool) -> void:
+	var elev_light := get_node_or_null("Lighting/ElevatorMainLight") as OmniLight3D
+	if elev_light != null:
+		elev_light.shadow_enabled = enabled
+	var front_light := get_node_or_null("Lighting/HallwayFrontLight") as OmniLight3D
+	if front_light != null:
+		front_light.shadow_enabled = enabled
 	var grp := get_node_or_null("Lighting/SwingingLights")
 	if grp == null:
 		return
@@ -51,6 +65,43 @@ func _cache_emergency_lights() -> void:
 		_base_lab1_energy = _light_lab1.light_energy
 	if _light_tunnel_w:
 		_base_tunnel_w_energy = _light_tunnel_w.light_energy
+	_evac_lights.clear()
+	_evac_orig_colors.clear()
+	_evac_orig_energies.clear()
+	var evac_names: Array[String] = [
+		"HallwayFrontLight",
+		"HallwayEmergencyLight1",
+		"HallwayEmergencyLight2",
+		"LabB04EmergencyLight1",
+		"LabB04EmergencyLight2",
+		"TunnelLightWest",
+		"TunnelLightEast",
+		"StorageWorkLight",
+		"ServerRoomWorkLight",
+		"OfficeWorkLight",
+		"TunnelCrossLight",
+		"CCTVLight1",
+	]
+	for lname in evac_names:
+		var light_node := get_node_or_null("Lighting/" + lname) as OmniLight3D
+		if light_node != null:
+			_evac_lights.append(light_node)
+			_evac_orig_colors[lname] = light_node.light_color
+			_evac_orig_energies[lname] = light_node.light_energy
+
+
+func set_evacuation_lighting(active: bool) -> void:
+	_evacuation_lighting = active
+	if active:
+		return
+	for light_node in _evac_lights:
+		if light_node == null:
+			continue
+		var lname := light_node.name
+		if _evac_orig_colors.has(lname):
+			light_node.light_color = _evac_orig_colors[lname]
+		if _evac_orig_energies.has(lname):
+			light_node.light_energy = float(_evac_orig_energies[lname])
 
 
 func _process(delta: float) -> void:
@@ -62,37 +113,51 @@ func _process(delta: float) -> void:
 		else:
 			_surged_lights[lname_var] = left
 
-	# Slow dual-sine emergency flicker (<= 1.8 Hz, WCAG-safe).
-	if _light_front:
-		if _surged_lights.has("HallwayFrontLight"):
-			_light_front.light_energy = _get_surge_energy("HallwayFrontLight", _base_front_energy)
-		else:
-			var f := 0.86 + 0.14 * sin(_flicker_time * 3.1)
-			_light_front.light_energy = _base_front_energy * f
-	if _light_emg1:
-		if _surged_lights.has("HallwayEmergencyLight1"):
-			_light_emg1.light_energy = _get_surge_energy("HallwayEmergencyLight1", _base_emg1_energy)
-		else:
-			var e1 := 0.82 + 0.18 * sin(_flicker_time * 4.7 + 1.2)
-			_light_emg1.light_energy = _base_emg1_energy * e1
-	if _light_emg2:
-		if _surged_lights.has("HallwayEmergencyLight2"):
-			_light_emg2.light_energy = _get_surge_energy("HallwayEmergencyLight2", _base_emg2_energy)
-		else:
-			var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
-			_light_emg2.light_energy = _base_emg2_energy * e2
-	if _light_lab1:
-		if _surged_lights.has("LabB04EmergencyLight1"):
-			_light_lab1.light_energy = _get_surge_energy("LabB04EmergencyLight1", _base_lab1_energy)
-		else:
-			var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
-			_light_lab1.light_energy = _base_lab1_energy * lb
-	if _light_tunnel_w:
-		if _surged_lights.has("TunnelLightWest"):
-			_light_tunnel_w.light_energy = _get_surge_energy("TunnelLightWest", _base_tunnel_w_energy)
-		else:
-			var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
-			_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
+	# Slow dual-sine emergency flicker (<= 1.8 Hz, WCAG-safe) or evacuation crimson pulse.
+	if _evacuation_lighting:
+		var evac_pulse := 0.65 + 0.65 * (0.5 + 0.5 * sin(_flicker_time * 4.8))
+		var evac_col := Color(1.0, 0.14, 0.10, 1.0)
+		for light_node in _evac_lights:
+			if light_node == null:
+				continue
+			var lname := light_node.name
+			var orig_e := float(_evac_orig_energies.get(lname, light_node.light_energy))
+			light_node.light_color = evac_col
+			if _surged_lights.has(lname):
+				light_node.light_energy = _get_surge_energy(lname, orig_e)
+			else:
+				light_node.light_energy = orig_e * evac_pulse
+	else:
+		if _light_front:
+			if _surged_lights.has("HallwayFrontLight"):
+				_light_front.light_energy = _get_surge_energy("HallwayFrontLight", _base_front_energy)
+			else:
+				var f := 0.86 + 0.14 * sin(_flicker_time * 3.1)
+				_light_front.light_energy = _base_front_energy * f
+		if _light_emg1:
+			if _surged_lights.has("HallwayEmergencyLight1"):
+				_light_emg1.light_energy = _get_surge_energy("HallwayEmergencyLight1", _base_emg1_energy)
+			else:
+				var e1 := 0.82 + 0.18 * sin(_flicker_time * 4.7 + 1.2)
+				_light_emg1.light_energy = _base_emg1_energy * e1
+		if _light_emg2:
+			if _surged_lights.has("HallwayEmergencyLight2"):
+				_light_emg2.light_energy = _get_surge_energy("HallwayEmergencyLight2", _base_emg2_energy)
+			else:
+				var e2 := 0.85 + 0.15 * sin(_flicker_time * 3.8 + 2.7)
+				_light_emg2.light_energy = _base_emg2_energy * e2
+		if _light_lab1:
+			if _surged_lights.has("LabB04EmergencyLight1"):
+				_light_lab1.light_energy = _get_surge_energy("LabB04EmergencyLight1", _base_lab1_energy)
+			else:
+				var lb := 0.84 + 0.16 * sin(_flicker_time * 2.4 + 0.6)
+				_light_lab1.light_energy = _base_lab1_energy * lb
+		if _light_tunnel_w:
+			if _surged_lights.has("TunnelLightWest"):
+				_light_tunnel_w.light_energy = _get_surge_energy("TunnelLightWest", _base_tunnel_w_energy)
+			else:
+				var tw := 0.80 + 0.20 * sin(_flicker_time * 5.1 + 1.9)
+				_light_tunnel_w.light_energy = _base_tunnel_w_energy * tw
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
 	if _led_red_mat:
@@ -122,6 +187,7 @@ func trigger_light_surge(light_name: String, duration: float = 6.0) -> bool:
 
 func clear_all_surges() -> void:
 	_surged_lights.clear()
+	set_evacuation_lighting(false)
 	if _light_front:
 		_light_front.light_energy = _base_front_energy
 	if _light_emg1:
@@ -172,26 +238,26 @@ func _apply_procedural_materials() -> void:
 		return
 
 	# Floors (distinct PBR surface response per area; damp concrete reflects flashlight beams)
-	var floor_elevator := _make_pbr_material("rusty_metal", Color(0.82, 0.78, 0.70), 0.68, 0.78, 1.1, 0.42)
+	var floor_elevator := _make_pbr_material("rusty_metal", Color(0.82, 0.78, 0.70), 0.68, 0.24, 1.1, 0.42)
 	var floor_hallway := _make_pbr_material("industrial_floor", Color(0.76, 0.80, 0.84), 0.58, 0.05, 1.2, 0.38)
 	var floor_storage := _make_pbr_material("industrial_floor", Color(0.84, 0.76, 0.68), 0.58, 0.05, 1.2, 0.38)
-	var floor_server := _make_pbr_material("rusty_metal", Color(0.55, 0.64, 0.76), 0.55, 0.80, 1.1, 0.45)
+	var floor_server := _make_pbr_material("rusty_metal", Color(0.55, 0.64, 0.76), 0.55, 0.26, 1.1, 0.45)
 	var floor_office := _make_pbr_material("office_floor", Color(0.78, 0.82, 0.78), 0.68, 0.04, 1.25, 0.45)
 	var floor_lab := _make_pbr_material("office_floor", Color(0.62, 0.74, 0.66), 0.64, 0.08, 1.25, 0.45)
-	var floor_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.74, 0.72, 1.2, 0.46)
-	var floor_generator := _make_pbr_material("industrial_floor", Color(0.46, 0.50, 0.52), 0.16, 0.38, 1.15, 0.42)
+	var floor_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.74, 0.20, 1.2, 0.46)
+	var floor_generator := _make_pbr_material("industrial_floor", Color(0.46, 0.50, 0.52), 0.16, 0.22, 1.15, 0.42)
 	var floor_cctv := _make_pbr_material("office_floor", Color(0.54, 0.62, 0.68), 0.52, 0.12, 1.15, 0.44)
-	var floor_catwalk := _make_pbr_material("rusty_metal", Color(0.48, 0.52, 0.56), 0.56, 0.82, 1.2, 0.52)
+	var floor_catwalk := _make_pbr_material("rusty_metal", Color(0.48, 0.52, 0.56), 0.56, 0.28, 1.2, 0.52)
 	var floor_director := _make_pbr_material("office_floor", Color(0.64, 0.56, 0.48), 0.42, 0.10, 1.1, 0.46)
 
 	# Walls (world-triplanar PBR prevents stretching on CSG boxes)
-	var wall_elevator := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.75, 0.72, 1.15, 0.38)
+	var wall_elevator := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.75, 0.24, 1.15, 0.38)
 	var wall_hallway := _make_pbr_material("concrete_walls", Color(0.72, 0.76, 0.80), 0.88, 0.04, 1.35, 0.34)
 	var wall_storage := _make_pbr_material("concrete_walls", Color(0.82, 0.72, 0.64), 0.88, 0.04, 1.35, 0.34)
-	var wall_server := _make_pbr_material("rusty_metal", Color(0.46, 0.54, 0.66), 0.70, 0.75, 1.2, 0.38)
+	var wall_server := _make_pbr_material("rusty_metal", Color(0.46, 0.54, 0.66), 0.70, 0.26, 1.2, 0.38)
 	var wall_office := _make_pbr_material("concrete_walls", Color(0.70, 0.76, 0.72), 0.88, 0.04, 1.35, 0.34)
 	var wall_lab := _make_pbr_material("concrete_walls", Color(0.56, 0.68, 0.60), 0.84, 0.06, 1.35, 0.36)
-	var wall_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.74, 1.25, 0.42)
+	var wall_tunnel := _make_pbr_material("rusty_metal", Color(0.58, 0.44, 0.36), 0.76, 0.20, 1.25, 0.42)
 	var wall_generator := _make_pbr_material("concrete_walls", Color(0.52, 0.50, 0.46), 0.74, 0.22, 1.4, 0.32)
 	var wall_director := _make_pbr_material("concrete_walls", Color(0.58, 0.56, 0.52), 0.72, 0.16, 1.2, 0.38)
 	var mat_glass := StandardMaterial3D.new()
@@ -291,7 +357,7 @@ func _apply_prop_materials() -> void:
 	if props == null:
 		return
 
-	var mat_rack := _make_pbr_material("rusty_metal", Color(0.62, 0.56, 0.48), 0.78, 0.70, 1.1, 0.65)
+	var mat_rack := _make_pbr_material("rusty_metal", Color(0.62, 0.56, 0.48), 0.78, 0.26, 1.1, 0.65)
 	var mat_srv := StandardMaterial3D.new()
 	mat_srv.albedo_texture = _tex_server_rack()
 	mat_srv.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -300,8 +366,8 @@ func _apply_prop_materials() -> void:
 	mat_srv.uv1_triplanar = true
 	mat_srv.uv1_scale = Vector3(0.45, 0.45, 0.45)
 	mat_srv.emission_enabled = true
-	mat_srv.emission = Color(0.18, 0.55, 0.72, 1.0)
-	mat_srv.emission_energy_multiplier = 0.25
+	mat_srv.emission = Color(0.16, 0.36, 0.44, 1.0)
+	mat_srv.emission_energy_multiplier = 0.08
 	var mat_desk := _make_pbr_material("concrete_walls", Color(0.66, 0.60, 0.52), 0.72, 0.08, 0.9, 0.8)
 
 	for pair in [["StorageProps", mat_rack], ["ServerProps", mat_srv], ["OfficeProps", mat_desk]]:
@@ -429,7 +495,7 @@ func _pmat(
 	return m
 
 
-func _add_decor_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+func _add_decor_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, cast_shadow: bool = true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	var mesh := BoxMesh.new()
@@ -438,12 +504,12 @@ func _add_decor_box(parent: Node3D, node_name: String, size: Vector3, pos: Vecto
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
 
-func _add_decor_cyl(parent: Node3D, node_name: String, r: float, h: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 10) -> MeshInstance3D:
+func _add_decor_cyl(parent: Node3D, node_name: String, r: float, h: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 10, cast_shadow: bool = true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	var mesh := CylinderMesh.new()
@@ -455,7 +521,7 @@ func _add_decor_cyl(parent: Node3D, node_name: String, r: float, h: float, pos: 
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -475,8 +541,8 @@ func _build_environmental_storytelling() -> void:
 	var mat_cardboard := _pmat("cardboard", Color(0.56, 0.45, 0.30), 0.0, 0.90)
 	var mat_drum := _pmat("drum_blue", Color(0.18, 0.32, 0.44), 0.55, 0.50)
 	var mat_hazard := _pmat("hazard_band", Color(0.90, 0.66, 0.14), 0.15, 0.52)
-	var mat_coil := _pmat("coil_cyan", Color(0.28, 0.86, 1.0), 0.25, 0.25, Color(0.22, 0.78, 1.0), 1.15)
-	var mat_chute_glow := _pmat("chute_green", Color(0.24, 0.92, 0.42), 0.1, 0.3, Color(0.20, 0.85, 0.36), 0.95)
+	var mat_coil := _pmat("coil_amber", Color(0.68, 0.44, 0.18), 0.55, 0.38, Color(0.82, 0.48, 0.16), 0.40)
+	var mat_chute_glow := _pmat("chute_olive", Color(0.28, 0.42, 0.24), 0.18, 0.42, Color(0.32, 0.52, 0.26), 0.42)
 	var mat_crt := _pmat("crt_beige", Color(0.68, 0.65, 0.56), 0.08, 0.70)
 	var mat_screen := _pmat("crt_screen", Color(0.14, 0.44, 0.34), 0.1, 0.3, Color(0.18, 0.62, 0.44), 0.48)
 	var mat_pipe := _pmat("pipe_gray", Color(0.28, 0.30, 0.33), 0.62, 0.46)
@@ -539,7 +605,7 @@ func _build_environmental_storytelling() -> void:
 		if ubox != null:
 			ubox.position = Vector3(0.0, -0.55, 0.0)
 			bm.add_child(ubox)
-		_add_decor_box(bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.62), mat_chute_glow)
+		_add_decor_box(bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.62), mat_chute_glow, Vector3.ZERO, false)
 
 	# Storage Room: Poly Haven worn_metal_rack + crates, cardboard boxes & metal drum (NavMesh-safe)
 	var storage_props := get_node_or_null("PropPlaceholders/StorageProps")
@@ -594,10 +660,10 @@ func _build_environmental_storytelling() -> void:
 			var sm := Node3D.new()
 			sm.name = "DecorRoot"
 			rack.add_child(sm)
-			_add_decor_box(sm, "LedStripG_L", Vector3(0.04, 1.85, 0.04), Vector3(-0.52, 0.1, -1.3), _led_green_mat)
-			_add_decor_box(sm, "LedStripR_L", Vector3(0.04, 1.15, 0.04), Vector3(-0.52, 0.25, 0.9), _led_red_mat)
-			_add_decor_box(sm, "LedStripG_R", Vector3(0.04, 1.85, 0.04), Vector3(0.52, 0.1, 1.2), _led_green_mat)
-			_add_decor_box(sm, "LedStripR_R", Vector3(0.04, 1.05, 0.04), Vector3(0.52, -0.1, -0.8), _led_red_mat)
+			_add_decor_box(sm, "LedStripG_L", Vector3(0.04, 1.85, 0.04), Vector3(-0.52, 0.1, -1.3), _led_green_mat, Vector3.ZERO, false)
+			_add_decor_box(sm, "LedStripR_L", Vector3(0.04, 1.15, 0.04), Vector3(-0.52, 0.25, 0.9), _led_red_mat, Vector3.ZERO, false)
+			_add_decor_box(sm, "LedStripG_R", Vector3(0.04, 1.85, 0.04), Vector3(0.52, 0.1, 1.2), _led_green_mat, Vector3.ZERO, false)
+			_add_decor_box(sm, "LedStripR_R", Vector3(0.04, 1.05, 0.04), Vector3(0.52, -0.1, -0.8), _led_red_mat, Vector3.ZERO, false)
 
 	var srv_wall_props := Node3D.new()
 	srv_wall_props.name = "ServerWallProps"
@@ -684,13 +750,13 @@ func _build_environmental_storytelling() -> void:
 	base_grp.name = "Baseboards"
 	model_root.add_child(base_grp)
 	var mat_base := _pmat("baseboard_steel", Color(0.08, 0.09, 0.11), 0.55, 0.68)
-	_add_decor_box(base_grp, "CentralIslandPlinth", Vector3(3.72, 0.16, 3.72), Vector3(0.0, 0.08, 4.0), mat_base)
-	_add_decor_box(base_grp, "HallWallBase_W", Vector3(0.08, 0.16, 12.0), Vector3(-5.78, 0.08, 6.0), mat_base)
-	_add_decor_box(base_grp, "HallWallBase_E", Vector3(0.08, 0.16, 12.0), Vector3(5.78, 0.08, 6.0), mat_base)
-	_add_decor_box(base_grp, "ElevWallBase_L_Hall", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 11.78), mat_base)
-	_add_decor_box(base_grp, "ElevWallBase_R_Hall", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 11.78), mat_base)
-	_add_decor_box(base_grp, "ElevWallBase_L_In", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 12.22), mat_base)
-	_add_decor_box(base_grp, "ElevWallBase_R_In", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 12.22), mat_base)
+	_add_decor_box(base_grp, "CentralIslandPlinth", Vector3(3.72, 0.16, 3.72), Vector3(0.0, 0.08, 4.0), mat_base, Vector3.ZERO, false)
+	_add_decor_box(base_grp, "HallWallBase_W", Vector3(0.08, 0.16, 12.0), Vector3(-5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false)
+	_add_decor_box(base_grp, "HallWallBase_E", Vector3(0.08, 0.16, 12.0), Vector3(5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false)
+	_add_decor_box(base_grp, "ElevWallBase_L_Hall", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 11.78), mat_base, Vector3.ZERO, false)
+	_add_decor_box(base_grp, "ElevWallBase_R_Hall", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 11.78), mat_base, Vector3.ZERO, false)
+	_add_decor_box(base_grp, "ElevWallBase_L_In", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 12.22), mat_base, Vector3.ZERO, false)
+	_add_decor_box(base_grp, "ElevWallBase_R_In", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 12.22), mat_base, Vector3.ZERO, false)
 
 	# Overhead ceiling conduit pipes in Server Room & Central Hallway (zero NavMesh impact)
 	var pipe_grp := Node3D.new()
@@ -703,7 +769,7 @@ func _build_environmental_storytelling() -> void:
 	_add_decor_box(pipe_grp, "JunctionBox1", Vector3(0.42, 0.26, 0.42), Vector3(-3.2, 3.55, 6.2), mat_steel)
 	_add_decor_box(pipe_grp, "JunctionBox2", Vector3(0.42, 0.26, 0.42), Vector3(3.2, 3.55, 1.4), mat_steel)
 
-	# Area 6 — Lab Karantina B-04 props & breached Subjek #09 containment pod (NavMesh-safe)
+	# Area 6: Lab Karantina B-04 props & breached Subjek #09 containment pod (NavMesh-safe)
 	var lab_props := get_node_or_null("PropPlaceholders/LabB04Props")
 	if lab_props != null:
 		var mat_bio := _pmat("lab_bio_glass", Color(0.18, 0.72, 0.36, 0.45), 0.15, 0.18, Color(0.16, 0.85, 0.38), 0.95)
@@ -786,7 +852,7 @@ func _build_environmental_storytelling() -> void:
 		lab_sign.rotation_degrees = Vector3(0.0, 26.0, 0.0)
 		lab_decor.add_child(lab_sign)
 
-	# Area 7 — Terowongan Servis overhead conduit pipes & flush wall utility boxes
+	# Area 7: Terowongan Servis overhead conduit pipes & flush wall utility boxes
 	var tun_grp := Node3D.new()
 	tun_grp.name = "TunnelConduits"
 	model_root.add_child(tun_grp)
@@ -866,9 +932,9 @@ func _build_environmental_storytelling() -> void:
 				desk_c.position = Vector3(0.0, -0.45, 0.0)
 				cm.add_child(desk_c)
 			_add_decor_box(cm, "CctvMonitor1", Vector3(0.55, 0.42, 0.34), Vector3(-0.42, 0.56, -0.18), mat_crt)
-			_add_decor_box(cm, "CctvScreen1", Vector3(0.46, 0.32, 0.04), Vector3(-0.42, 0.56, 0.01), mat_screen)
+			_add_decor_box(cm, "CctvScreen1", Vector3(0.46, 0.32, 0.04), Vector3(-0.42, 0.56, 0.01), mat_screen, Vector3.ZERO, false)
 			_add_decor_box(cm, "CctvMonitor2", Vector3(0.55, 0.42, 0.34), Vector3(0.32, 0.56, -0.18), mat_crt)
-			_add_decor_box(cm, "CctvScreen2", Vector3(0.46, 0.32, 0.04), Vector3(0.32, 0.56, 0.01), mat_screen)
+			_add_decor_box(cm, "CctvScreen2", Vector3(0.46, 0.32, 0.04), Vector3(0.32, 0.56, 0.01), mat_screen, Vector3.ZERO, false)
 
 	# Director Observation Room (Floor 2)
 	var dir_props := get_node_or_null("PropPlaceholders/DirectorProps")
@@ -1049,13 +1115,199 @@ func set_elevator_doors_closed(closed: bool, animate: bool = false) -> void:
 	_elev_door_tween.tween_property(right, "position:x", target_r, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+func set_elevator_door_open(open: bool, animate: bool = false) -> void:
+	set_elevator_doors_closed(not open, animate)
+
+
 func set_elevator_descent_flash(active: bool, time_val: float = 0.0) -> void:
 	var red_light := get_node_or_null("ElevatorDoorRig/ElevatorDescentLight") as OmniLight3D
-	var main_light := get_node_or_null("Lighting/ElevatorLight") as OmniLight3D
+	var main_light := get_node_or_null("Lighting/ElevatorMainLight") as OmniLight3D
+	if main_light == null:
+		main_light = get_node_or_null("Lighting/ElevatorLight") as OmniLight3D
 	if red_light != null:
 		red_light.visible = active
 		if active:
 			var pulse := 0.45 + 0.55 * absf(sin(time_val * 5.2))
 			red_light.light_energy = 1.2 + pulse * 3.4
 	if main_light != null:
-		main_light.light_energy = 0.75 if active else 2.2
+		main_light.light_energy = 1.1 if active else 3.0
+
+
+func set_breaker_power_active(active: bool) -> void:
+	if _cable_emissive_mat == null:
+		return
+	if active:
+		_cable_emissive_mat.albedo_color = Color(0.24, 0.88, 0.68, 1.0)
+		_cable_emissive_mat.emission = Color(0.22, 0.86, 0.66, 1.0)
+		_cable_emissive_mat.emission_energy_multiplier = 0.65
+	else:
+		_cable_emissive_mat.albedo_color = Color(0.95, 0.62, 0.14, 1.0)
+		_cable_emissive_mat.emission = Color(0.95, 0.58, 0.12, 1.0)
+		_cable_emissive_mat.emission_energy_multiplier = 0.55
+
+
+func _build_power_cables() -> void:
+	if get_node_or_null("PowerCableGuide") != null:
+		return
+	var root_node := Node3D.new()
+	root_node.name = "PowerCableGuide"
+	add_child(root_node)
+
+	var mat_conduit := StandardMaterial3D.new()
+	mat_conduit.albedo_color = Color(0.10, 0.11, 0.13, 1.0)
+	mat_conduit.roughness = 0.72
+	mat_conduit.metallic = 0.25
+
+	_cable_emissive_mat = StandardMaterial3D.new()
+	_cable_emissive_mat.albedo_color = Color(0.95, 0.62, 0.14, 1.0)
+	_cable_emissive_mat.emission_enabled = true
+	_cable_emissive_mat.emission = Color(0.95, 0.58, 0.12, 1.0)
+	_cable_emissive_mat.emission_energy_multiplier = 0.55
+	_cable_emissive_mat.roughness = 0.40
+
+	var pts: Array[Vector3] = [
+		Vector3(-2.2, 0.04, 11.6),
+		Vector3(-2.2, 0.04, 6.2),
+		Vector3(-5.6, 0.04, 6.2),
+		Vector3(-5.6, 0.04, -0.4),
+		Vector3(-12.6, 0.04, -0.4),
+		Vector3(-12.6, 0.04, -4.4),
+		Vector3(-17.55, 0.04, -4.4),
+		Vector3(-17.55, 0.04, -14.2),
+		Vector3(-17.65, 1.45, -14.2),
+	]
+
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var b := pts[i + 1]
+		var seg_vec := b - a
+		var length := seg_vec.length()
+		if length < 0.02:
+			continue
+		var mid := (a + b) * 0.5
+		var up_ref := Vector3.UP if absf(seg_vec.normalized().dot(Vector3.UP)) < 0.92 else Vector3.FORWARD
+		var xform := Transform3D(Basis.looking_at(seg_vec.normalized(), up_ref), mid)
+
+		var cable := MeshInstance3D.new()
+		cable.name = "CableSeg_%d" % i
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.06, 0.04, length + 0.04)
+		bm.material = mat_conduit
+		cable.mesh = bm
+		cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cable.transform = xform
+		root_node.add_child(cable)
+
+		var strip := MeshInstance3D.new()
+		strip.name = "CableGlow_%d" % i
+		var sm := BoxMesh.new()
+		sm.size = Vector3(0.022, 0.015, length)
+		sm.material = _cable_emissive_mat
+		strip.mesh = sm
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strip.transform = Transform3D(xform.basis, mid + Vector3(0.0, 0.022, 0.0))
+		root_node.add_child(strip)
+
+	# Small node collars at route turns for industrial silhouette
+	var collar_mesh := CylinderMesh.new()
+	collar_mesh.top_radius = 0.06
+	collar_mesh.bottom_radius = 0.06
+	collar_mesh.height = 0.055
+	collar_mesh.radial_segments = 10
+	collar_mesh.material = _cable_emissive_mat
+	for i in range(pts.size() - 1):
+		var marker := MeshInstance3D.new()
+		marker.name = "CableNode_%d" % i
+		marker.mesh = collar_mesh
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		marker.position = pts[i] + Vector3(0.0, 0.012, 0.0)
+		root_node.add_child(marker)
+
+
+func _build_ssr_puddles() -> void:
+	if get_node_or_null("SsrPuddles") != null:
+		return
+	var root_node := Node3D.new()
+	root_node.name = "SsrPuddles"
+	add_child(root_node)
+
+	var puddle_defs: Array = [
+		["Puddle_CorridorLift", Vector3(1.2, 0.014, 8.6), Vector2(2.8, 2.2), 18.0, 401],
+		["Puddle_AtriumWest", Vector3(-3.8, 0.014, 2.6), Vector2(2.6, 2.0), -25.0, 402],
+		["Puddle_AtriumNorth", Vector3(0.6, 0.014, -1.6), Vector2(3.0, 2.4), 12.0, 403],
+		["Puddle_CorridorWest", Vector3(-9.2, 0.014, -2.1), Vector2(2.4, 1.8), 32.0, 404],
+		["Puddle_LabFront", Vector3(-0.4, 0.014, -18.4), Vector2(3.2, 2.3), -14.0, 405],
+	]
+
+	for def_row in puddle_defs:
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.03, 0.045, 0.055, 0.78)
+		mat.albedo_texture = _tex_decal_blob(Color(1.0, 1.0, 1.0, 1.0), int(def_row[4]), 0.95)
+		mat.roughness = 0.08
+		mat.metallic = 0.05
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+		var pm := PlaneMesh.new()
+		var sz: Vector2 = def_row[2]
+		pm.size = sz
+		pm.material = mat
+
+		var mi := MeshInstance3D.new()
+		mi.name = str(def_row[0])
+		mi.mesh = pm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = def_row[1]
+		mi.rotation_degrees = Vector3(0.0, float(def_row[3]), 0.0)
+		root_node.add_child(mi)
+
+
+func _build_ambient_dust_particles() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if get_node_or_null("AmbientDust") != null:
+		return
+	var root_node := Node3D.new()
+	root_node.name = "AmbientDust"
+	add_child(root_node)
+
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.86, 0.92, 0.98, 0.14), Color(0.86, 0.92, 0.98, 0.0)])
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.width = 32
+	grad_tex.height = 32
+	grad_tex.fill = GradientTexture2D.FILL_RADIAL
+	grad_tex.fill_from = Vector2(0.5, 0.5)
+	grad_tex.fill_to = Vector2(0.5, 0.0)
+
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.88, 0.92, 0.96, 0.16)
+	mat.albedo_texture = grad_tex
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.035, 0.035)
+	qm.material = mat
+
+	for pair in [["Dust_Atrium", Vector3(0.0, 2.2, 6.8), Vector3(4.8, 1.8, 4.8)], ["Dust_Corridor", Vector3(0.0, 1.8, -1.5), Vector3(6.5, 1.4, 2.6)]]:
+		var p := CPUParticles3D.new()
+		p.name = str(pair[0])
+		p.position = pair[1]
+		p.mesh = qm
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.amount = 28
+		p.lifetime = 5.5
+		p.preprocess = 2.0
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = pair[2]
+		p.direction = Vector3(0.2, 0.15, 0.1)
+		p.spread = 180.0
+		p.gravity = Vector3(0.0, -0.015, 0.0)
+		p.initial_velocity_min = 0.04
+		p.initial_velocity_max = 0.12
+		p.scale_amount_min = 0.6
+		p.scale_amount_max = 1.4
+		root_node.add_child(p)
