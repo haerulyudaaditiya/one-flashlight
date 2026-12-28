@@ -60,6 +60,9 @@ const SUBJEK_ANIM_LIB: AnimationLibrary = preload("res://assets/characters/enemi
 @export var is_light_adapted: bool = false
 @export var is_shielding_beam: bool = false
 @export var is_dormant: bool = false
+var is_scripted_event: bool = false
+var _dormant_check_timer: float = 0.0
+var _scripted_anim_name: StringName = &"walk"
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed_multiplier: float = 1.0
@@ -207,6 +210,9 @@ func get_head_global_position() -> Vector3:
 func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dormant: bool = false) -> void:
 	speed_multiplier = maxf(0.5, speed_mult)
 	is_dormant = start_dormant
+	is_scripted_event = false
+	_dormant_check_timer = 0.0
+	_scripted_anim_name = &"walk"
 	_retreat_duration = RETREAT_DURATION
 	_footstep_timer = 0.0
 	footstep_sounds_played = 0
@@ -298,11 +304,19 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	if is_scripted_event:
+		velocity = Vector3.ZERO
+		return
+
 	if is_dormant:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_apply_gravity(delta)
 		move_and_slide()
+		_dormant_check_timer -= delta
+		if _dormant_check_timer <= 0.0:
+			_dormant_check_timer = PERCEPTION_INTERVAL
+			_check_dormant_wakeup()
 		return
 
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
@@ -383,7 +397,7 @@ func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 
 
 func _tick_idle_audio(delta: float) -> void:
-	if AudioManager == null or is_dormant:
+	if AudioManager == null or is_dormant or is_scripted_event:
 		return
 	if (
 		current_state != AIState.PATROL
@@ -401,7 +415,7 @@ func _tick_idle_audio(delta: float) -> void:
 
 
 func _tick_footstep_audio(delta: float) -> void:
-	if is_dormant:
+	if is_dormant or is_scripted_event:
 		return
 	if (
 		current_state != AIState.PATROL
@@ -438,6 +452,41 @@ func force_retreat_from(source_pos: Vector3, duration: float = 3.5) -> void:
 	_breach_door = null
 	change_state(AIState.RETREAT)
 	_retreat_duration = maxf(0.5, duration)
+
+
+func set_scripted_event(active: bool, anim_name: StringName = &"walk") -> void:
+	is_scripted_event = active
+	_scripted_anim_name = anim_name
+	velocity = Vector3.ZERO
+
+
+func wake_from_proximity(player_pos: Vector3, from_flash: bool = false) -> void:
+	if not is_dormant:
+		return
+	is_dormant = false
+	_cache_waypoints()
+	if AudioManager != null:
+		AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 28.0, 0.05, 1.5)
+	if from_flash:
+		var fl := _get_shared_flashlight()
+		_retreat_source_pos = fl.global_position if fl != null else player_pos
+		change_state(AIState.STUNNED_SHY)
+	else:
+		_last_seen_player_pos = player_pos
+		change_state(AIState.CHASE)
+
+
+func _check_dormant_wakeup() -> void:
+	var p := _get_local_player()
+	if p == null or p.is_downed:
+		return
+	var rm := _get_round_manager()
+	if rm != null and rm.is_position_in_safe_zone(p.global_position):
+		return
+	var flashed := _is_exposed_to_flashlight()
+	var near_los := global_position.distance_to(p.global_position) < 6.0 and _has_line_of_sight(p)
+	if flashed or near_los:
+		wake_from_proximity(p.global_position, flashed)
 
 
 func wake_from_breaker(activator_pos: Vector3) -> void:
@@ -787,7 +836,7 @@ func _check_stuck(delta: float, repath_on_stuck: bool) -> bool:
 
 
 func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
-	if is_dormant:
+	if is_dormant or is_scripted_event:
 		return
 	var round_mgr := _get_round_manager()
 	if round_mgr != null:
@@ -923,7 +972,7 @@ func _check_hitbox_overlaps() -> void:
 
 
 func _try_attack_player(player: Character) -> void:
-	if _attack_cooldown > 0.0 or is_dormant:
+	if _attack_cooldown > 0.0 or is_dormant or is_scripted_event:
 		return
 	if current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT:
 		return
@@ -987,7 +1036,9 @@ func _apply_visuals(delta: float) -> void:
 	var target_root_pos := Vector3.ZERO
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 
-	if is_dormant:
+	if is_scripted_event:
+		_play_stalker_anim(_scripted_anim_name, 0.18, 1.15)
+	elif is_dormant:
 		_play_stalker_anim(&"idle", 0.25, 1.0)
 	elif _attack_anim_timer > 0.0 and current_state != AIState.STUNNED_SHY:
 		_play_stalker_anim(&"attack", 0.12, 1.15)

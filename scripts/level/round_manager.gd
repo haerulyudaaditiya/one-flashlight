@@ -35,20 +35,11 @@ const EVACUATION_DURATION: float = 75.0
 const EVAC_STALKER_SPEED_MULT: float = 1.12
 const BASE_QUOTA_SCORE: int = 600
 const STORY_FILE_RADIO_MESSAGES: Array[String] = [
-	(
-		"BERKAS 1/3: Subjek 09 adalah Hendra, eks kepala teknisi B-04. "
-		+ "PT. Karsa meninggalkannya saat kebocoran sel untuk menutupi eksperimen gagal."
-	),
-	(
-		"BERKAS 2/3: Manajemen sengaja membatasi kru hanya pada satu senter UV "
-		+ "dan memutus daya lift pukul 04:00 sebagai uji kendali cahaya."
-	),
-	(
-		"BERKAS 3/3: Seluruh bukti kejahatan PT. Karsa lengkap. "
-		+ "Ambil Kunci Override di Karantina dan unggah data di Pos Keamanan."
-	),
+	"Berkas 1/3: Subjek 09 adalah Hendra, eks teknisi B-04.",
+	"Berkas 2/3: PT. Karsa memutus daya lift pukul 04:00.",
+	"Berkas 3/3: Bukti lengkap. Unggah di Pos Keamanan.",
 ]
-const TRANSMISSION_COMPLETE_RADIO: String = "TRANSMISI 100%: Bukti PROYEK B-04 terkirim ke publik! Segera lari ke Lift!"
+const TRANSMISSION_COMPLETE_RADIO: String = "Transmisi 100% terkirim. Segera kembali ke Lift!"
 
 var round_state: int = RoundState.LOBBY
 var current_score: int = 0
@@ -175,6 +166,11 @@ func on_power_breaker_activated() -> void:
 	power_restored = true
 	if current_act < 2:
 		current_act = 2
+	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
+	if doors_root != null:
+		for ch in doors_root.get_children():
+			if ch is FacilityDoor and (ch as FacilityDoor).requires_power:
+				(ch as FacilityDoor).unlock_door()
 	_emit_story_state()
 
 
@@ -182,16 +178,12 @@ func on_security_keypad_unlocked() -> void:
 	security_keypad_unlocked = true
 	if current_act < 3:
 		current_act = 3
-	_show_story_radio(
-		"POS KEAMANAN TERBUKA: Akses CCTV dan Terminal Transmisi aktif. Cari Kartu Akses Karantina di Dekontaminasi.",
-		6.0,
-		false
-	)
+	_show_story_radio("Pos Keamanan terbuka. Cari Kartu Akses di Dekontaminasi.", 4.0, false)
 	_emit_story_state()
 
 
 func collect_quarantine_keycard(bypass_dist: bool = false) -> bool:
-	if round_state != RoundState.PLAYING or has_quarantine_keycard:
+	if round_state != RoundState.PLAYING or has_quarantine_keycard or not power_restored:
 		return false
 	var player := _get_local_player()
 	var item := (
@@ -215,9 +207,7 @@ func collect_quarantine_keycard(bypass_dist: bool = false) -> bool:
 				(ch as FacilityDoor).unlock_door()
 	if AudioManager != null:
 		AudioManager.play_sfx_2d(&"sfx_loot_pickup", 0.04, 0.0)
-	_show_story_radio(
-		"KARTU AKSES KARANTINA DIAMBIL: Pintu Zona Karantina terbuka. Ambil Kunci Override Lift di dalam.", 6.0, false
-	)
+	_show_story_radio("Kartu Akses aktif. Zona Karantina terbuka.", 4.0, false)
 	_emit_story_state()
 	_emit_round_state(true)
 	return true
@@ -243,11 +233,7 @@ func collect_lift_override(bypass_dist: bool = false) -> bool:
 	if AudioManager != null:
 		AudioManager.play_sfx_2d(&"sfx_loot_pickup", 0.04, 0.0)
 	_start_evacuation()
-	_show_story_radio(
-		"OVERRIDE LIFT AKTIF: Karantina menyegel sektor dalam 75 detik! Lari ke Lift atau unggah bukti 8 dtk di Pos Keamanan!",
-		6.5,
-		false
-	)
+	_show_story_radio("Karantina menyegel 75 dtk! Ke Lift atau unggah bukti.", 4.5, false)
 	_emit_story_state()
 	_emit_round_state(true)
 	return true

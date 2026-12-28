@@ -13,6 +13,7 @@ extends Node3D
 @export var requires_keypad: bool = false
 @export var keypad_code: String = "0214"
 @export var requires_keycard: bool = false
+@export var requires_power: bool = false
 
 var is_open: bool = false
 var is_locked: bool = false
@@ -41,7 +42,7 @@ func _ready() -> void:
 		status_front.material_override = _status_mat
 	if status_back != null:
 		status_back.material_override = _status_mat
-	is_locked = starts_locked or is_one_way_shortcut or requires_keypad or requires_keycard
+	is_locked = starts_locked or requires_power or is_one_way_shortcut or requires_keypad or requires_keycard
 	is_open = false
 	_apply_status_visual()
 	if hinge_pivot != null:
@@ -56,7 +57,7 @@ static func from_collider(obj: Object) -> FacilityDoor:
 
 func reset_for_new_round() -> void:
 	is_open = false
-	is_locked = starts_locked or is_one_way_shortcut or requires_keypad or requires_keycard
+	is_locked = starts_locked or requires_power or is_one_way_shortcut or requires_keypad or requires_keycard
 	_apply_door_state(false, is_locked, false, false, true)
 
 
@@ -72,7 +73,12 @@ func can_actor_unlock_shortcut(actor: Node3D) -> bool:
 func get_interact_prompt(actor: Node3D) -> String:
 	if is_locked:
 		if requires_keypad:
+			var rm := _get_round_manager()
+			if rm != null and not rm.power_restored:
+				return "KEYPAD MATI: NYALAKAN GENERATOR"
 			return "[E] Keypad 4-Digit (%s)" % display_name
+		if requires_power:
+			return locked_hint
 		if requires_keycard:
 			return locked_hint
 		if can_actor_unlock_shortcut(actor):
@@ -85,6 +91,10 @@ func get_interact_prompt(actor: Node3D) -> String:
 
 func try_unlock_keypad(code: String) -> bool:
 	if not requires_keypad:
+		return false
+	var rm_chk := _get_round_manager()
+	if rm_chk != null and not rm_chk.power_restored:
+		_play_locked_feedback()
 		return false
 	if code != keypad_code:
 		_play_locked_feedback()
@@ -118,6 +128,9 @@ func toggle(player: Character = null) -> void:
 		return
 	if is_locked:
 		if requires_keypad:
+			if rm != null and not rm.power_restored:
+				_play_locked_feedback()
+				return
 			var lvl := get_node_or_null("/root/Level")
 			if lvl != null and lvl.has_method("open_keypad_modal"):
 				lvl.open_keypad_modal(self)
@@ -245,7 +258,10 @@ func _apply_status_visual() -> void:
 		_status_mat.albedo_color = Color(0.95, 0.18, 0.14, 1.0)
 		_status_mat.emission = Color(0.95, 0.16, 0.12, 1.0)
 		_status_mat.emission_energy_multiplier = 1.4
-	elif (starts_locked or is_one_way_shortcut or requires_keypad or requires_keycard) and not is_locked:
+	elif (
+		(starts_locked or requires_power or is_one_way_shortcut or requires_keypad or requires_keycard)
+		and not is_locked
+	):
 		_status_mat.albedo_color = Color(0.22, 0.95, 0.42, 1.0)
 		_status_mat.emission = Color(0.20, 0.92, 0.40, 1.0)
 		_status_mat.emission_energy_multiplier = 1.3
