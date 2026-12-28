@@ -21,7 +21,9 @@ const SKIN_IDS: Array[String] = ["blue", "yellow", "green", "red"]
 @onready var solo_button: Button = $Margin/PlayPanel/Inner/VBox/SoloButton
 @onready var address_input: LineEdit = $Margin/PlayPanel/Inner/VBox/JoinRow/AddressInput
 @onready var host_ip_hint_label: Label = $Margin/PlayPanel/Inner/VBox/HostIpHintLabel
-@onready var lan_rooms_list: VBoxContainer = get_node_or_null("Margin/PlayPanel/Inner/VBox/LanRoomsScroll/LanRoomsList") as VBoxContainer
+@onready var lan_rooms_list: VBoxContainer = (
+	get_node_or_null("Margin/PlayPanel/Inner/VBox/LanRoomsScroll/LanRoomsList") as VBoxContainer
+)
 @onready var tutorial_modal: TutorialModal = $TutorialModal
 @onready var options_modal: OptionsModal = $OptionsModal
 @onready var credits_modal: CreditsModal = get_node_or_null("CreditsModal") as CreditsModal
@@ -250,9 +252,10 @@ func _refresh_lan_rooms(rooms: Array) -> void:
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		btn.text = "%s (%d/%d) - %s" % [room_name, cur_p, max_p, room_ip]
-		btn.pressed.connect(func() -> void:
-			address_input.text = room_ip
-			join_pressed.emit(nick_input.text.strip_edges(), get_skin(), room_ip)
+		btn.pressed.connect(
+			func() -> void:
+				address_input.text = room_ip
+				join_pressed.emit(nick_input.text.strip_edges(), get_skin(), room_ip)
 		)
 		lan_rooms_list.add_child(btn)
 
@@ -283,7 +286,10 @@ func _on_profile_changed() -> void:
 	if SettingsManager == null:
 		return
 	var new_cs := SettingsManager.player_callsign
-	if nick_input and (nick_input.text.strip_edges().is_empty() or nick_input.text.strip_edges() == _last_synced_callsign):
+	if (
+		nick_input
+		and (nick_input.text.strip_edges().is_empty() or nick_input.text.strip_edges() == _last_synced_callsign)
+	):
 		nick_input.text = new_cs
 	_last_synced_callsign = new_cs
 

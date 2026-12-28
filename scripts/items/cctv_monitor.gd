@@ -57,11 +57,7 @@ func _process(delta: float) -> void:
 	_frame_accum += delta
 	if _frame_accum >= 1.0 / UPDATE_FPS:
 		_frame_accum = 0.0
-		security_camera.rotation = Vector3(
-			_base_rot.x,
-			_base_rot.y + deg_to_rad(sin(_pan_time * 0.45) * 10.0),
-			0.0
-		)
+		security_camera.rotation = Vector3(_base_rot.x, _base_rot.y + deg_to_rad(sin(_pan_time * 0.45) * 10.0), 0.0)
 		sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 

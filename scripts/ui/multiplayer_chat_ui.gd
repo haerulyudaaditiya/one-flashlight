@@ -129,10 +129,11 @@ func _on_feed_timer_timeout() -> void:
 	_stop_fade_tween()
 	fade_tween = create_tween()
 	fade_tween.tween_property(chat, "modulate:a", 0.0, FEED_FADE_SECONDS)
-	fade_tween.tween_callback(func() -> void:
-		chat.hide()
-		if not chat_visible:
-			hide()
+	fade_tween.tween_callback(
+		func() -> void:
+			chat.hide()
+			if not chat_visible:
+				hide()
 	)
 
 

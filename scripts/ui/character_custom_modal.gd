@@ -16,8 +16,10 @@ var _suit_buttons: Array[Button] = []
 var _headgear_buttons: Array[Button] = []
 var _division_buttons: Array[Button] = []
 
-@onready var preview_container: SubViewportContainer = $Center/Panel/Margin/VBox/Content/PreviewCol/PreviewBox/PreviewContainer
-@onready var preview_pivot: Node3D = $Center/Panel/Margin/VBox/Content/PreviewCol/PreviewBox/PreviewContainer/PreviewViewport/PreviewPivot
+@onready
+var preview_container: SubViewportContainer = $Center/Panel/Margin/VBox/Content/PreviewCol/PreviewBox/PreviewContainer
+@onready
+var preview_pivot: Node3D = $Center/Panel/Margin/VBox/Content/PreviewCol/PreviewBox/PreviewContainer/PreviewViewport/PreviewPivot
 @onready var preview_identity_label: Label = $Center/Panel/Margin/VBox/Content/PreviewCol/IdentityBadge
 @onready var callsign_input: LineEdit = $Center/Panel/Margin/VBox/Content/FormCol/CallsignRow/CallsignInput
 @onready var suit_grid: GridContainer = $Center/Panel/Margin/VBox/Content/FormCol/SuitGrid
@@ -183,17 +185,23 @@ func _refresh_selection_visuals() -> void:
 		_suit_buttons[i].modulate = Color(1.0, 0.94, 0.72, 1.0) if i == _draft_suit_id else Color(0.84, 0.86, 0.90, 0.9)
 	for i in range(_headgear_buttons.size()):
 		_headgear_buttons[i].set_pressed_no_signal(i == _draft_headgear_id)
-		_headgear_buttons[i].modulate = Color(1.0, 0.94, 0.72, 1.0) if i == _draft_headgear_id else Color(0.84, 0.86, 0.90, 0.9)
+		_headgear_buttons[i].modulate = (
+			Color(1.0, 0.94, 0.72, 1.0) if i == _draft_headgear_id else Color(0.84, 0.86, 0.90, 0.9)
+		)
 	for i in range(_division_buttons.size()):
 		_division_buttons[i].set_pressed_no_signal(i == _draft_division_id)
-		_division_buttons[i].modulate = Color(1.0, 0.94, 0.72, 1.0) if i == _draft_division_id else Color(0.84, 0.86, 0.90, 0.9)
+		_division_buttons[i].modulate = (
+			Color(1.0, 0.94, 0.72, 1.0) if i == _draft_division_id else Color(0.84, 0.86, 0.90, 0.9)
+		)
 
 
 func _apply_preview() -> void:
 	if _preview_avatar != null:
 		_preview_avatar.apply_character_profile(_draft_callsign, _draft_suit_id, _draft_headgear_id, _draft_division_id)
 	if preview_identity_label != null:
-		var div_name := SettingsManager.get_division_name(_draft_division_id) if SettingsManager != null else "DIVISI SALVAGE"
+		var div_name := (
+			SettingsManager.get_division_name(_draft_division_id) if SettingsManager != null else "DIVISI SALVAGE"
+		)
 		preview_identity_label.text = "%s\n%s\n[SERET UNTUK MEMUTAR]" % [_draft_callsign, div_name]
 
 

@@ -3,7 +3,10 @@ extends StaticBody3D
 
 const BREAKER_NOISE_RADIUS: float = 24.0
 const BREAKER_NOISE_PRIORITY: int = 3
-const DISPATCH_MESSAGE: String = "PUSAT: Listrik aktif, pintu Lab B-04 terbuka. Pergerakan Subjek 09 terdeteksi! Amankan 3 berkas kunci B-04 pada Denah [M]. Sorot matanya dengan senter UV."
+const DISPATCH_MESSAGE: String = (
+	"PUSAT: Listrik aktif, pintu Lab B-04 terbuka. Pergerakan Subjek 09 terdeteksi! "
+	+ "Amankan 3 berkas kunci B-04 pada Denah [M]. Sorot matanya dengan senter UV."
+)
 
 @export var target_door_id: String = "door_lab_b04"
 
@@ -127,7 +130,12 @@ func _apply_visuals(animate: bool) -> void:
 	var target_x := 42.0 if is_activated else -42.0
 	if animate:
 		_lever_tween = create_tween()
-		_lever_tween.tween_property(lever_pivot, "rotation_degrees:x", target_x, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		(
+			_lever_tween
+			. tween_property(lever_pivot, "rotation_degrees:x", target_x, 0.22)
+			. set_trans(Tween.TRANS_BACK)
+			. set_ease(Tween.EASE_OUT)
+		)
 	else:
 		lever_pivot.rotation_degrees.x = target_x
 

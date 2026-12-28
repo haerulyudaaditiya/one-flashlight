@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GODOT_VERSION: 4.7-stable
+  GODOT_VERSION: 4.8-stable
 
 jobs:
   gdscript-quality:
@@ -33,12 +33,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -48,10 +48,10 @@ jobs:
         run: python -m pip install --requirement requirements-dev.txt
 
       - name: Lint GDScript
-        run: gdlint scripts
+        run: gdlint scripts tests
 
       - name: Check GDScript formatting
-        run: gdformat --check scripts
+        run: gdformat --check scripts tests
 
   godot-headless-check:
     name: Godot headless check
@@ -59,13 +59,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
 
       - name: Cache Godot binary
         id: cache-godot
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/godot
           key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
@@ -87,3 +87,19 @@ jobs:
 
       - name: Import and validate project
         run: "Godot_v${GODOT_VERSION}_linux.x86_64 --headless --path . --import"
+
+      - name: Run headless test suite
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tests=(tests/test_*.gd)
+          if [ ${#tests[@]} -eq 0 ]; then
+            echo "No test files found in tests/test_*.gd"
+            exit 1
+          fi
+          for t in "${tests[@]}"; do
+            echo "=== Running ${t} ==="
+            Godot_v${GODOT_VERSION}_linux.x86_64 --headless --path . --script "${t}"
+          done

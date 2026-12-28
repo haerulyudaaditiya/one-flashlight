@@ -166,9 +166,10 @@ func _sync_door_state(open: bool, locked: bool, hard_slam: bool, is_breach: bool
 	var trans := Tween.TRANS_BACK if is_breach else (Tween.TRANS_QUAD if hard_slam else Tween.TRANS_CUBIC)
 	var ease_t := Tween.EASE_OUT if not hard_slam else Tween.EASE_IN
 	_swing_tween.tween_property(hinge_pivot, "rotation_degrees:y", target_deg, dur).set_trans(trans).set_ease(ease_t)
-	_swing_tween.tween_callback(func() -> void:
-		if door_body != null:
-			door_body.collision_layer = 6
+	_swing_tween.tween_callback(
+		func() -> void:
+			if door_body != null:
+				door_body.collision_layer = 6
 	)
 
 	if hard_slam or is_breach:

@@ -224,12 +224,16 @@ func _update_carry_visuals() -> void:
 				for child in _carry_model_root.get_children():
 					_carry_model_root.remove_child(child)
 					child.queue_free()
-				_carry_model_root.add_child(LootModelFactory.build_loot_model(carried_loot_name, carrying_heavy_loot, 0.58, false))
+				_carry_model_root.add_child(
+					LootModelFactory.build_loot_model(carried_loot_name, carrying_heavy_loot, 0.58, false)
+				)
 			if _world_carry_model_root != null:
 				for child in _world_carry_model_root.get_children():
 					_world_carry_model_root.remove_child(child)
 					child.queue_free()
-				_world_carry_model_root.add_child(LootModelFactory.build_loot_model(carried_loot_name, carrying_heavy_loot, 0.82, false))
+				_world_carry_model_root.add_child(
+					LootModelFactory.build_loot_model(carried_loot_name, carrying_heavy_loot, 0.82, false)
+				)
 	else:
 		_built_carry_key = ""
 
@@ -257,7 +261,9 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 	_first_person_hud.visible = false
 	if interaction_raycast != null:
 		var tp_dist: float = _spring_arm_offset.third_person_distance if _spring_arm_offset != null else 5.0
-		interaction_raycast.target_position = Vector3(0.0, 0.0, -2.5) if first_person else Vector3(0.0, 0.0, -(tp_dist + 2.8))
+		interaction_raycast.target_position = (
+			Vector3(0.0, 0.0, -2.5) if first_person else Vector3(0.0, 0.0, -(tp_dist + 2.8))
+		)
 	_update_carry_visuals()
 
 
@@ -328,7 +334,9 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		var step_speed := Vector2(velocity.x, velocity.z).length()
 		if step_speed > 0.6:
-			var interval := 0.65 if carrying_heavy_loot else (0.33 if (can_sprint and Input.is_action_pressed("shift")) else 0.48)
+			var interval := (
+				0.65 if carrying_heavy_loot else (0.33 if (can_sprint and Input.is_action_pressed("shift")) else 0.48)
+			)
 			_footstep_timer += delta
 			if _footstep_timer >= interval:
 				_footstep_timer = 0.0
@@ -458,13 +466,26 @@ func _process(delta: float) -> void:
 	if _spring_arm_offset != null:
 		var current_scene := get_tree().get_current_scene()
 		var blocked := is_downed
-		if current_scene != null and current_scene.has_method("is_gameplay_input_blocked") and current_scene.is_gameplay_input_blocked():
+		if (
+			current_scene != null
+			and current_scene.has_method("is_gameplay_input_blocked")
+			and current_scene.is_gameplay_input_blocked()
+		):
 			blocked = true
 		var strafe := 0.0 if blocked else Input.get_axis("move_left", "move_right")
 		var horiz_speed := 0.0 if blocked else Vector2(velocity.x, velocity.z).length()
-		var sprinting := (not blocked) and can_sprint and not is_exhausted and stamina > 0.0 and Input.is_action_pressed("shift") and horiz_speed > 0.5
+		var sprinting := (
+			(not blocked)
+			and can_sprint
+			and not is_exhausted
+			and stamina > 0.0
+			and Input.is_action_pressed("shift")
+			and horiz_speed > 0.5
+		)
 		var exhaust_factor := 1.0 if is_exhausted else clampf((35.0 - stamina) / 35.0, 0.0, 1.0)
-		_spring_arm_offset.update_camera_feel(delta, horiz_speed, strafe, sprinting, carrying_heavy_loot, is_on_floor(), exhaust_factor)
+		_spring_arm_offset.update_camera_feel(
+			delta, horiz_speed, strafe, sprinting, carrying_heavy_loot, is_on_floor(), exhaust_factor
+		)
 	if _carry_pivot and not carried_loot_name.is_empty() and _is_local_first_person():
 		var spd := Vector2(velocity.x, velocity.z).length()
 		var factor := clampf(spd / 5.0, 0.15, 1.3)
@@ -496,7 +517,9 @@ func _move(delta: float, override_input: Vector2 = Vector2.INF) -> void:
 	direction = direction.rotated(Vector3.UP, _spring_arm_offset.rotation.y)
 
 	var has_input := direction.length_squared() > 0.001
-	var target_horiz := Vector2(direction.x * _current_speed, direction.z * _current_speed) if has_input else Vector2.ZERO
+	var target_horiz := (
+		Vector2(direction.x * _current_speed, direction.z * _current_speed) if has_input else Vector2.ZERO
+	)
 	var rate := (GROUND_ACCEL if has_input else GROUND_DECEL) if is_on_floor() else AIR_ACCEL
 	var cur_horiz := Vector2(velocity.x, velocity.z).move_toward(target_horiz, rate * delta)
 	velocity.x = cur_horiz.x
@@ -521,11 +544,9 @@ func _update_stamina(delta: float, force_sprinting: bool = false) -> void:
 			is_exhausted = false
 
 	var move_in := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var wants_sprint := force_sprinting or (
-		can_sprint
-		and not is_exhausted
-		and Input.is_action_pressed("shift")
-		and move_in.length() > 0.1
+	var wants_sprint := (
+		force_sprinting
+		or (can_sprint and not is_exhausted and Input.is_action_pressed("shift") and move_in.length() > 0.1)
 	)
 	if wants_sprint and stamina > 0.0:
 		stamina = maxf(0.0, stamina - STAMINA_DRAIN_RATE * delta)
@@ -826,7 +847,9 @@ func _handle_flashlight_and_interact() -> void:
 	if Input.is_action_just_pressed("throw_flare") and round_mgr != null and round_mgr.flare_count > 0:
 		var flare_cam := get_camera()
 		if flare_cam != null:
-			round_mgr.request_throw_flare.rpc_id(1, flare_cam.global_position, -flare_cam.global_transform.basis.z.normalized())
+			round_mgr.request_throw_flare.rpc_id(
+				1, flare_cam.global_position, -flare_cam.global_transform.basis.z.normalized()
+			)
 
 	if is_holder and Input.is_action_just_pressed("throw_flashlight"):
 		var cam := get_camera()
@@ -862,7 +885,12 @@ func get_interact_prompt() -> String:
 		return "KAMU TUMBANG: Tunggu rekan menolong [E]"
 	var flashlight := get_shared_flashlight()
 	if is_hiding:
-		var fl_lit := flashlight != null and flashlight.holder_peer_id == multiplayer.get_unique_id() and flashlight.is_on and flashlight.battery > 0.0
+		var fl_lit := (
+			flashlight != null
+			and flashlight.holder_peer_id == multiplayer.get_unique_id()
+			and flashlight.is_on
+			and flashlight.battery > 0.0
+		)
 		if fl_lit:
 			return "[E] Keluar Loker | [LMB] MATIKAN SENTER!"
 		return "[E] Keluar Loker"
@@ -928,7 +956,9 @@ func get_interact_prompt() -> String:
 				return "[E] Setor %s (+%d)" % [carried_loot_name, carried_loot_value]
 			return "Bawa loot ke sini untuk setor"
 		if tname == &"EmergencyLocker" and round_mgr != null:
-			return "Loker Darurat Kosong" if round_mgr.emergency_locker_claimed else "[E] Ambil Suplai Darurat (2 Flare)"
+			return (
+				"Loker Darurat Kosong" if round_mgr.emergency_locker_claimed else "[E] Ambil Suplai Darurat (2 Flare)"
+			)
 		if tname == &"ExtractButton" and round_mgr != null:
 			if not round_mgr.can_extract_now():
 				if round_mgr.current_act <= 1:
@@ -1155,7 +1185,13 @@ func _rebuild_headgear(hg_id: int) -> void:
 	match clampi(hg_id, 0, 3):
 		0:
 			# Visor Standar (human ~0.24m head width)
-			_add_hg_box(Vector3(0.20, 0.07, 0.04), Vector3(0.0, 0.13, 0.125), Vector3(-6, 0, 0), mat_amber_glass, "StandardVisorPlate")
+			_add_hg_box(
+				Vector3(0.20, 0.07, 0.04),
+				Vector3(0.0, 0.13, 0.125),
+				Vector3(-6, 0, 0),
+				mat_amber_glass,
+				"StandardVisorPlate"
+			)
 			_add_hg_box(Vector3(0.03, 0.05, 0.06), Vector3(-0.11, 0.13, 0.10), Vector3.ZERO, mat_dark, "VisorClipL")
 			_add_hg_box(Vector3(0.03, 0.05, 0.06), Vector3(0.11, 0.13, 0.10), Vector3.ZERO, mat_dark, "VisorClipR")
 		1:
@@ -1175,11 +1211,17 @@ func _rebuild_headgear(hg_id: int) -> void:
 			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_headgear_socket.add_child(dome)
 			_add_hg_box(Vector3(0.045, 0.04, 0.24), Vector3(0.0, 0.275, 0.0), Vector3.ZERO, mat_yellow, "HardHatRidge")
-			_add_hg_box(Vector3(0.23, 0.02, 0.11), Vector3(0.0, 0.185, 0.125), Vector3(10, 0, 0), mat_yellow, "HardHatBrim")
-			_add_hg_box(Vector3(0.06, 0.035, 0.04), Vector3(0.0, 0.22, 0.155), Vector3.ZERO, mat_dark, "HardHatLampMount")
+			_add_hg_box(
+				Vector3(0.23, 0.02, 0.11), Vector3(0.0, 0.185, 0.125), Vector3(10, 0, 0), mat_yellow, "HardHatBrim"
+			)
+			_add_hg_box(
+				Vector3(0.06, 0.035, 0.04), Vector3(0.0, 0.22, 0.155), Vector3.ZERO, mat_dark, "HardHatLampMount"
+			)
 		2:
 			# Masker Gas B-04
-			_add_hg_box(Vector3(0.15, 0.09, 0.085), Vector3(0.0, 0.075, 0.13), Vector3(6, 0, 0), mat_dark, "RespiratorBody")
+			_add_hg_box(
+				Vector3(0.15, 0.09, 0.085), Vector3(0.0, 0.075, 0.13), Vector3(6, 0, 0), mat_dark, "RespiratorBody"
+			)
 			_add_hg_cyl(0.036, 0.07, Vector3(-0.075, 0.055, 0.155), Vector3(90, 0, 26), mat_dark, "FilterL")
 			_add_hg_cyl(0.036, 0.07, Vector3(0.075, 0.055, 0.155), Vector3(90, 0, -26), mat_dark, "FilterR")
 			_add_hg_cyl(0.038, 0.018, Vector3(-0.085, 0.055, 0.175), Vector3(90, 0, 26), mat_yellow, "FilterBandL")
@@ -1337,7 +1379,9 @@ func _update_fp_hazmat_arms(delta: float) -> void:
 		_fp_throw_anim_timer = maxf(0.0, _fp_throw_anim_timer - delta)
 	var fl := get_shared_flashlight()
 	var holding := fl != null and fl.holder_peer_id == multiplayer.get_unique_id()
-	var show_arm := _is_local_first_person() and not is_downed and not is_hiding and (holding or _fp_throw_anim_timer > 0.0)
+	var show_arm := (
+		_is_local_first_person() and not is_downed and not is_hiding and (holding or _fp_throw_anim_timer > 0.0)
+	)
 	_fp_right_arm.visible = show_arm
 	if not show_arm:
 		return
@@ -1358,8 +1402,18 @@ func play_fp_slap_animation() -> void:
 	_fp_right_arm.position = _fp_right_arm_base_pos + Vector3(0.04, -0.025, 0.03)
 	_fp_right_arm.rotation = _fp_right_arm_base_rot + Vector3(0.22, -0.25, 0.35)
 	_fp_arm_tween = create_tween().set_parallel(true)
-	_fp_arm_tween.tween_property(_fp_right_arm, "position", _fp_right_arm_base_pos, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_fp_arm_tween.tween_property(_fp_right_arm, "rotation", _fp_right_arm_base_rot, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	(
+		_fp_arm_tween
+		. tween_property(_fp_right_arm, "position", _fp_right_arm_base_pos, 0.24)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	(
+		_fp_arm_tween
+		. tween_property(_fp_right_arm, "rotation", _fp_right_arm_base_rot, 0.24)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
 
 	if _fp_left_slap_arm != null:
 		if _fp_slap_tween != null and _fp_slap_tween.is_valid():
@@ -1368,12 +1422,23 @@ func play_fp_slap_animation() -> void:
 		_fp_left_slap_arm.position = Vector3(-0.48, -0.28, -0.32)
 		_fp_left_slap_arm.rotation = Vector3(0.15, -0.5, 0.45)
 		_fp_slap_tween = create_tween()
-		_fp_slap_tween.tween_property(_fp_left_slap_arm, "position", Vector3(0.14, -0.18, -0.44), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		(
+			_fp_slap_tween
+			. tween_property(_fp_left_slap_arm, "position", Vector3(0.14, -0.18, -0.44), 0.11)
+			. set_trans(Tween.TRANS_QUAD)
+			. set_ease(Tween.EASE_IN)
+		)
 		_fp_slap_tween.parallel().tween_property(_fp_left_slap_arm, "rotation", Vector3(0.05, 0.35, -0.18), 0.11)
-		_fp_slap_tween.tween_property(_fp_left_slap_arm, "position", Vector3(-0.56, -0.36, -0.34), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_fp_slap_tween.tween_callback(func() -> void:
-			if _fp_left_slap_arm != null:
-				_fp_left_slap_arm.visible = false
+		(
+			_fp_slap_tween
+			. tween_property(_fp_left_slap_arm, "position", Vector3(-0.56, -0.36, -0.34), 0.18)
+			. set_trans(Tween.TRANS_QUAD)
+			. set_ease(Tween.EASE_OUT)
+		)
+		_fp_slap_tween.tween_callback(
+			func() -> void:
+				if _fp_left_slap_arm != null:
+					_fp_left_slap_arm.visible = false
 		)
 
 
@@ -1385,12 +1450,23 @@ func play_fp_throw_animation() -> void:
 	if _fp_arm_tween != null and _fp_arm_tween.is_valid():
 		_fp_arm_tween.kill()
 	_fp_arm_tween = create_tween().set_parallel(true)
-	_fp_arm_tween.tween_property(_fp_right_arm, "position", _fp_right_arm_base_pos + Vector3(-0.04, -0.10, -0.26), 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	(
+		_fp_arm_tween
+		. tween_property(_fp_right_arm, "position", _fp_right_arm_base_pos + Vector3(-0.04, -0.10, -0.26), 0.14)
+		. set_trans(Tween.TRANS_QUAD)
+		. set_ease(Tween.EASE_OUT)
+	)
 	_fp_arm_tween.tween_property(_fp_right_arm, "rotation", _fp_right_arm_base_rot + Vector3(-0.65, -0.15, 0.0), 0.14)
 
 
 func _is_local_first_person() -> bool:
-	return (not is_preview_avatar) and multiplayer.has_multiplayer_peer() and is_multiplayer_authority() and _spring_arm_offset != null and _spring_arm_offset.is_first_person
+	return (
+		(not is_preview_avatar)
+		and multiplayer.has_multiplayer_peer()
+		and is_multiplayer_authority()
+		and _spring_arm_offset != null
+		and _spring_arm_offset.is_first_person
+	)
 
 
 func get_current_nickname_height() -> float:

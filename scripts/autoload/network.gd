@@ -78,14 +78,20 @@ func send_lan_broadcast_once(target_port: int = DISCOVERY_PORT) -> void:
 	if _broadcast_udp == null:
 		return
 	var host_nick := str(player_info.get("nick", "Host"))
-	var payload := JSON.stringify({
-		"game": "one_flashlight",
-		"name": "Room " + host_nick,
-		"host_name": host_nick,
-		"players": maxi(1, players.size()),
-		"max_players": MAX_PLAYERS,
-		"port": SERVER_PORT,
-	}).to_utf8_buffer()
+	var payload := (
+		JSON
+		. stringify(
+			{
+				"game": "one_flashlight",
+				"name": "Room " + host_nick,
+				"host_name": host_nick,
+				"players": maxi(1, players.size()),
+				"max_players": MAX_PLAYERS,
+				"port": SERVER_PORT,
+			}
+		)
+		. to_utf8_buffer()
+	)
 	_broadcast_udp.set_dest_address("255.255.255.255", target_port)
 	_broadcast_udp.put_packet(payload)
 	_broadcast_udp.set_dest_address("127.0.0.1", target_port)

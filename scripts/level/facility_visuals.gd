@@ -226,9 +226,10 @@ func _spawn_surge_sparks(world_pos: Vector3) -> void:
 	add_child(p)
 	p.global_position = world_pos
 	p.emitting = true
-	get_tree().create_timer(0.8).timeout.connect(func() -> void:
-		if is_instance_valid(p):
-			p.queue_free()
+	get_tree().create_timer(0.8).timeout.connect(
+		func() -> void:
+			if is_instance_valid(p):
+				p.queue_free()
 	)
 
 
@@ -444,11 +445,13 @@ func _tex_hazard() -> ImageTexture:
 			var stripe := ((x + y) % 64) < 32
 			var base := yellow if stripe else black
 			var grime := rng.randf_range(-0.07, 0.03)
-			img.set_pixel(x, y, Color(
-				clampf(base.r + grime, 0.0, 1.0),
-				clampf(base.g + grime, 0.0, 1.0),
-				clampf(base.b + grime, 0.0, 1.0)
-			))
+			img.set_pixel(
+				x,
+				y,
+				Color(
+					clampf(base.r + grime, 0.0, 1.0), clampf(base.g + grime, 0.0, 1.0), clampf(base.b + grime, 0.0, 1.0)
+				)
+			)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
@@ -495,7 +498,15 @@ func _pmat(
 	return m
 
 
-func _add_decor_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, cast_shadow: bool = true) -> MeshInstance3D:
+func _add_decor_box(
+	parent: Node3D,
+	node_name: String,
+	size: Vector3,
+	pos: Vector3,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	cast_shadow: bool = true
+) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	var mesh := BoxMesh.new()
@@ -504,12 +515,24 @@ func _add_decor_box(parent: Node3D, node_name: String, size: Vector3, pos: Vecto
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	parent.add_child(mi)
 	return mi
 
 
-func _add_decor_cyl(parent: Node3D, node_name: String, r: float, h: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 10, cast_shadow: bool = true) -> MeshInstance3D:
+func _add_decor_cyl(
+	parent: Node3D,
+	node_name: String,
+	r: float,
+	h: float,
+	pos: Vector3,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	segs: int = 10,
+	cast_shadow: bool = true
+) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	var mesh := CylinderMesh.new()
@@ -521,7 +544,9 @@ func _add_decor_cyl(parent: Node3D, node_name: String, r: float, h: float, pos: 
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	parent.add_child(mi)
 	return mi
 
@@ -559,7 +584,16 @@ func _build_environmental_storytelling() -> void:
 	for side in [-1.0, 1.0]:
 		for i in range(4):
 			var bx: float = side * (1.52 + float(i) * 0.28)
-			_add_decor_cyl(elev_grp, "GrateBar_%s_%d" % ["L" if side < 0 else "R", i], 0.025, 2.6, Vector3(bx, 1.3, 12.22), mat_steel, Vector3.ZERO, 6)
+			_add_decor_cyl(
+				elev_grp,
+				"GrateBar_%s_%d" % ["L" if side < 0 else "R", i],
+				0.025,
+				2.6,
+				Vector3(bx, 1.3, 12.22),
+				mat_steel,
+				Vector3.ZERO,
+				6
+			)
 
 	# Upgrade ChargingDock with Poly Haven power_box_01 + glowing induction coils
 	var dock := get_node_or_null("Markers/Interactables/ChargingDock")
@@ -605,7 +639,9 @@ func _build_environmental_storytelling() -> void:
 		if ubox != null:
 			ubox.position = Vector3(0.0, -0.55, 0.0)
 			bm.add_child(ubox)
-		_add_decor_box(bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.62), mat_chute_glow, Vector3.ZERO, false)
+		_add_decor_box(
+			bm, "IntakeGlowBar", Vector3(0.68, 0.07, 0.08), Vector3(0, 0.40, 0.62), mat_chute_glow, Vector3.ZERO, false
+		)
 
 	# Storage Room: Poly Haven worn_metal_rack + crates, cardboard boxes & metal drum (NavMesh-safe)
 	var storage_props := get_node_or_null("PropPlaceholders/StorageProps")
@@ -660,10 +696,42 @@ func _build_environmental_storytelling() -> void:
 			var sm := Node3D.new()
 			sm.name = "DecorRoot"
 			rack.add_child(sm)
-			_add_decor_box(sm, "LedStripG_L", Vector3(0.04, 1.85, 0.04), Vector3(-0.52, 0.1, -1.3), _led_green_mat, Vector3.ZERO, false)
-			_add_decor_box(sm, "LedStripR_L", Vector3(0.04, 1.15, 0.04), Vector3(-0.52, 0.25, 0.9), _led_red_mat, Vector3.ZERO, false)
-			_add_decor_box(sm, "LedStripG_R", Vector3(0.04, 1.85, 0.04), Vector3(0.52, 0.1, 1.2), _led_green_mat, Vector3.ZERO, false)
-			_add_decor_box(sm, "LedStripR_R", Vector3(0.04, 1.05, 0.04), Vector3(0.52, -0.1, -0.8), _led_red_mat, Vector3.ZERO, false)
+			_add_decor_box(
+				sm,
+				"LedStripG_L",
+				Vector3(0.04, 1.85, 0.04),
+				Vector3(-0.52, 0.1, -1.3),
+				_led_green_mat,
+				Vector3.ZERO,
+				false
+			)
+			_add_decor_box(
+				sm,
+				"LedStripR_L",
+				Vector3(0.04, 1.15, 0.04),
+				Vector3(-0.52, 0.25, 0.9),
+				_led_red_mat,
+				Vector3.ZERO,
+				false
+			)
+			_add_decor_box(
+				sm,
+				"LedStripG_R",
+				Vector3(0.04, 1.85, 0.04),
+				Vector3(0.52, 0.1, 1.2),
+				_led_green_mat,
+				Vector3.ZERO,
+				false
+			)
+			_add_decor_box(
+				sm,
+				"LedStripR_R",
+				Vector3(0.04, 1.05, 0.04),
+				Vector3(0.52, -0.1, -0.8),
+				_led_red_mat,
+				Vector3.ZERO,
+				false
+			)
 
 	var srv_wall_props := Node3D.new()
 	srv_wall_props.name = "ServerWallProps"
@@ -750,13 +818,57 @@ func _build_environmental_storytelling() -> void:
 	base_grp.name = "Baseboards"
 	model_root.add_child(base_grp)
 	var mat_base := _pmat("baseboard_steel", Color(0.08, 0.09, 0.11), 0.55, 0.68)
-	_add_decor_box(base_grp, "CentralIslandPlinth", Vector3(3.72, 0.16, 3.72), Vector3(0.0, 0.08, 4.0), mat_base, Vector3.ZERO, false)
-	_add_decor_box(base_grp, "HallWallBase_W", Vector3(0.08, 0.16, 12.0), Vector3(-5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false)
-	_add_decor_box(base_grp, "HallWallBase_E", Vector3(0.08, 0.16, 12.0), Vector3(5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false)
-	_add_decor_box(base_grp, "ElevWallBase_L_Hall", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 11.78), mat_base, Vector3.ZERO, false)
-	_add_decor_box(base_grp, "ElevWallBase_R_Hall", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 11.78), mat_base, Vector3.ZERO, false)
-	_add_decor_box(base_grp, "ElevWallBase_L_In", Vector3(2.90, 0.16, 0.08), Vector3(-2.70, 0.08, 12.22), mat_base, Vector3.ZERO, false)
-	_add_decor_box(base_grp, "ElevWallBase_R_In", Vector3(2.90, 0.16, 0.08), Vector3(2.70, 0.08, 12.22), mat_base, Vector3.ZERO, false)
+	_add_decor_box(
+		base_grp,
+		"CentralIslandPlinth",
+		Vector3(3.72, 0.16, 3.72),
+		Vector3(0.0, 0.08, 4.0),
+		mat_base,
+		Vector3.ZERO,
+		false
+	)
+	_add_decor_box(
+		base_grp, "HallWallBase_W", Vector3(0.08, 0.16, 12.0), Vector3(-5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false
+	)
+	_add_decor_box(
+		base_grp, "HallWallBase_E", Vector3(0.08, 0.16, 12.0), Vector3(5.78, 0.08, 6.0), mat_base, Vector3.ZERO, false
+	)
+	_add_decor_box(
+		base_grp,
+		"ElevWallBase_L_Hall",
+		Vector3(2.90, 0.16, 0.08),
+		Vector3(-2.70, 0.08, 11.78),
+		mat_base,
+		Vector3.ZERO,
+		false
+	)
+	_add_decor_box(
+		base_grp,
+		"ElevWallBase_R_Hall",
+		Vector3(2.90, 0.16, 0.08),
+		Vector3(2.70, 0.08, 11.78),
+		mat_base,
+		Vector3.ZERO,
+		false
+	)
+	_add_decor_box(
+		base_grp,
+		"ElevWallBase_L_In",
+		Vector3(2.90, 0.16, 0.08),
+		Vector3(-2.70, 0.08, 12.22),
+		mat_base,
+		Vector3.ZERO,
+		false
+	)
+	_add_decor_box(
+		base_grp,
+		"ElevWallBase_R_In",
+		Vector3(2.90, 0.16, 0.08),
+		Vector3(2.70, 0.08, 12.22),
+		mat_base,
+		Vector3.ZERO,
+		false
+	)
 
 	# Overhead ceiling conduit pipes in Server Room & Central Hallway (zero NavMesh impact)
 	var pipe_grp := Node3D.new()
@@ -812,7 +924,16 @@ func _build_environmental_storytelling() -> void:
 				_add_decor_cyl(lm, "PodBioCore", 0.84, 1.88, Vector3(0, 0.0, 0), mat_bio, Vector3.ZERO, 12)
 				for a_i in range(4):
 					var ang := deg_to_rad(45.0 + float(a_i) * 90.0)
-					_add_decor_cyl(lm, "PodPillar_%d" % a_i, 0.08, 2.32, Vector3(cos(ang) * 0.92, 0.0, sin(ang) * 0.92), mat_steel, Vector3.ZERO, 8)
+					_add_decor_cyl(
+						lm,
+						"PodPillar_%d" % a_i,
+						0.08,
+						2.32,
+						Vector3(cos(ang) * 0.92, 0.0, sin(ang) * 0.92),
+						mat_steel,
+						Vector3.ZERO,
+						8
+					)
 				var pod_ctrl := LootModelFactory.instantiate_normalized_gltf(
 					"res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 0.95, true, false
 				)
@@ -895,12 +1016,18 @@ func _build_environmental_storytelling() -> void:
 			var ph := gp.get_node_or_null("Mesh") as Node3D
 			if ph:
 				ph.visible = false
-			_add_decor_cyl(gm, "TurbineDrum", 1.15, 3.6, Vector3(0.0, 0.15, 0.0), mat_steel, Vector3(90.0, 0.0, 0.0), 14)
+			_add_decor_cyl(
+				gm, "TurbineDrum", 1.15, 3.6, Vector3(0.0, 0.15, 0.0), mat_steel, Vector3(90.0, 0.0, 0.0), 14
+			)
 			_add_decor_box(gm, "BasePlinth", Vector3(2.8, 0.45, 4.2), Vector3(0.0, -0.95, 0.0), mat_pipe)
 			_add_decor_box(gm, "HazardBand", Vector3(2.86, 0.14, 4.24), Vector3(0.0, -0.72, 0.0), mat_hazard)
 			_add_decor_cyl(gm, "ExhaustPipe", 0.22, 3.2, Vector3(0.6, 2.1, -1.2), mat_pipe, Vector3.ZERO, 10)
-	_add_decor_cyl(mega_grp, "GenSteamPipe1", 0.18, 17.5, Vector3(-28.0, 4.95, 5.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 10)
-	_add_decor_cyl(mega_grp, "GenSteamPipe2", 0.14, 17.5, Vector3(-31.5, 4.85, 5.0), mat_steel, Vector3(90.0, 0.0, 0.0), 10)
+	_add_decor_cyl(
+		mega_grp, "GenSteamPipe1", 0.18, 17.5, Vector3(-28.0, 4.95, 5.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 10
+	)
+	_add_decor_cyl(
+		mega_grp, "GenSteamPipe2", 0.14, 17.5, Vector3(-31.5, 4.85, 5.0), mat_steel, Vector3(90.0, 0.0, 0.0), 10
+	)
 	var gen_barrel := LootModelFactory.instantiate_normalized_gltf(
 		"res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.92, true, false
 	)
@@ -932,9 +1059,19 @@ func _build_environmental_storytelling() -> void:
 				desk_c.position = Vector3(0.0, -0.45, 0.0)
 				cm.add_child(desk_c)
 			_add_decor_box(cm, "CctvMonitor1", Vector3(0.55, 0.42, 0.34), Vector3(-0.42, 0.56, -0.18), mat_crt)
-			_add_decor_box(cm, "CctvScreen1", Vector3(0.46, 0.32, 0.04), Vector3(-0.42, 0.56, 0.01), mat_screen, Vector3.ZERO, false)
+			_add_decor_box(
+				cm,
+				"CctvScreen1",
+				Vector3(0.46, 0.32, 0.04),
+				Vector3(-0.42, 0.56, 0.01),
+				mat_screen,
+				Vector3.ZERO,
+				false
+			)
 			_add_decor_box(cm, "CctvMonitor2", Vector3(0.55, 0.42, 0.34), Vector3(0.32, 0.56, -0.18), mat_crt)
-			_add_decor_box(cm, "CctvScreen2", Vector3(0.46, 0.32, 0.04), Vector3(0.32, 0.56, 0.01), mat_screen, Vector3.ZERO, false)
+			_add_decor_box(
+				cm, "CctvScreen2", Vector3(0.46, 0.32, 0.04), Vector3(0.32, 0.56, 0.01), mat_screen, Vector3.ZERO, false
+			)
 
 	# Director Observation Room (Floor 2)
 	var dir_props := get_node_or_null("PropPlaceholders/DirectorProps")
@@ -1008,12 +1145,26 @@ func _build_environmental_decals() -> void:
 		["Decal_Storage_Rust", tex_rust, Vector3(-5.78, 1.5, -13.0), Vector3(0, 0, -90), Vector3(2.2, 0.5, 2.0), 0.76],
 		["Decal_Office_Crack", tex_crack, Vector3(11.8, 0.02, -10.5), Vector3(0, -18, 0), Vector3(2.0, 0.4, 2.0), 0.75],
 		# Server Room (scorch behind PowerBreaker!)
-		["Decal_Breaker_Scorch", tex_scorch, Vector3(-17.78, 1.45, -14.2), Vector3(0, 0, -90), Vector3(1.8, 0.5, 1.8), 0.92],
+		[
+			"Decal_Breaker_Scorch",
+			tex_scorch,
+			Vector3(-17.78, 1.45, -14.2),
+			Vector3(0, 0, -90),
+			Vector3(1.8, 0.5, 1.8),
+			0.92
+		],
 		["Decal_Server_Oil", tex_oil, Vector3(-12.0, 0.02, -11.5), Vector3(0, 0, 0), Vector3(2.2, 0.4, 2.2), 0.84],
 		# Lab B-04 & Deep Wing
 		["Decal_Lab_Rust1", tex_rust, Vector3(-8.5, 0.02, -28.0), Vector3(0, 42, 0), Vector3(2.8, 0.4, 2.6), 0.82],
 		["Decal_Lab_Deep_Oil", tex_oil, Vector3(0.0, 0.02, -44.0), Vector3(0, 10, 0), Vector3(4.2, 0.4, 3.6), 0.90],
-		["Decal_Lab_Deep_Stencil", tex_stencil, Vector3(0.0, 0.02, -36.5), Vector3(0, 0, 0), Vector3(3.0, 0.4, 1.2), 0.85],
+		[
+			"Decal_Lab_Deep_Stencil",
+			tex_stencil,
+			Vector3(0.0, 0.02, -36.5),
+			Vector3(0, 0, 0),
+			Vector3(3.0, 0.4, 1.2),
+			0.85
+		],
 		# Generator Room & Director Room
 		["Decal_Gen_Oil1", tex_oil, Vector3(-25.5, 0.02, 5.2), Vector3(0, 22, 0), Vector3(3.8, 0.4, 3.2), 0.92],
 		["Decal_Gen_Oil2", tex_oil, Vector3(-31.0, 0.02, 9.0), Vector3(0, -15, 0), Vector3(3.2, 0.4, 2.8), 0.88],
@@ -1111,8 +1262,12 @@ func set_elevator_doors_closed(closed: bool, animate: bool = false) -> void:
 		right.position.x = target_r
 		return
 	_elev_door_tween = create_tween().set_parallel(true)
-	_elev_door_tween.tween_property(left, "position:x", target_l, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_elev_door_tween.tween_property(right, "position:x", target_r, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_elev_door_tween.tween_property(left, "position:x", target_l, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(
+		Tween.EASE_OUT
+	)
+	_elev_door_tween.tween_property(right, "position:x", target_r, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(
+		Tween.EASE_OUT
+	)
 
 
 func set_elevator_door_open(open: bool, animate: bool = false) -> void:
@@ -1292,7 +1447,10 @@ func _build_ambient_dust_particles() -> void:
 	qm.size = Vector2(0.035, 0.035)
 	qm.material = mat
 
-	for pair in [["Dust_Atrium", Vector3(0.0, 2.2, 6.8), Vector3(4.8, 1.8, 4.8)], ["Dust_Corridor", Vector3(0.0, 1.8, -1.5), Vector3(6.5, 1.4, 2.6)]]:
+	for pair in [
+		["Dust_Atrium", Vector3(0.0, 2.2, 6.8), Vector3(4.8, 1.8, 4.8)],
+		["Dust_Corridor", Vector3(0.0, 1.8, -1.5), Vector3(6.5, 1.4, 2.6)]
+	]:
 		var p := CPUParticles3D.new()
 		p.name = str(pair[0])
 		p.position = pair[1]

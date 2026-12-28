@@ -239,9 +239,7 @@ func _process_jumpscare(delta: float) -> void:
 		to_player = to_player.normalized()
 
 	var shake_offset := Vector3(
-		sin(_shake_time * 83.0) * 0.055,
-		cos(_shake_time * 71.0) * 0.048,
-		sin(_shake_time * 67.0) * 0.030
+		sin(_shake_time * 83.0) * 0.055, cos(_shake_time * 71.0) * 0.048, sin(_shake_time * 67.0) * 0.030
 	)
 	var cam_pos := head_pos + to_player * 0.62 + Vector3(0.0, -0.05, 0.0) + shake_offset
 	_camera.global_position = cam_pos

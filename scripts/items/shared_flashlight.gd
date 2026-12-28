@@ -78,7 +78,9 @@ var _charge_hum_player: AudioStreamPlayer3D = null
 @onready var lens_mesh: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/LensMesh") as MeshInstance3D
 @onready var thumb_switch: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/ThumbSwitchMesh") as MeshInstance3D
 @onready var battery_led: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh") as MeshInstance3D
-@onready var battery_led_light: OmniLight3D = get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh/BatteryLedLight") as OmniLight3D
+@onready var battery_led_light: OmniLight3D = (
+	get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh/BatteryLedLight") as OmniLight3D
+)
 @onready var spot_light: SpotLight3D = $SpotLight3D
 @onready var hotspot_light: SpotLight3D = get_node_or_null("HotspotLight") as SpotLight3D
 @onready var beam_cone_mesh: MeshInstance3D = get_node_or_null("BeamConeMesh") as MeshInstance3D
@@ -139,7 +141,9 @@ func _mount_polyhaven_flashlight() -> void:
 	elif bounds.size.y > bounds.size.z:
 		fl_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	mroot.add_child(fl_model)
-	for hide_name: String in ["BodyMesh", "TailCapMesh", "GripBandMesh", "GripRing1", "GripRing2", "GripRing3", "HeadMesh", "BezelRingMesh"]:
+	for hide_name: String in [
+		"BodyMesh", "TailCapMesh", "GripBandMesh", "GripRing1", "GripRing2", "GripRing3", "HeadMesh", "BezelRingMesh"
+	]:
 		var node := mroot.get_node_or_null(hide_name) as CanvasItem
 		if node == null:
 			var n3d := mroot.get_node_or_null(hide_name) as Node3D
@@ -363,9 +367,7 @@ func _process(delta: float) -> void:
 		var speed_factor := clampf(horiz_speed / 6.0, 0.15, 1.5)
 		_sway_time += delta * (2.2 + speed_factor * 5.0)
 		var target_offset := Vector3(
-			sin(_sway_time * 0.5) * 0.008 * speed_factor,
-			sin(_sway_time) * 0.012 * speed_factor,
-			0.0
+			sin(_sway_time * 0.5) * 0.008 * speed_factor, sin(_sway_time) * 0.012 * speed_factor, 0.0
 		)
 		visual_pivot.position = visual_pivot.position.lerp(target_offset, minf(1.0, delta * 12.0))
 	else:
@@ -459,7 +461,9 @@ func _update_light_visuals(delta: float) -> void:
 	elif is_glitched and not is_charging:
 		# Erratic sputter flicker when glitched from impact or low battery.
 		_flicker_time += delta
-		var wave := sin(_flicker_time * 19.0) * 0.45 + sin(_flicker_time * 7.3) * 0.35 + sin(_flicker_time * 31.0) * 0.20
+		var wave := (
+			sin(_flicker_time * 19.0) * 0.45 + sin(_flicker_time * 7.3) * 0.35 + sin(_flicker_time * 31.0) * 0.20
+		)
 		if wave < -0.35:
 			flicker_mult = 0.08
 		elif wave < 0.0:
@@ -535,7 +539,9 @@ func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
 		force_drop_from_peer(holder_peer_id)
 		return
 
-	var safe_dir := throw_dir.normalized() if throw_dir.length_squared() > 0.001 else -holder.global_transform.basis.z.normalized()
+	var safe_dir := (
+		throw_dir.normalized() if throw_dir.length_squared() > 0.001 else -holder.global_transform.basis.z.normalized()
+	)
 	var head_anchor := holder.global_position + Vector3(0.0, 1.4, 0.0)
 	var safe_origin := throw_origin
 	if safe_origin.distance_to(head_anchor) > 1.5:
@@ -573,11 +579,7 @@ func request_throw(throw_origin: Vector3, throw_dir: Vector3) -> void:
 	angular_velocity = Vector3.ZERO
 	_pending_throw_transform = spawn_xform
 	_pending_throw_impulse = safe_dir * impulse_mag + Vector3.UP * THROW_UP_IMPULSE
-	_pending_throw_torque = Vector3(
-		randf_range(-1.5, 1.5),
-		randf_range(-1.0, 1.0),
-		randf_range(-1.5, 1.5)
-	)
+	_pending_throw_torque = Vector3(randf_range(-1.5, 1.5), randf_range(-1.0, 1.0), randf_range(-1.5, 1.5))
 	_sync_state.rpc(holder_peer_id, is_on, battery, is_charging)
 
 
@@ -697,8 +699,15 @@ func _play_slap_feedback(slapper_id: int, slap_pos: Vector3) -> void:
 		visual_pivot.rotation_degrees = Vector3(18.0, -22.0, 26.0)
 		visual_pivot.position = Vector3(-0.04, -0.03, 0.04)
 		_slap_tween = create_tween().set_parallel(true)
-		_slap_tween.tween_property(visual_pivot, "rotation_degrees", Vector3.ZERO, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_slap_tween.tween_property(visual_pivot, "position", Vector3.ZERO, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		(
+			_slap_tween
+			. tween_property(visual_pivot, "rotation_degrees", Vector3.ZERO, 0.24)
+			. set_trans(Tween.TRANS_BACK)
+			. set_ease(Tween.EASE_OUT)
+		)
+		_slap_tween.tween_property(visual_pivot, "position", Vector3.ZERO, 0.20).set_trans(Tween.TRANS_BACK).set_ease(
+			Tween.EASE_OUT
+		)
 	if multiplayer.has_multiplayer_peer() and multiplayer.get_unique_id() == slapper_id:
 		var holder := _get_player_by_id(slapper_id)
 		if holder != null:

@@ -6,7 +6,8 @@ const LOOT_GLTF_MAP: Dictionary = {
 	"Hard Drive": {"path": "res://assets/models/polyhaven/circuit_board/circuit_board_1k.gltf", "extent": 0.36},
 	"Gulungan Tembaga": {"path": "res://assets/models/polyhaven/Drill_01/Drill_01_1k.gltf", "extent": 0.36},
 	"Radio Rusak": {"path": "res://assets/models/polyhaven/Camera_01/Camera_01_1k.gltf", "extent": 0.32},
-	"Aki Mobil": {"path": "res://assets/models/polyhaven/portable_generator/portable_generator_1k.gltf", "extent": 0.56},
+	"Aki Mobil":
+	{"path": "res://assets/models/polyhaven/portable_generator/portable_generator_1k.gltf", "extent": 0.56},
 	"Server Blade Emas": {"path": "res://assets/models/polyhaven/metal_toolbox/metal_toolbox_1k.gltf", "extent": 0.54},
 	"Tabung Kimia": {"path": "res://assets/models/polyhaven/propane_tank/propane_tank_1k.gltf", "extent": 0.58},
 	"Brankas Mini": {"path": "res://assets/models/polyhaven/ammo_box/ammo_box_1k.gltf", "extent": 0.50},
@@ -51,10 +52,7 @@ static func is_cache_warm() -> bool:
 
 
 static func instantiate_normalized_gltf(
-	gltf_path: String,
-	target_max_extent: float,
-	seat_on_floor: bool = true,
-	cast_shadows: bool = false
+	gltf_path: String, target_max_extent: float, seat_on_floor: bool = true, cast_shadows: bool = false
 ) -> Node3D:
 	if not ResourceLoader.exists(gltf_path):
 		return null
@@ -161,10 +159,7 @@ static func _transform_aabb(xform: Transform3D, aabb: AABB) -> AABB:
 
 
 static func build_loot_model(
-	loot_name: String,
-	is_heavy: bool,
-	scale_factor: float = 1.0,
-	cast_shadows: bool = true
+	loot_name: String, is_heavy: bool, scale_factor: float = 1.0, cast_shadows: bool = true
 ) -> Node3D:
 	var root := Node3D.new()
 	root.name = "ModelRoot"
@@ -174,12 +169,7 @@ static func build_loot_model(
 	if entry.is_empty():
 		entry = LOOT_GLTF_MAP["Brankas Mini"] if is_heavy else LOOT_GLTF_MAP["Hard Drive"]
 
-	var model := instantiate_normalized_gltf(
-		str(entry["path"]),
-		float(entry["extent"]),
-		false,
-		cast_shadows
-	)
+	var model := instantiate_normalized_gltf(str(entry["path"]), float(entry["extent"]), false, cast_shadows)
 	if model != null:
 		root.add_child(model)
 		# Subtle tier beacon & metallic clip so loot reads cleanly in dark corridors.
@@ -193,8 +183,22 @@ static func build_loot_model(
 			1.15 if is_heavy else 0.95
 		)
 		var mat_clip := _mat("tier_clip_metal", Color(0.22, 0.24, 0.28), 0.75, 0.42)
-		_add_box(root, "TierClipMesh", Vector3(extent * 0.24, 0.016, 0.024), Vector3(0.0, extent * 0.34, 0.0), mat_clip, false)
-		_add_box(root, "TierBeaconMesh", Vector3(extent * 0.18, 0.018, 0.018), Vector3(0.0, extent * 0.36, 0.014), mat_glow, false)
+		_add_box(
+			root,
+			"TierClipMesh",
+			Vector3(extent * 0.24, 0.016, 0.024),
+			Vector3(0.0, extent * 0.34, 0.0),
+			mat_clip,
+			false
+		)
+		_add_box(
+			root,
+			"TierBeaconMesh",
+			Vector3(extent * 0.18, 0.018, 0.018),
+			Vector3(0.0, extent * 0.36, 0.014),
+			mat_glow,
+			false
+		)
 		return root
 
 	# Fallback primitives if a glTF fails to load.
@@ -244,7 +248,9 @@ static func _add_box(
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	parent.add_child(mi)
 	return mi
 
@@ -272,7 +278,9 @@ static func _add_cyl(
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	parent.add_child(mi)
 	return mi
 
@@ -290,5 +298,7 @@ static func _build_mini_safe(root: Node3D, cast_shadows: bool) -> void:
 	var mat_steel := _mat("safe_steel", Color(0.32, 0.35, 0.40), 0.72, 0.40)
 	var mat_brass := _mat("brass", Color(0.84, 0.68, 0.28), 0.72, 0.34, Color(0.75, 0.58, 0.2), 0.16)
 	_add_box(root, "Body", Vector3(0.42, 0.42, 0.38), Vector3.ZERO, mat_steel, cast_shadows)
-	_add_cyl(root, "ComboDial", 0.068, 0.068, 0.035, Vector3(0.02, 0.02, -0.218), mat_brass, false, Vector3(90, 0, 0), 12)
+	_add_cyl(
+		root, "ComboDial", 0.068, 0.068, 0.035, Vector3(0.02, 0.02, -0.218), mat_brass, false, Vector3(90, 0, 0), 12
+	)
 	_add_box(root, "TopHandle", Vector3(0.20, 0.03, 0.035), Vector3(0, 0.23, 0), mat_brass, false)

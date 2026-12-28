@@ -400,7 +400,9 @@ func _process(delta: float) -> void:
 		global_position = global_position.lerp(synced_position, t)
 		rotation.y = lerp_angle(rotation.y, synced_rotation_y, t)
 		if _has_last_remote_pos and delta > 0.0001:
-			_remote_horiz_speed = Vector2(global_position.x - _last_remote_pos.x, global_position.z - _last_remote_pos.z).length() / delta
+			_remote_horiz_speed = (
+				Vector2(global_position.x - _last_remote_pos.x, global_position.z - _last_remote_pos.z).length() / delta
+			)
 		else:
 			_has_last_remote_pos = true
 			_remote_horiz_speed = 0.0
@@ -425,7 +427,9 @@ func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 	elif prev_state == AIState.CHASE and new_state != AIState.BREACHING_DOOR:
 		if allow_bgm:
 			AudioManager.play_bgm(&"bgm_facility", 0.8)
-	elif prev_state == AIState.BREACHING_DOOR and new_state != AIState.CHASE and AudioManager.current_bgm == &"bgm_chase":
+	elif (
+		prev_state == AIState.BREACHING_DOOR and new_state != AIState.CHASE and AudioManager.current_bgm == &"bgm_chase"
+	):
 		if allow_bgm:
 			AudioManager.play_bgm(&"bgm_facility", 0.8)
 	if new_state == AIState.STUNNED_SHY:
@@ -435,7 +439,11 @@ func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 func _tick_idle_audio(delta: float) -> void:
 	if AudioManager == null or is_dormant:
 		return
-	if current_state != AIState.PATROL and current_state != AIState.INVESTIGATE_NOISE and current_state != AIState.CHASE:
+	if (
+		current_state != AIState.PATROL
+		and current_state != AIState.INVESTIGATE_NOISE
+		and current_state != AIState.CHASE
+	):
 		return
 	var rm := _get_round_manager()
 	if rm == null or rm.round_state != RoundManager.RoundState.PLAYING:
@@ -449,7 +457,12 @@ func _tick_idle_audio(delta: float) -> void:
 func _tick_footstep_audio(delta: float) -> void:
 	if is_dormant:
 		return
-	if current_state != AIState.PATROL and current_state != AIState.INVESTIGATE_NOISE and current_state != AIState.CHASE and current_state != AIState.RETREAT:
+	if (
+		current_state != AIState.PATROL
+		and current_state != AIState.INVESTIGATE_NOISE
+		and current_state != AIState.CHASE
+		and current_state != AIState.RETREAT
+	):
 		return
 	var rm := _get_round_manager()
 	if rm == null or rm.round_state != RoundManager.RoundState.PLAYING:
@@ -461,11 +474,17 @@ func _tick_footstep_audio(delta: float) -> void:
 		return
 	_footstep_timer -= delta
 	if _footstep_timer <= 0.0:
-		var interval := FOOTSTEP_INTERVAL_FAST if (current_state == AIState.CHASE or current_state == AIState.RETREAT) else FOOTSTEP_INTERVAL_SLOW
+		var interval := (
+			FOOTSTEP_INTERVAL_FAST
+			if (current_state == AIState.CHASE or current_state == AIState.RETREAT)
+			else FOOTSTEP_INTERVAL_SLOW
+		)
 		_footstep_timer = interval
 		footstep_sounds_played += 1
 		if AudioManager != null:
-			AudioManager.play_sfx_3d(&"sfx_footstep_heavy", global_position, FOOTSTEP_MAX_DISTANCE, 0.05, FOOTSTEP_VOLUME_DB, 0.73)
+			AudioManager.play_sfx_3d(
+				&"sfx_footstep_heavy", global_position, FOOTSTEP_MAX_DISTANCE, 0.05, FOOTSTEP_VOLUME_DB, 0.73
+			)
 
 
 func force_retreat_from(source_pos: Vector3, duration: float = 3.5) -> void:
@@ -517,7 +536,11 @@ func _pick_breaker_wake_waypoint(activator_pos: Vector3) -> Vector3:
 		if players_container != null:
 			for ch in players_container.get_children():
 				var pl := ch as Character
-				if pl != null and not pl.is_downed and _horizontal_distance(wp, pl.global_position) < BREAKER_WAKE_MIN_DIST:
+				if (
+					pl != null
+					and not pl.is_downed
+					and _horizontal_distance(wp, pl.global_position) < BREAKER_WAKE_MIN_DIST
+				):
 					safe_from_all = false
 					break
 		if safe_from_all and d_act < best_dist:
@@ -550,7 +573,10 @@ func _tick_patrol(delta: float) -> void:
 		return
 
 	var goal := _waypoints[_current_waypoint_index % _waypoints.size()]
-	if _horizontal_distance(global_position, goal) <= WAYPOINT_ARRIVE_DISTANCE and absf(global_position.y - goal.y) <= 1.6:
+	if (
+		_horizontal_distance(global_position, goal) <= WAYPOINT_ARRIVE_DISTANCE
+		and absf(global_position.y - goal.y) <= 1.6
+	):
 		_pick_next_patrol_waypoint()
 		goal = _waypoints[_current_waypoint_index % _waypoints.size()]
 
@@ -571,7 +597,10 @@ func _tick_investigate_noise(delta: float) -> void:
 			return
 
 	if not _investigate_arrived:
-		if _horizontal_distance(global_position, _active_noise_origin) <= WAYPOINT_ARRIVE_DISTANCE + 0.35 and absf(global_position.y - _active_noise_origin.y) <= 1.6:
+		if (
+			_horizontal_distance(global_position, _active_noise_origin) <= WAYPOINT_ARRIVE_DISTANCE + 0.35
+			and absf(global_position.y - _active_noise_origin.y) <= 1.6
+		):
 			_investigate_arrived = true
 			_investigate_wait_timer = 0.0
 			velocity.x = 0.0
@@ -637,7 +666,9 @@ func _tick_chase(delta: float) -> void:
 	else:
 		_lost_los_timer += delta
 		if _lost_los_timer >= CHASE_LOST_LOS_TIMEOUT:
-			_active_noise_origin = _last_seen_player_pos if _last_seen_player_pos != Vector3.ZERO else target.global_position
+			_active_noise_origin = (
+				_last_seen_player_pos if _last_seen_player_pos != Vector3.ZERO else target.global_position
+			)
 			_active_noise_priority = 2
 			_investigate_target_duration = LAST_KNOWN_SEARCH_DURATION
 			_chase_target_peer_id = 0
@@ -681,7 +712,9 @@ func _tick_breaching_door(delta: float) -> void:
 		change_state(AIState.PATROL)
 		return
 
-	var to_door := Vector3(_breach_door.global_position.x - global_position.x, 0.0, _breach_door.global_position.z - global_position.z)
+	var to_door := Vector3(
+		_breach_door.global_position.x - global_position.x, 0.0, _breach_door.global_position.z - global_position.z
+	)
 	if to_door.length_squared() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-to_door.x, -to_door.z), minf(1.0, delta * TURN_SPEED))
 
@@ -742,7 +775,9 @@ func _check_blocking_door() -> bool:
 			continue
 		if absf(door.global_position.y - global_position.y) > 1.8:
 			continue
-		var to_door := Vector3(door.global_position.x - global_position.x, 0.0, door.global_position.z - global_position.z)
+		var to_door := Vector3(
+			door.global_position.x - global_position.x, 0.0, door.global_position.z - global_position.z
+		)
 		var dist := to_door.length()
 		if dist > DOOR_DETECT_RADIUS or dist < 0.05:
 			continue
@@ -845,7 +880,12 @@ func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
 			return
 		if round_mgr.is_position_in_safe_zone(origin):
 			return
-	if current_state == AIState.CHASE or current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT or current_state == AIState.BREACHING_DOOR:
+	if (
+		current_state == AIState.CHASE
+		or current_state == AIState.STUNNED_SHY
+		or current_state == AIState.RETREAT
+		or current_state == AIState.BREACHING_DOOR
+	):
 		return
 	if global_position.distance_to(origin) > radius:
 		return
@@ -910,7 +950,11 @@ func _find_detectable_player() -> Character:
 			var locker := round_mgr.get_locker_by_id(p.hiding_locker_id) if round_mgr != null else null
 			var check_pos := locker.get_exit_position() if locker != null else p.global_position
 			var h_dist := global_position.distance_to(check_pos)
-			if h_dist <= DETECT_RANGE_LIT and h_dist < best_dist and _has_los_to_point(check_pos + Vector3(0.0, 1.35, 0.0), p.get_rid()):
+			if (
+				h_dist <= DETECT_RANGE_LIT
+				and h_dist < best_dist
+				and _has_los_to_point(check_pos + Vector3(0.0, 1.35, 0.0), p.get_rid())
+			):
 				best_dist = h_dist
 				best_player = p
 			continue
@@ -918,7 +962,10 @@ func _find_detectable_player() -> Character:
 		var detect_range := DETECT_RANGE_DARK
 		if fl != null and fl.is_on and fl.battery > 0.0:
 			var p_id := str(p.name).to_int()
-			var fl_near := fl.holder_peer_id == p_id or fl.global_position.distance_to(p.global_position) <= FLASHLIGHT_NEAR_PLAYER_RADIUS
+			var fl_near := (
+				fl.holder_peer_id == p_id
+				or fl.global_position.distance_to(p.global_position) <= FLASHLIGHT_NEAR_PLAYER_RADIUS
+			)
 			if fl_near and not fl.is_point_in_beam(get_head_global_position(), [get_rid()]):
 				detect_range = DETECT_RANGE_LIT
 		if dist > detect_range or dist >= best_dist:
