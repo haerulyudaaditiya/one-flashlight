@@ -24,6 +24,8 @@ var _dossier_from_pause: bool = false
 var _flashlight_claimed_this_shift: bool = false
 var _hook_30s_triggered: bool = false
 var _security_ambush_triggered: bool = false
+var _b05_chase_triggered: bool = false
+var _escape_ending_started: bool = false
 var _scripted_scare_tween: Tween = null
 
 @onready var players_container: Node3D = $PlayersContainer
@@ -56,6 +58,10 @@ func _ready() -> void:
 		round_manager.lore_state_changed.connect(_on_lore_state_changed)
 		round_manager.damage_flash_requested.connect(_on_damage_flash_requested)
 		round_manager.jumpscare_requested.connect(_on_jumpscare_requested)
+		round_manager.lift_betrayal_triggered.connect(_on_lift_betrayal_triggered)
+	var b05_exit := get_node_or_null("Environment/FacilityMap/Markers/EscapeB05Markers/EscapeExitTrigger") as Area3D
+	if b05_exit != null and not b05_exit.body_entered.is_connected(_on_escape_exit_body_entered):
+		b05_exit.body_entered.connect(_on_escape_exit_body_entered)
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
@@ -276,7 +282,10 @@ func _process(delta: float) -> void:
 			var evac_on := round_manager.evacuation_active if round_manager else false
 			var tx_on := round_manager.transmission_active if round_manager else false
 			var tx_done := round_manager.transmission_complete if round_manager else false
-			if _lift_stage_b_active or not _flashlight_claimed_this_shift:
+			var escape_b05 := round_manager != null and round_manager.escape_b05_active
+			if escape_b05:
+				game_hud.update_objective("Lari lewat Terowongan B-05!", true)
+			elif _lift_stage_b_active or not _flashlight_claimed_this_shift:
 				game_hud.update_objective("Ambil senter UV", false)
 			elif evac_on:
 				if tx_done:
@@ -316,7 +325,8 @@ func _process(delta: float) -> void:
 					tx_on,
 					tx_done,
 					shortcut_unlocked,
-					has_keycard
+					has_keycard,
+					escape_b05
 				)
 			var is_downed_now := (
 				local_player != null
@@ -421,6 +431,8 @@ func _reset_session_ui() -> void:
 	_abort_scripted_scares()
 	_hook_30s_triggered = false
 	_security_ambush_triggered = false
+	_b05_chase_triggered = false
+	_escape_ending_started = false
 	_dossier_from_pause = false
 	_flashlight_claimed_this_shift = false
 	var fm_reset := get_node_or_null("Environment/FacilityMap")
@@ -602,6 +614,8 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 				_abort_scripted_scares()
 				_hook_30s_triggered = false
 				_security_ambush_triggered = false
+				_b05_chase_triggered = false
+				_escape_ending_started = false
 				start_elevator_descent_intro(false)
 		else:
 			_was_in_playing_round = false
@@ -615,8 +629,8 @@ func _on_jumpscare_requested() -> void:
 	if local_player == null or stalker == null:
 		return
 	_jumpscare_active = true
-	_jumpscare_timer = 0.85
-	local_player.start_jumpscare(stalker, 0.85)
+	_jumpscare_timer = 1.8
+	local_player.start_jumpscare(stalker, 1.8)
 	if game_hud != null:
 		game_hud.set_jumpscare_mode(true)
 	_update_mouse_mode()
@@ -799,24 +813,90 @@ func _check_scripted_scares(local_player: Character) -> void:
 		and stalker.current_state != ShyStalker.AIState.STUNNED_SHY
 	):
 		_security_ambush_triggered = true
-		stalker.is_dormant = false
-		stalker.set_scripted_event(true, &"attack")
-		stalker.global_position = Vector3(-0.9, 0.1, -2.0)
-		stalker.rotation.y = PI * 0.5
+		if cutscene_director != null:
+			cutscene_director.play_security_ambush_cutscene(
+				stalker,
+				local_player,
+				func() -> void:
+					var lp := _get_local_player()
+					if lp != null and lp.get_camera() != null:
+						lp.get_camera().current = true
+					if is_instance_valid(stalker):
+						stalker.is_dormant = false
+						stalker.set_scripted_event(false)
+						stalker.change_state(ShyStalker.AIState.CHASE)
+					_update_mouse_mode()
+			)
+		return
+
+	if round_manager.escape_b05_active and not _b05_chase_triggered and ppos.z > 18.0:
+		_b05_chase_triggered = true
+		var fm_c := get_node_or_null("Environment/FacilityMap")
+		if fm_c != null and fm_c.has_method("set_elevator_door_open"):
+			fm_c.call("set_elevator_door_open", true, true)
 		if AudioManager != null:
-			AudioManager.play_sfx_3d(&"sfx_door_bang", Vector3(-1.6, 1.6, -2.0), 26.0, 0.06, 2.5)
-			AudioManager.play_sfx_3d(&"sfx_stalker_alert", Vector3(-1.2, 1.6, -2.0), 26.0, 0.05, 1.5)
-		local_player.add_camera_trauma(0.22)
-		if _scripted_scare_tween != null and _scripted_scare_tween.is_valid():
-			_scripted_scare_tween.kill()
-		_scripted_scare_tween = create_tween()
-		_scripted_scare_tween.tween_interval(2.2)
-		_scripted_scare_tween.tween_callback(
-			func() -> void:
-				if is_instance_valid(stalker):
-					stalker.set_scripted_event(false)
-					stalker.change_state(ShyStalker.AIState.CHASE)
-		)
+			AudioManager.play_sfx_3d(&"sfx_door_bang", Vector3(0.0, 1.5, 12.0), 28.0, 0.05, 2.0)
+			AudioManager.play_sfx_3d(&"sfx_door_slam", Vector3(0.0, 1.5, 12.0), 28.0, 0.05, 1.5)
+		stalker.is_dormant = false
+		stalker.set_scripted_event(false)
+		stalker.global_position = Vector3(0.0, 0.1, 10.5)
+		stalker.speed_multiplier = RoundManager.EVAC_STALKER_SPEED_MULT
+		stalker.change_state(ShyStalker.AIState.CHASE)
+
+
+func play_breaker_cutscene(wake_origin: Vector3, dispatch_msg: String) -> void:
+	var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as ShyStalker
+	var fm := get_node_or_null("Environment/FacilityMap")
+	var finish_cb := func() -> void:
+		var lp := _get_local_player()
+		if lp != null and lp.get_camera() != null:
+			lp.get_camera().current = true
+		if is_instance_valid(stalker):
+			stalker.set_scripted_event(false)
+			if stalker.is_dormant:
+				stalker.wake_from_breaker(wake_origin)
+		if game_hud != null:
+			game_hud.show_radio_briefing(4.2, dispatch_msg)
+		_update_mouse_mode()
+	if cutscene_director != null:
+		cutscene_director.play_breaker_cutscene(stalker, fm, finish_cb)
+	else:
+		finish_cb.call()
+
+
+func _on_lift_betrayal_triggered() -> void:
+	var fm := get_node_or_null("Environment/FacilityMap")
+	var finish_cb := func() -> void:
+		var lp := _get_local_player()
+		if lp != null and lp.get_camera() != null:
+			lp.get_camera().current = true
+		if game_hud != null:
+			game_hud.show_radio_briefing(4.0, "Lari lewat Terowongan B-05!")
+		_update_mouse_mode()
+	if cutscene_director != null:
+		cutscene_director.play_lift_betrayal_cutscene(fm, finish_cb)
+	else:
+		finish_cb.call()
+
+
+func _on_escape_exit_body_entered(body: Node3D) -> void:
+	if not (body is Character) or round_manager == null:
+		return
+	if not round_manager.escape_b05_active or _escape_ending_started:
+		return
+	_escape_ending_started = true
+	var stalker := get_node_or_null("Environment/EnemyContainer/ShyStalker") as ShyStalker
+	if stalker != null:
+		stalker.set_scripted_event(true, &"idle")
+	var fm := get_node_or_null("Environment/FacilityMap")
+	var tx_done := round_manager.transmission_complete
+	var finish_cb := func() -> void:
+		if round_manager != null:
+			round_manager.complete_escape_b05()
+	if cutscene_director != null:
+		cutscene_director.play_escape_ending_cutscene(tx_done, fm, finish_cb)
+	else:
+		finish_cb.call()
 
 
 func start_elevator_descent_intro(force_run: bool = false) -> void:

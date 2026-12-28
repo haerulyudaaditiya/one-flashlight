@@ -116,6 +116,15 @@ func _check_progression_flow() -> void:
 	_expect(float(rm.get("evacuation_timer")) >= 74.0, "Evacuation timer starts at 75.0s")
 	_expect(bool(rm.call("can_extract_now")), "can_extract_now() true after LiftOverride")
 
+	# 6. Extract triggers lift betrayal -> Escape Tunnel B-05 -> VICTORY
+	var btn := level.get_node_or_null("Environment/FacilityMap/Markers/Interactables/ExtractButton") as Node3D
+	if player != null and btn != null:
+		player.global_position = btn.global_position + Vector3(-0.6, -1.2, 1.0)
+	rm.call("request_extract")
+	_expect(bool(rm.get("escape_b05_active")), "request_extract activates escape_b05_active")
+	rm.call("complete_escape_b05")
+	_expect(int(rm.get("round_state")) == 2, "complete_escape_b05 sets round_state == VICTORY")
+
 	root.remove_child(level)
 	level.free()
 	await process_frame

@@ -78,6 +78,15 @@ ambient_mode = 2
 ambient_color = Color(0.28, 0.34, 0.42, 1)
 ambient_color_energy = 0.65
 
+[node name="TunnelB05ReflectionProbe" type="ReflectionProbe" parent="Environment"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, -0.8, 34)
+intensity = 0.85
+size = Vector3(14, 9, 36)
+interior = true
+ambient_mode = 2
+ambient_color = Color(0.14, 0.22, 0.20, 1)
+ambient_color_energy = 0.65
+
 [node name="ItemContainer" type="Node3D" parent="Environment" unique_id=1445003613]
 
 [node name="EnemyContainer" type="Node3D" parent="Environment" unique_id=1445003614]

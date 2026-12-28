@@ -19,10 +19,15 @@ func _initialize() -> void:
 	var fc: Dictionary = flashlight_script.get_script_constant_map()
 
 	var speed_chase := float(sc.get("SPEED_CHASE", 0.0))
+	var normal_speed := float(pc.get("NORMAL_SPEED", 0.0))
 	var sprint_speed := float(pc.get("SPRINT_SPEED", 0.0))
 	_expect(
-		speed_chase > sprint_speed,
-		"ShyStalker.SPEED_CHASE (%.2f) > Player.SPRINT_SPEED (%.2f)" % [speed_chase, sprint_speed]
+		speed_chase > normal_speed,
+		"ShyStalker.SPEED_CHASE (%.2f) > Player.NORMAL_SPEED (%.2f)" % [speed_chase, normal_speed]
+	)
+	_expect(
+		speed_chase < sprint_speed,
+		"ShyStalker.SPEED_CHASE (%.2f) < Player.SPRINT_SPEED (%.2f)" % [speed_chase, sprint_speed]
 	)
 
 	var beam_trigger := float(sc.get("BEAM_EXPOSURE_TRIGGER", 0.0))

@@ -8,12 +8,18 @@ enum AIState {
 	STUNNED_SHY,
 	RETREAT,
 	BREACHING_DOOR,
+	ATTACK_WINDUP,
 }
 
 const SPEED_PATROL: float = 2.6
 const SPEED_INVESTIGATE: float = 4.0
-const SPEED_CHASE: float = 6.5
+const SPEED_CHASE: float = 5.2
 const SPEED_RETREAT: float = 6.2
+const ATTACK_WINDUP_RANGE: float = 2.2
+const ATTACK_WINDUP_DURATION: float = 0.42
+const ATTACK_HIT_RANGE: float = 2.45
+const ATTACK_WHIFF_RECOVERY: float = 0.60
+const HIT1_STAGGER_DURATION: float = 2.5
 
 const BEAM_EXPOSURE_TRIGGER: float = 0.65
 const STUN_DURATION: float = 0.6
@@ -63,6 +69,9 @@ const SUBJEK_ANIM_LIB: AnimationLibrary = preload("res://assets/characters/enemi
 var is_scripted_event: bool = false
 var _dormant_check_timer: float = 0.0
 var _scripted_anim_name: StringName = &"walk"
+var _windup_timer: float = 0.0
+var _windup_recovery_timer: float = 0.0
+var _windup_resolved: bool = false
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed_multiplier: float = 1.0
@@ -213,6 +222,9 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dorm
 	is_scripted_event = false
 	_dormant_check_timer = 0.0
 	_scripted_anim_name = &"walk"
+	_windup_timer = 0.0
+	_windup_recovery_timer = 0.0
+	_windup_resolved = false
 	_retreat_duration = RETREAT_DURATION
 	_footstep_timer = 0.0
 	footstep_sounds_played = 0
@@ -291,6 +303,15 @@ func change_state(new_state: int) -> void:
 			velocity.z = 0.0
 			_breach_timer = 0.0
 			_breach_bang_timer = 0.0
+		AIState.ATTACK_WINDUP:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			_windup_timer = 0.0
+			_windup_recovery_timer = 0.0
+			_windup_resolved = false
+			_play_stalker_anim(&"attack", 0.10, 1.0, true)
+			if AudioManager != null:
+				AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 22.0, 0.06, 0.5)
 
 	_apply_visuals(0.0)
 
@@ -360,6 +381,8 @@ func _physics_process(delta: float) -> void:
 			_tick_retreat(delta)
 		AIState.BREACHING_DOOR:
 			_tick_breaching_door(delta)
+		AIState.ATTACK_WINDUP:
+			_tick_attack_windup(delta)
 
 	_apply_safe_zone_guard()
 	_apply_gravity(delta)
@@ -626,6 +649,14 @@ func _tick_chase(delta: float) -> void:
 	if dist > CHASE_GIVEUP_RANGE:
 		change_state(AIState.PATROL)
 		return
+	if (
+		_attack_cooldown <= 0.0
+		and dist <= ATTACK_WINDUP_RANGE
+		and not target.is_invulnerable()
+		and _has_line_of_sight(target)
+	):
+		change_state(AIState.ATTACK_WINDUP)
+		return
 
 	if _has_line_of_sight(target):
 		_lost_los_timer = 0.0
@@ -805,7 +836,74 @@ func _steer_toward_nav(speed: float, delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * TURN_SPEED))
 
 
+func _tick_attack_windup(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	var target := _get_local_player()
+	var round_mgr := _get_round_manager()
+	if target == null or target.is_downed:
+		change_state(AIState.PATROL)
+		return
+	if round_mgr != null and round_mgr.is_position_in_safe_zone(target.global_position):
+		change_state(AIState.PATROL)
+		return
+
+	var to_target := Vector3(
+		target.global_position.x - global_position.x, 0.0, target.global_position.z - global_position.z
+	)
+	if to_target.length_squared() > 0.001:
+		rotation.y = lerp_angle(rotation.y, atan2(-to_target.x, -to_target.z), minf(1.0, delta * TURN_SPEED))
+
+	if not _windup_resolved:
+		_windup_timer += delta
+		if _windup_timer >= ATTACK_WINDUP_DURATION:
+			_windup_resolved = true
+			var in_hit_range := global_position.distance_to(target.global_position) <= ATTACK_HIT_RANGE
+			if (
+				in_hit_range
+				and not target.is_invulnerable()
+				and not _is_player_hidden_safely(target)
+				and _has_line_of_sight(target)
+			):
+				_execute_melee_hit(target)
+			else:
+				_windup_recovery_timer = ATTACK_WHIFF_RECOVERY
+	else:
+		_windup_recovery_timer -= delta
+		if _windup_recovery_timer <= 0.0:
+			change_state(AIState.CHASE)
+
+
+func _execute_melee_hit(player: Character) -> void:
+	if _attack_cooldown > 0.0 or is_dormant or is_scripted_event:
+		return
+	if player == null or player.is_downed or player.is_invulnerable():
+		return
+	if _is_player_hidden_safely(player):
+		return
+	var round_mgr := _get_round_manager()
+	if round_mgr == null or round_mgr.round_state != RoundManager.RoundState.PLAYING:
+		return
+	if round_mgr.is_position_in_safe_zone(player.global_position):
+		return
+
+	_attack_cooldown = ATTACK_COOLDOWN_DURATION
+	_attack_anim_timer = 0.85
+	_play_stalker_anim(&"attack", 0.12, 1.15, true)
+	round_mgr.handle_player_hit_by_enemy(global_position)
+
+	if round_mgr.round_state == RoundManager.RoundState.PLAYING and current_state != AIState.RETREAT:
+		_retreat_source_pos = player.global_position
+		_chasing_player = false
+		change_state(AIState.PATROL)
+		var away := _get_farthest_waypoint(player.global_position)
+		_set_nav_target(away)
+
+
 func _apply_safe_zone_guard() -> void:
+	var rm := _get_round_manager()
+	if rm != null and rm.escape_b05_active:
+		return
 	if global_position.y < 3.5 and global_position.z > 11.6 and absf(global_position.x) < 4.2:
 		if velocity.z > 0.0:
 			velocity.z = -SPEED_PATROL
@@ -962,21 +1060,29 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 func _check_hitbox_overlaps() -> void:
 	if hitbox_area == null or _attack_cooldown > 0.0:
 		return
-	if current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT:
+	if (
+		current_state == AIState.STUNNED_SHY
+		or current_state == AIState.RETREAT
+		or current_state == AIState.ATTACK_WINDUP
+	):
 		return
 	for body in hitbox_area.get_overlapping_bodies():
 		if body is Character:
 			_try_attack_player(body as Character)
-			if _attack_cooldown > 0.0:
+			if current_state == AIState.ATTACK_WINDUP or _attack_cooldown > 0.0:
 				return
 
 
 func _try_attack_player(player: Character) -> void:
 	if _attack_cooldown > 0.0 or is_dormant or is_scripted_event:
 		return
-	if current_state == AIState.STUNNED_SHY or current_state == AIState.RETREAT:
+	if (
+		current_state == AIState.STUNNED_SHY
+		or current_state == AIState.RETREAT
+		or current_state == AIState.ATTACK_WINDUP
+	):
 		return
-	if player == null or player.is_downed:
+	if player == null or player.is_downed or player.is_invulnerable():
 		return
 	if _is_player_hidden_safely(player):
 		return
@@ -985,18 +1091,10 @@ func _try_attack_player(player: Character) -> void:
 		return
 	if round_mgr.is_position_in_safe_zone(player.global_position):
 		return
-
-	_attack_cooldown = ATTACK_COOLDOWN_DURATION
-	_attack_anim_timer = 0.85
-	_play_stalker_anim(&"attack", 0.12, 1.15, true)
-	round_mgr.handle_player_hit_by_enemy()
-
-	if round_mgr.round_state == RoundManager.RoundState.PLAYING and current_state != AIState.RETREAT:
-		_retreat_source_pos = player.global_position
-		_chasing_player = false
-		change_state(AIState.PATROL)
-		var away := _get_farthest_waypoint(player.global_position)
-		_set_nav_target(away)
+	if player.is_hiding:
+		_execute_melee_hit(player)
+		return
+	change_state(AIState.ATTACK_WINDUP)
 
 
 func _pick_next_patrol_waypoint() -> void:
@@ -1056,6 +1154,8 @@ func _apply_visuals(delta: float) -> void:
 				_play_stalker_anim(&"chase", 0.18, chase_spd)
 			AIState.BREACHING_DOOR:
 				_play_stalker_anim(&"attack", 0.15, 1.1)
+			AIState.ATTACK_WINDUP:
+				_play_stalker_anim(&"attack", 0.10, 1.0)
 			AIState.INVESTIGATE_NOISE:
 				if horiz_speed > 0.15:
 					_play_stalker_anim(&"walk", 0.22, 1.25)

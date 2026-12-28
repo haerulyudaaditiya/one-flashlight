@@ -17,6 +17,7 @@ signal story_state_changed(
 )
 signal damage_flash_requested
 signal jumpscare_requested
+signal lift_betrayal_triggered
 
 const LOOT_SCENE: PackedScene = preload("res://scenes/items/loot_item.tscn")
 const ENEMY_SCENE_PATH: String = "res://scenes/enemies/shy_stalker.tscn"
@@ -32,7 +33,7 @@ const LIFT_OVERRIDE_SCORE_VALUE: int = 250
 const TRANSMISSION_DURATION: float = 8.0
 const TRANSMISSION_BONUS_SCORE: int = 500
 const EVACUATION_DURATION: float = 75.0
-const EVAC_STALKER_SPEED_MULT: float = 1.12
+const EVAC_STALKER_SPEED_MULT: float = 1.10
 const BASE_QUOTA_SCORE: int = 600
 const STORY_FILE_RADIO_MESSAGES: Array[String] = [
 	"Berkas 1/3: Subjek 09 adalah Hendra, eks teknisi B-04.",
@@ -59,6 +60,7 @@ var evacuation_timer: float = EVACUATION_DURATION
 var transmission_active: bool = false
 var transmission_progress: float = 0.0
 var transmission_complete: bool = false
+var escape_b05_active: bool = false
 var last_ending_type: String = ""
 
 
@@ -156,6 +158,7 @@ func start_new_round() -> void:
 	transmission_active = false
 	transmission_progress = 0.0
 	transmission_complete = false
+	escape_b05_active = false
 	last_ending_type = ""
 	_apply_lore_visuals()
 	_emit_story_state()
@@ -627,7 +630,7 @@ func compute_hr_evaluation() -> Array[Dictionary]:
 
 
 func request_extract() -> void:
-	if round_state != RoundState.PLAYING:
+	if round_state != RoundState.PLAYING or escape_b05_active:
 		return
 	var player := _get_local_player()
 	var btn := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/ExtractButton") as Node3D
@@ -640,7 +643,25 @@ func request_extract() -> void:
 	if not is_position_in_safe_zone(player.global_position):
 		return
 
+	escape_b05_active = true
+	evacuation_active = false
+	transmission_active = false
+	var b05_door := (
+		get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors/Door_Escape_B05")
+		as FacilityDoor
+	)
+	if b05_door != null:
+		b05_door.unlock_door()
+		b05_door.force_open_by_breach()
+	lift_betrayal_triggered.emit()
+	_emit_story_state()
+
+
+func complete_escape_b05() -> void:
+	if round_state != RoundState.PLAYING:
+		return
 	var prev_state := round_state
+	escape_b05_active = false
 	evacuation_active = false
 	transmission_active = false
 	last_ending_type = "transmission" if transmission_complete else "contract"
@@ -693,11 +714,11 @@ func trigger_game_over(ending_type: String = "lost_contact") -> void:
 	_emit_round_state(false, prev_state)
 
 
-func handle_player_hit_by_enemy() -> void:
+func handle_player_hit_by_enemy(attacker_pos: Vector3 = Vector3.INF) -> void:
 	if round_state != RoundState.PLAYING:
 		return
 	var player := _get_local_player()
-	if player == null or player.is_downed:
+	if player == null or player.is_downed or player.is_invulnerable():
 		return
 	if is_position_in_safe_zone(player.global_position):
 		return
@@ -709,17 +730,20 @@ func handle_player_hit_by_enemy() -> void:
 		AudioManager.play_sfx_2d(&"sfx_stalker_jumpscare", 0.03, 0.0)
 
 	if not player.solo_injured:
+		player.apply_hit_knockback(attacker_pos, 2.5)
 		player.set_solo_injured(true)
 		var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
 		if stalker != null:
-			stalker.force_retreat_from(player.global_position, 3.5)
+			stalker.force_retreat_from(player.global_position, ShyStalker.HIT1_STAGGER_DURATION)
 		return
 
 	jumpscare_requested.emit()
-	trigger_game_over()
+	trigger_game_over("lost_contact")
 
 
 func is_position_in_safe_zone(pos: Vector3) -> bool:
+	if escape_b05_active:
+		return false
 	return absf(pos.x) <= 3.7 and pos.z >= 12.05 and pos.z <= 17.75
 
 
@@ -750,6 +774,7 @@ func reset_to_lobby() -> void:
 	transmission_active = false
 	transmission_progress = 0.0
 	transmission_complete = false
+	escape_b05_active = false
 	last_ending_type = ""
 	_apply_story_world_visuals()
 	_reset_facility_interactables()

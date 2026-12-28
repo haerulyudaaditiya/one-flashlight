@@ -7,10 +7,10 @@ const GROUND_ACCEL: float = 11.0
 const GROUND_DECEL: float = 14.0
 const AIR_ACCEL: float = 3.5
 const STAMINA_MAX: float = 100.0
-const STAMINA_DRAIN_RATE: float = 26.0
+const STAMINA_DRAIN_RATE: float = 18.0
 const STAMINA_REGEN_RATE: float = 16.0
 const STAMINA_REGEN_DELAY: float = 0.9
-const STAMINA_EXHAUSTED_DURATION: float = 2.0
+const STAMINA_EXHAUSTED_DURATION: float = 1.4
 const JUMP_VELOCITY: float = 4.2
 const FALL_GRAVITY_MULTIPLIER: float = 1.6
 const ALLOWED_ANIMATION_STATES := {
@@ -43,6 +43,7 @@ var carrying_heavy_loot: bool = false
 var _current_speed: float = NORMAL_SPEED
 var _stamina_regen_delay_timer: float = 0.0
 var _exhausted_timer: float = 0.0
+var _invulnerable_timer: float = 0.0
 var _locker_exit_pos: Vector3 = Vector3.ZERO
 var _spawn_point: Vector3 = Vector3(0.0, 0.1, 15.0)
 var _charging_requested: bool = false
@@ -175,6 +176,8 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _invulnerable_timer > 0.0:
+		_invulnerable_timer = maxf(0.0, _invulnerable_timer - delta)
 	var current_scene := get_tree().get_current_scene()
 	var should_freeze := is_downed
 	if (
@@ -472,6 +475,7 @@ func teleport_to_spawn(pos: Vector3) -> void:
 	is_exhausted = false
 	_stamina_regen_delay_timer = 0.0
 	_exhausted_timer = 0.0
+	_invulnerable_timer = 0.0
 	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if col != null:
 		col.disabled = false
@@ -516,11 +520,28 @@ func set_hiding_state(locker_id: String, exit_pos: Vector3, cam_anchor: Vector3,
 			_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
 
 
+func is_invulnerable() -> bool:
+	return _invulnerable_timer > 0.0
+
+
+func apply_hit_knockback(from_pos: Vector3, invuln_sec: float = 2.5) -> void:
+	_invulnerable_timer = maxf(_invulnerable_timer, invuln_sec)
+	if from_pos != Vector3.INF:
+		var away := Vector3(global_position.x - from_pos.x, 0.0, global_position.z - from_pos.z)
+		if away.length_squared() < 0.001:
+			away = -global_transform.basis.z
+		away = away.normalized()
+		velocity.x = away.x * 5.8
+		velocity.z = away.z * 5.8
+		velocity.y = maxf(velocity.y, 1.8)
+	add_camera_trauma(0.35)
+
+
 func set_solo_injured(injured: bool) -> void:
 	var was_injured := solo_injured
 	solo_injured = injured
-	if injured and not was_injured:
-		add_camera_trauma(0.55)
+	if injured and not was_injured and _invulnerable_timer <= 0.0:
+		add_camera_trauma(0.35)
 
 
 func set_downed_state(downed: bool) -> void:

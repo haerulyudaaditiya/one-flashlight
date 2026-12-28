@@ -7,6 +7,9 @@ var _light_spine_n: OmniLight3D = null
 var _light_decon1: OmniLight3D = null
 var _light_servis: OmniLight3D = null
 var _light_quar_w: OmniLight3D = null
+var _light_b05_1: OmniLight3D = null
+var _light_b05_2: OmniLight3D = null
+var _light_b05_3: OmniLight3D = null
 var _base_energies: Dictionary = {}
 var _led_green_mat: StandardMaterial3D = null
 var _led_red_mat: StandardMaterial3D = null
@@ -50,6 +53,9 @@ func _cache_emergency_lights() -> void:
 	_light_decon1 = get_node_or_null("Lighting/DeconLight1") as OmniLight3D
 	_light_servis = get_node_or_null("Lighting/ServisLight") as OmniLight3D
 	_light_quar_w = get_node_or_null("Lighting/QuarantineLightWest") as OmniLight3D
+	_light_b05_1 = get_node_or_null("Lighting/B05EmergencyLight1") as OmniLight3D
+	_light_b05_2 = get_node_or_null("Lighting/B05EmergencyLight2") as OmniLight3D
+	_light_b05_3 = get_node_or_null("Lighting/B05EmergencyLight3") as OmniLight3D
 	_base_energies.clear()
 	for pair in [
 		["SpineLightSouth", _light_spine_s],
@@ -57,6 +63,9 @@ func _cache_emergency_lights() -> void:
 		["DeconLight1", _light_decon1],
 		["ServisLight", _light_servis],
 		["QuarantineLightWest", _light_quar_w],
+		["B05EmergencyLight1", _light_b05_1],
+		["B05EmergencyLight2", _light_b05_2],
+		["B05EmergencyLight3", _light_b05_3],
 	]:
 		var ln: OmniLight3D = pair[1]
 		if ln != null:
@@ -135,6 +144,9 @@ func _process(delta: float) -> void:
 		_tick_flicker(_light_decon1, "DeconLight1", 6.2, 0.5, 0.32)
 		_tick_flicker(_light_servis, "ServisLight", 5.1, 1.9, 0.22)
 		_tick_flicker(_light_quar_w, "QuarantineLightWest", 2.8, 2.4, 0.24)
+	_tick_flicker(_light_b05_1, "B05EmergencyLight1", 4.6, 0.2, 0.35)
+	_tick_flicker(_light_b05_2, "B05EmergencyLight2", 3.4, 1.4, 0.28)
+	_tick_flicker(_light_b05_3, "B05EmergencyLight3", 5.8, 2.1, 0.38)
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
 	if _led_red_mat:
@@ -238,6 +250,7 @@ func _apply_procedural_materials() -> void:
 	var floor_gudang := _make_pbr_material("industrial_floor", Color(0.80, 0.74, 0.66), 0.58, 0.06, 1.2, 0.38)
 	var floor_decon := _make_pbr_material("office_floor", Color(0.62, 0.76, 0.68), 0.58, 0.08, 1.2, 0.45)
 	var floor_quar := _make_pbr_material("rusty_metal", Color(0.48, 0.58, 0.54), 0.54, 0.26, 1.15, 0.44)
+	var floor_b05 := _make_pbr_material("concrete_walls", Color(0.32, 0.36, 0.38), 0.28, 0.22, 1.35, 0.44)
 
 	# Walls
 	var wall_elev := _make_pbr_material("rusty_metal", Color(0.76, 0.72, 0.64), 0.74, 0.24, 1.15, 0.38)
@@ -249,6 +262,7 @@ func _apply_procedural_materials() -> void:
 	var wall_gudang := _make_pbr_material("concrete_walls", Color(0.80, 0.72, 0.64), 0.88, 0.04, 1.35, 0.34)
 	var wall_decon := _make_pbr_material("concrete_walls", Color(0.58, 0.72, 0.64), 0.80, 0.06, 1.3, 0.36)
 	var wall_quar := _make_pbr_material("rusty_metal", Color(0.46, 0.56, 0.54), 0.70, 0.26, 1.25, 0.38)
+	var wall_b05 := _make_pbr_material("rusty_metal", Color(0.34, 0.30, 0.28), 0.28, 0.24, 1.4, 0.42)
 
 	var mat_glass_sec := StandardMaterial3D.new()
 	mat_glass_sec.albedo_color = Color(0.52, 0.76, 0.82, 0.24)
@@ -296,6 +310,8 @@ func _apply_procedural_materials() -> void:
 				assigned = floor_decon
 			elif n.contains("Quarantine"):
 				assigned = floor_quar
+			elif n.contains("B05"):
+				assigned = floor_b05
 			(child as CSGPrimitive3D).material = assigned
 
 	for group_name in ["OuterWalls", "InteriorWalls"]:
@@ -329,6 +345,8 @@ func _apply_procedural_materials() -> void:
 				assigned = wall_decon
 			elif n.contains("Quarantine"):
 				assigned = wall_quar
+			elif n.contains("B05"):
+				assigned = wall_b05
 			(child as CSGPrimitive3D).material = assigned
 
 	var ceilings := geo.get_node_or_null("Ceilings")
@@ -701,6 +719,10 @@ func _build_environmental_storytelling() -> void:
 	_place_gltf(
 		model_root, "res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.92, Vector3(-10.6, 0.0, -32.4)
 	)
+	# Escape Tunnel B-05 overhead steam pipes
+	_add_decor_cyl(model_root, "B05PipeA", 0.09, 5.4, Vector3(-1.1, 0.05, 30.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 8)
+	_add_decor_cyl(model_root, "B05PipeC", 0.09, 7.6, Vector3(3.4, 0.05, 37.2), mat_steel, Vector3(90.0, 0.0, 0.0), 8)
+	_add_decor_cyl(model_root, "B05PipeE", 0.09, 4.0, Vector3(-1.0, 0.05, 44.0), mat_pipe, Vector3(90.0, 0.0, 0.0), 8)
 
 
 func _decorate_desks(group_path: String, add_cardboard: bool) -> void:
@@ -989,6 +1011,9 @@ func _build_ssr_puddles() -> void:
 		["Puddle_Generator", Vector3(-15.8, 0.014, 3.5), Vector2(3.0, 2.4), 12.0, 403],
 		["Puddle_Decon", Vector3(-10.2, 0.014, -12.8), Vector2(2.8, 2.2), -18.0, 404],
 		["Puddle_Quarantine", Vector3(0.0, 0.014, -23.0), Vector2(3.4, 2.4), -14.0, 405],
+		["Puddle_B05_A", Vector3(0.0, -2.385, 30.2), Vector2(2.8, 4.6), 4.0, 406],
+		["Puddle_B05_C", Vector3(2.4, -2.385, 37.5), Vector2(2.8, 6.2), -6.0, 407],
+		["Puddle_B05_E", Vector3(0.0, -2.385, 44.0), Vector2(2.8, 3.2), 10.0, 408],
 	]
 
 	for def_row in puddle_defs:
@@ -1045,6 +1070,7 @@ func _build_ambient_dust_particles() -> void:
 		["Dust_Hub", Vector3(0.0, 2.4, 7.0), Vector3(6.5, 1.8, 3.8)],
 		["Dust_Spine", Vector3(0.0, 1.8, -8.0), Vector3(1.6, 1.4, 8.0)],
 		["Dust_Quarantine", Vector3(0.0, 2.6, -26.5), Vector3(8.0, 1.8, 4.5)],
+		["Steam_B05", Vector3(2.4, -1.4, 37.2), Vector3(1.4, 0.9, 5.2)],
 	]:
 		var p := CPUParticles3D.new()
 		p.name = str(pair[0])

@@ -240,7 +240,7 @@ func _process_jumpscare(delta: float) -> void:
 		Vector3(sin(_shake_time * 83.0) * 0.055, cos(_shake_time * 71.0) * 0.048, sin(_shake_time * 67.0) * 0.030)
 		* shake_scale
 	)
-	var cam_pos := head_pos + to_player * 0.62 + Vector3(0.0, -0.05, 0.0) + shake_offset
+	var cam_pos := head_pos + to_player * 1.15 + Vector3(0.0, -0.04, 0.0) + shake_offset
 	_camera.global_position = cam_pos
 	if cam_pos.distance_squared_to(head_pos) > 0.0004:
 		_camera.look_at(head_pos, Vector3.UP)
@@ -250,6 +250,7 @@ func _process_jumpscare(delta: float) -> void:
 
 	if _jumpscare_light != null:
 		_jumpscare_light.visible = true
+		_jumpscare_light.light_color = Color(1.0, 0.14, 0.10, 1.0)
 		var pulse := 0.5 + 0.5 * sin(_shake_time * 75.0)
 		_jumpscare_light.light_energy = lerpf(1.8, 7.5, pulse)
 
