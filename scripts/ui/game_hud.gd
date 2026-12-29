@@ -10,6 +10,10 @@ signal inventory_closed
 signal inventory_use_medkit_pressed
 
 const RADIO_BRIEFING_TEXT: String = "Daya sektor mati. Periksa Ruang Generator."
+const ICON_MEDKIT: Texture2D = preload("res://assets/icons/inv_medkit.png")
+const ICON_STORY_FILE: Texture2D = preload("res://assets/icons/inv_story_file.png")
+const ICON_KEYCARD: Texture2D = preload("res://assets/icons/inv_keycard.png")
+const ICON_LIFT_OVERRIDE: Texture2D = preload("res://assets/icons/inv_lift_override.png")
 
 @onready var prompt_label: Label = $Root/PromptLabel
 @onready var context_action_label: Label = get_node_or_null("Root/ContextActionLabel") as Label
@@ -77,6 +81,18 @@ var lore_intel_label: Label = get_node_or_null("Root/LoreModal/Center/LorePanel/
 )
 @onready var inv_slot_grid: GridContainer = (
 	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/SlotGrid") as GridContainer
+)
+@onready var inv_preview_viewport: SubViewport = (
+	get_node_or_null(
+		"Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox/PreviewContainer/PreviewViewport"
+	)
+	as SubViewport
+)
+@onready var inv_preview_pivot: Node3D = (
+	get_node_or_null(
+		"Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox/PreviewContainer/PreviewViewport/PreviewPivot"
+	)
+	as Node3D
 )
 @onready var inv_item_category_label: Label = (
 	get_node_or_null("Root/InventoryOverlay/Center/Panel/Margin/VBox/Body/DetailPanel/Margin/VBox/ItemCategoryLabel")
@@ -157,6 +173,10 @@ var _inv_health: int = 100
 var _inv_max_health: int = 100
 var _inv_is_healing: bool = false
 var _inv_slot_buttons: Array[Button] = []
+var _inv_slot_icons: Array[TextureRect] = []
+var _inv_slot_tags: Array[Label] = []
+var _inv_slot_style_normal: StyleBoxFlat = null
+var _inv_slot_style_selected: StyleBoxFlat = null
 var _last_score_val: int = -1
 var _last_files_val: int = -1
 var _score_fade_tween: Tween = null
@@ -199,8 +219,15 @@ func _ready() -> void:
 	if inv_use_button:
 		inv_use_button.pressed.connect(_on_inv_use_pressed)
 	_build_inventory_slots()
+	if DisplayServer.get_name() == "headless" and inv_preview_viewport != null:
+		inv_preview_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if AudioManager != null:
 		AudioManager.connect_ui_buttons(self)
+
+
+func _process(delta: float) -> void:
+	if is_inventory_open() and inv_preview_pivot != null:
+		inv_preview_pivot.rotate_y(deg_to_rad(22.0) * delta)
 
 
 func update_hud(
@@ -710,16 +737,169 @@ func update_medkit_and_heal_ui(medkit_count: int, is_healing: bool, heal_progres
 func _build_inventory_slots() -> void:
 	if inv_slot_grid == null or not _inv_slot_buttons.is_empty():
 		return
+	_inv_slot_style_normal = StyleBoxFlat.new()
+	_inv_slot_style_normal.bg_color = Color(0.075, 0.082, 0.094, 0.94)
+	_inv_slot_style_normal.border_width_left = 1
+	_inv_slot_style_normal.border_width_top = 1
+	_inv_slot_style_normal.border_width_right = 1
+	_inv_slot_style_normal.border_width_bottom = 1
+	_inv_slot_style_normal.border_color = Color(0.18, 0.192, 0.212, 0.9)
+	_inv_slot_style_normal.corner_radius_top_left = 1
+	_inv_slot_style_normal.corner_radius_top_right = 1
+	_inv_slot_style_normal.corner_radius_bottom_right = 1
+	_inv_slot_style_normal.corner_radius_bottom_left = 1
+
+	_inv_slot_style_selected = StyleBoxFlat.new()
+	_inv_slot_style_selected.bg_color = Color(0.11, 0.118, 0.13, 0.96)
+	_inv_slot_style_selected.border_width_left = 1
+	_inv_slot_style_selected.border_width_top = 1
+	_inv_slot_style_selected.border_width_right = 1
+	_inv_slot_style_selected.border_width_bottom = 1
+	_inv_slot_style_selected.border_color = Color(0.788, 0.643, 0.388, 1.0)
+	_inv_slot_style_selected.corner_radius_top_left = 1
+	_inv_slot_style_selected.corner_radius_top_right = 1
+	_inv_slot_style_selected.corner_radius_bottom_right = 1
+	_inv_slot_style_selected.corner_radius_bottom_left = 1
+
 	for i in range(8):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(82, 74)
+		btn.custom_minimum_size = Vector2(92, 92)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		btn.clip_text = true
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.text = ""
+		btn.add_theme_stylebox_override("normal", _inv_slot_style_normal)
+		btn.add_theme_stylebox_override("hover", _inv_slot_style_selected)
+		btn.add_theme_stylebox_override("focus", _inv_slot_style_selected)
+		btn.add_theme_stylebox_override("pressed", _inv_slot_style_selected)
+
+		var vbox := VBoxContainer.new()
+		vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_theme_constant_override("separation", 2)
+		btn.add_child(vbox)
+
+		var icon_rect := TextureRect.new()
+		icon_rect.custom_minimum_size = Vector2(56, 56)
+		icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(icon_rect)
+
+		var tag_lbl := Label.new()
+		tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag_lbl.clip_text = true
+		tag_lbl.add_theme_font_size_override("font_size", 11)
+		tag_lbl.add_theme_color_override("font_color", Color(0.902, 0.886, 0.847, 0.92))
+		vbox.add_child(tag_lbl)
+
 		btn.pressed.connect(select_inventory_slot.bind(i))
 		inv_slot_grid.add_child(btn)
 		_inv_slot_buttons.append(btn)
+		_inv_slot_icons.append(icon_rect)
+		_inv_slot_tags.append(tag_lbl)
+
+
+func _get_item_icon(item_id: String, category: String) -> Texture2D:
+	if item_id == "medkit":
+		return ICON_MEDKIT
+	if item_id == "quarantine_keycard":
+		return ICON_KEYCARD
+	if item_id == "lift_override":
+		return ICON_LIFT_OVERRIDE
+	if category == "evidence" or item_id.begins_with("file_"):
+		return ICON_STORY_FILE
+	return null
+
+
+func _get_item_short_tag(it: Dictionary) -> String:
+	var item_id := str(it.get("id", ""))
+	if item_id == "medkit":
+		return "P3K"
+	if item_id == "quarantine_keycard":
+		return "KARTU B-04"
+	if item_id == "lift_override":
+		return "OVERRIDE"
+	if item_id == "file_server_log":
+		return "BERKAS 01"
+	if item_id == "file_director_mandate":
+		return "BERKAS 02"
+	if item_id == "file_bio_09":
+		return "BERKAS 03"
+	return str(it.get("name", "ITEM")).substr(0, 10).to_upper()
+
+
+func _rebuild_inventory_preview(it: Dictionary) -> void:
+	if inv_preview_pivot == null:
+		return
+	for ch in inv_preview_pivot.get_children():
+		inv_preview_pivot.remove_child(ch)
+		ch.queue_free()
+	if it.is_empty():
+		return
+	var item_id := str(it.get("id", ""))
+	var cat := str(it.get("category", ""))
+	inv_preview_pivot.rotation = Vector3(0.0, 0.45, 0.0)
+	if item_id == "medkit":
+		var wmat := StandardMaterial3D.new()
+		wmat.albedo_color = Color(0.88, 0.89, 0.86, 1.0)
+		wmat.roughness = 0.42
+		wmat.metallic = 0.08
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(0.68, 0.14, 0.12, 1.0)
+		rmat.roughness = 0.38
+		var mmat := StandardMaterial3D.new()
+		mmat.albedo_color = Color(0.20, 0.22, 0.24, 1.0)
+		mmat.metallic = 0.65
+		mmat.roughness = 0.48
+		_add_preview_box(Vector3(0.34, 0.14, 0.24), Vector3(0.0, 0.0, 0.0), wmat)
+		_add_preview_box(Vector3(0.14, 0.016, 0.045), Vector3(0.0, 0.075, 0.0), rmat)
+		_add_preview_box(Vector3(0.045, 0.016, 0.14), Vector3(0.0, 0.075, 0.0), rmat)
+		_add_preview_box(Vector3(0.12, 0.03, 0.025), Vector3(0.0, 0.01, 0.13), mmat)
+		_add_preview_box(Vector3(0.04, 0.025, 0.02), Vector3(-0.11, 0.02, 0.125), mmat)
+		_add_preview_box(Vector3(0.04, 0.025, 0.02), Vector3(0.11, 0.02, 0.125), mmat)
+	elif item_id == "quarantine_keycard" or item_id == "lift_override":
+		var accent := Color(0.24, 0.96, 0.68, 1.0) if item_id == "quarantine_keycard" else Color(1.0, 0.72, 0.18, 1.0)
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = Color(0.14, 0.16, 0.20, 1.0)
+		bmat.metallic = 0.65
+		bmat.roughness = 0.42
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = accent
+		gmat.emission_enabled = true
+		gmat.emission = accent
+		gmat.emission_energy_multiplier = 1.6
+		_add_preview_box(Vector3(0.28, 0.06, 0.18), Vector3(0.0, 0.0, 0.0), bmat)
+		_add_preview_box(Vector3(0.24, 0.025, 0.05), Vector3(0.0, 0.036, 0.0), gmat)
+	elif cat == "evidence" or item_id.begins_with("file_"):
+		var accent := Color(0.24, 0.86, 1.0, 1.0)
+		if item_id == "file_director_mandate":
+			accent = Color(1.0, 0.76, 0.24, 1.0)
+		elif item_id == "file_bio_09":
+			accent = Color(0.22, 0.96, 0.78, 1.0)
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(0.18, 0.21, 0.25, 1.0)
+		cmat.metallic = 0.55
+		cmat.roughness = 0.46
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = accent
+		smat.emission_enabled = true
+		smat.emission = accent
+		smat.emission_energy_multiplier = 1.6
+		_add_preview_box(Vector3(0.34, 0.12, 0.26), Vector3(0.0, 0.0, 0.0), cmat)
+		_add_preview_box(Vector3(0.36, 0.04, 0.06), Vector3(0.0, 0.06, 0.11), smat)
+
+
+func _add_preview_box(size: Vector3, pos: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	inv_preview_pivot.add_child(mi)
 
 
 func open_inventory(items: Array, health: int, max_health: int = 100, is_healing: bool = false) -> void:
@@ -745,26 +925,31 @@ func refresh_inventory(items: Array, health: int, max_health: int = 100, is_heal
 		inv_slot_count_label.text = "%d / 8" % _inventory_items.size()
 	for i in range(_inv_slot_buttons.size()):
 		var btn := _inv_slot_buttons[i]
+		var icon_rect := _inv_slot_icons[i]
+		var tag_lbl := _inv_slot_tags[i]
+		btn.text = ""
 		if i < _inventory_items.size() and _inventory_items[i] is Dictionary:
 			var it: Dictionary = _inventory_items[i]
-			var nm := str(it.get("name", "Item"))
-			var cat := str(it.get("category", ""))
-			btn.text = nm
-			if cat == "consumable":
-				btn.modulate = Color(0.84, 0.90, 0.82, 1.0)
-			elif cat == "evidence":
-				btn.modulate = Color(0.88, 0.84, 0.72, 1.0)
-			else:
-				btn.modulate = Color(0.76, 0.84, 0.86, 1.0)
+			icon_rect.texture = _get_item_icon(str(it.get("id", "")), str(it.get("category", "")))
+			icon_rect.visible = icon_rect.texture != null
+			tag_lbl.text = _get_item_short_tag(it)
+			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		else:
-			btn.text = "-"
-			btn.modulate = Color(0.45, 0.45, 0.46, 0.65)
+			icon_rect.texture = null
+			icon_rect.visible = false
+			tag_lbl.text = ""
+			btn.modulate = Color(0.65, 0.65, 0.66, 0.72)
 	select_inventory_slot(clampi(_selected_inv_index, 0, 7))
 
 
 func select_inventory_slot(idx: int) -> void:
 	_selected_inv_index = clampi(idx, 0, 7)
+	for i in range(_inv_slot_buttons.size()):
+		var st := _inv_slot_style_selected if i == _selected_inv_index else _inv_slot_style_normal
+		if st != null:
+			_inv_slot_buttons[i].add_theme_stylebox_override("normal", st)
 	if _selected_inv_index >= _inventory_items.size() or not (_inventory_items[_selected_inv_index] is Dictionary):
+		_rebuild_inventory_preview({})
 		if inv_item_category_label:
 			inv_item_category_label.text = "-"
 		if inv_item_title_label:
@@ -775,6 +960,7 @@ func select_inventory_slot(idx: int) -> void:
 			inv_use_button.visible = false
 		return
 	var it: Dictionary = _inventory_items[_selected_inv_index]
+	_rebuild_inventory_preview(it)
 	var cat := str(it.get("category", ""))
 	var cat_label := "BARANG"
 	if cat == "evidence":

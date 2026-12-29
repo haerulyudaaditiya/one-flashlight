@@ -575,7 +575,6 @@ func _build_environmental_storytelling() -> void:
 	var mat_steel := _pmat("steel_dark", Color(0.18, 0.20, 0.24), 0.68, 0.48)
 	var mat_hazard := _pmat("hazard_band", Color(0.90, 0.66, 0.14), 0.15, 0.52)
 	var mat_coil := _pmat("coil_amber", Color(0.68, 0.44, 0.18), 0.55, 0.38, Color(0.82, 0.48, 0.16), 0.45)
-	var mat_chute_glow := _pmat("chute_olive", Color(0.28, 0.42, 0.24), 0.18, 0.42, Color(0.32, 0.52, 0.26), 0.42)
 	var mat_pipe := _pmat("pipe_gray", Color(0.28, 0.30, 0.33), 0.62, 0.46)
 	var mat_base := _pmat("baseboard_steel", Color(0.08, 0.09, 0.11), 0.55, 0.68)
 	var mat_bio := _pmat("lab_bio_glass", Color(0.18, 0.72, 0.36, 0.45), 0.15, 0.18, Color(0.16, 0.85, 0.38), 0.95)
@@ -699,7 +698,9 @@ func _build_environmental_storytelling() -> void:
 		-90.0
 	)
 	_decorate_racks("PropPlaceholders/GudangProps")
-	_add_decor_box(model_root, "GudangNoteTray", Vector3(0.42, 0.04, 0.46), Vector3(11.0, 0.92, -12.5), mat_steel)
+	_place_gltf(
+		model_root, "res://assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf", 0.88, Vector3(11.0, 0.0, -12.5)
+	)
 
 	# Zone 6: Dekontaminasi clinic tables & props
 	_decorate_desks("PropPlaceholders/DeconProps", false)
@@ -775,19 +776,20 @@ func _decorate_desks(group_path: String, add_cardboard: bool) -> void:
 		):
 			if ph:
 				ph.visible = false
-		_place_gltf(
-			om,
-			"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf",
-			0.42,
-			Vector3(-0.36, 0.34, -0.05),
-			-14.0 if idx % 2 == 0 else 12.0
-		)
+		if node.name != "ClinicTable_1":
+			_place_gltf(
+				om,
+				"res://assets/models/polyhaven/classic_laptop/classic_laptop_1k.gltf",
+				0.42,
+				Vector3(-0.36, 0.278, -0.05),
+				-14.0 if idx % 2 == 0 else 12.0
+			)
 		if add_cardboard and idx % 2 == 0:
 			_place_gltf(
 				om,
 				"res://assets/models/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf",
 				0.42,
-				Vector3(0.45, 0.34, -0.08),
+				Vector3(0.62, 0.278, -0.08),
 				22.0
 			)
 		_place_gltf(

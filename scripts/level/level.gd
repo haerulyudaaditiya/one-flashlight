@@ -55,7 +55,6 @@ func _ready() -> void:
 	main_menu.start_story_pressed.connect(start_single_player_game)
 	main_menu.quit_pressed.connect(_on_quit_pressed)
 	pause_menu.resume_pressed.connect(_on_pause_resume_pressed)
-	pause_menu.dossier_pressed.connect(func() -> void: open_dossier_modal(true))
 	pause_menu.main_menu_pressed.connect(_on_pause_main_menu_pressed)
 	pause_menu.quit_pressed.connect(_on_pause_quit_pressed)
 
@@ -71,9 +70,9 @@ func _ready() -> void:
 	if game_hud:
 		game_hud.play_again_pressed.connect(_on_end_play_again_pressed)
 		game_hud.end_main_menu_pressed.connect(_on_end_main_menu_pressed)
-		game_hud.lore_modal_closed.connect(_update_mouse_mode)
+		game_hud.lore_modal_closed.connect(_on_lore_modal_closed)
 		game_hud.dossier_closed.connect(_on_dossier_closed)
-		game_hud.keypad_closed.connect(_update_mouse_mode)
+		game_hud.keypad_closed.connect(_on_keypad_closed)
 		game_hud.inventory_closed.connect(_on_inventory_closed)
 		game_hud.inventory_use_medkit_pressed.connect(_on_inventory_use_medkit)
 
@@ -88,7 +87,10 @@ func _ready() -> void:
 func _apply_brightness(value: float) -> void:
 	var we := get_node_or_null("Environment/WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
-		we.environment.tonemap_exposure = clampf(value, 0.85, 1.85)
+		if SettingsManager != null:
+			we.environment.tonemap_exposure = SettingsManager.get_brightness_exposure()
+		else:
+			we.environment.tonemap_exposure = lerpf(0.95, 1.75, clampf(value, 0.0, 1.0))
 
 
 func _apply_graphics_quality(quality: int) -> void:
@@ -621,7 +623,7 @@ func _on_round_state_changed(state: int, score: int, quota: int, round_time: flo
 	var story_cnt := round_manager.story_files_collected if round_manager != null else 0
 	var tx_done := round_manager.transmission_complete if round_manager != null else false
 	var ending_t := round_manager.last_ending_type if round_manager != null else ""
-	var eval_titles: Array = round_manager.compute_hr_evaluation() if round_manager != null else []
+	var eval_titles: Array = []
 	if state == RoundManager.RoundState.VICTORY:
 		_dossier_from_pause = false
 		get_tree().paused = false
@@ -772,6 +774,8 @@ func open_lore_note(note: LoreNote) -> void:
 	if game_hud == null or note == null:
 		return
 	var is_first_read := round_manager != null and not round_manager.is_lore_collected(note.note_id)
+	Engine.time_scale = 1.0
+	get_tree().paused = true
 	game_hud.open_lore_note(note.note_title, note.note_location, note.note_body, is_first_read, note.intel_value)
 	if AudioManager != null:
 		AudioManager.play_ui(&"sfx_ui_click")
@@ -783,7 +787,11 @@ func close_lore_note() -> void:
 		return
 	if game_hud.is_lore_modal_open():
 		game_hud.close_lore_note()
-		_update_mouse_mode()
+
+
+func _on_lore_modal_closed() -> void:
+	_restore_pause_if_no_modal()
+	_update_mouse_mode()
 
 
 func open_dossier_modal(from_pause: bool = false) -> void:
@@ -805,6 +813,8 @@ func close_dossier_modal() -> void:
 func open_keypad_modal(door: Node) -> void:
 	if game_hud == null or door == null:
 		return
+	Engine.time_scale = 1.0
+	get_tree().paused = true
 	game_hud.open_keypad(door)
 	game_hud.visible = true
 	_update_mouse_mode()
@@ -813,7 +823,28 @@ func open_keypad_modal(door: Node) -> void:
 func close_keypad_modal() -> void:
 	if game_hud != null and game_hud.is_keypad_open():
 		game_hud.close_keypad()
-		_update_mouse_mode()
+
+
+func _on_keypad_closed() -> void:
+	_restore_pause_if_no_modal()
+	_update_mouse_mode()
+
+
+func _restore_pause_if_no_modal() -> void:
+	var any_open := (
+		pause_menu.is_menu_visible()
+		or (
+			game_hud != null
+			and (
+				game_hud.is_inventory_open()
+				or game_hud.is_lore_modal_open()
+				or game_hud.is_keypad_open()
+				or game_hud.is_dossier_open()
+			)
+		)
+	)
+	if not any_open:
+		get_tree().paused = false
 
 
 func open_inventory_modal() -> void:
@@ -851,8 +882,6 @@ func _on_dossier_closed() -> void:
 		if game_hud != null:
 			game_hud.visible = false
 		pause_menu.show_menu()
-		if pause_menu.dossier_button != null:
-			pause_menu.dossier_button.call_deferred("grab_focus")
 	_update_mouse_mode()
 
 

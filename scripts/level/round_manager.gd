@@ -77,7 +77,6 @@ func _physics_process(delta: float) -> void:
 			_ensure_stat_entry()
 			player_stats["flashlight_hold_time"] = float(player_stats["flashlight_hold_time"]) + delta
 
-	var player := _get_local_player()
 	if transmission_active:
 		transmission_progress = minf(1.0, transmission_progress + delta / TRANSMISSION_DURATION)
 		_update_transmission_terminal()
@@ -460,33 +459,6 @@ func _instantiate_loot(item_container: Node, marker: Marker3D, loot_tier: int, i
 	item_container.add_child(loot)
 
 
-func deposit_loot() -> void:
-	if round_state != RoundState.PLAYING:
-		return
-	var player := _get_local_player()
-	var box := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/LootDepositBox") as Node3D
-	if player == null or box == null or player.is_downed:
-		return
-	if player.global_position.distance_to(box.global_position) > INTERACT_MAX_DISTANCE:
-		return
-	var loot := get_carried_loot()
-	if loot == null:
-		return
-
-	var value := loot.score_value
-	var heavy := loot.is_heavy()
-	current_score += value
-
-	_ensure_stat_entry()
-	player_stats["loot_value_deposited"] = int(player_stats["loot_value_deposited"]) + value
-	if heavy:
-		player_stats["heavy_loot_count"] = int(player_stats["heavy_loot_count"]) + 1
-
-	player.set_carry_state("", 0, false)
-	loot.queue_free()
-	_emit_round_state(true)
-
-
 func collect_lore_note(note_id: String) -> void:
 	if round_state != RoundState.PLAYING:
 		return
@@ -559,88 +531,6 @@ func get_dossier_entries() -> Array[Dictionary]:
 func record_flashlight_slap() -> void:
 	_ensure_stat_entry()
 	player_stats["slaps_used"] = int(player_stats.get("slaps_used", 0)) + 1
-
-
-func compute_hr_evaluation() -> Array[Dictionary]:
-	_ensure_stat_entry()
-	var out: Array[Dictionary] = []
-	var callsign := str(player_stats.get("nick", "KRU-04"))
-	var loot_val := int(player_stats.get("loot_value_deposited", 0))
-	var heavy_cnt := int(player_stats.get("heavy_loot_count", 0))
-	var slaps := int(player_stats.get("slaps_used", 0))
-	var downed := int(player_stats.get("times_downed", 0))
-	var hold_t := float(player_stats.get("flashlight_hold_time", 0.0))
-	var intel := get_intel_count()
-
-	if loot_val >= 500 or heavy_cnt >= 1:
-		(
-			out
-			. append(
-				{
-					"title": "Karyawan Paling Menguntungkan",
-					"nick": callsign,
-					"detail": "%d unit (%d kargo berat)" % [loot_val, heavy_cnt],
-				}
-			)
-		)
-	if intel >= 2:
-		(
-			out
-			. append(
-				{
-					"title": "Akses Arsip Tidak Terotorisasi",
-					"nick": callsign,
-					"detail": "%d / %d berkas terbuka" % [intel, TOTAL_LORE_NOTES],
-				}
-			)
-		)
-	if slaps >= 2:
-		(
-			out
-			. append(
-				{
-					"title": "Penyalahgunaan Peralatan",
-					"nick": callsign,
-					"detail": "%dx benturan manual senter" % slaps,
-				}
-			)
-		)
-	if downed >= 1:
-		(
-			out
-			. append(
-				{
-					"title": "Risiko Asuransi Tertinggi",
-					"nick": callsign,
-					"detail": "%dx insiden medis" % downed,
-				}
-			)
-		)
-	if out.is_empty() and hold_t >= 5.0:
-		(
-			out
-			. append(
-				{
-					"title": "Monopoli Inventaris",
-					"nick": callsign,
-					"detail": "%.0f dtk penguasaan senter" % hold_t,
-				}
-			)
-		)
-	if out.is_empty():
-		(
-			out
-			. append(
-				{
-					"title": "Evaluasi Shift Standar",
-					"nick": callsign,
-					"detail": "durasi operasi %.0f dtk" % round_time,
-				}
-			)
-		)
-	if out.size() > 2:
-		out.resize(2)
-	return out
 
 
 func request_extract() -> void:
@@ -869,28 +759,31 @@ func _update_extract_button_visual() -> void:
 	var btn := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/ExtractButton")
 	if btn == null:
 		return
-	var mesh := btn.get_node_or_null("Mesh") as MeshInstance3D
-	var indicator := btn.get_node_or_null("StatusIndicator") as MeshInstance3D
-	var lbl := btn.get_node_or_null("Label") as Label3D
+	var led_locked := btn.get_node_or_null("LedLocked") as MeshInstance3D
+	var led_ready := btn.get_node_or_null("LedReady") as MeshInstance3D
 	var is_ready := can_extract_now()
-	var mat := StandardMaterial3D.new()
+	var mat_locked := StandardMaterial3D.new()
+	var mat_ready := StandardMaterial3D.new()
 	if is_ready:
-		mat.albedo_color = Color(0.18, 0.9, 0.32, 1.0)
-		mat.emission_enabled = true
-		mat.emission = Color(0.18, 0.9, 0.32, 1.0)
-		mat.emission_energy_multiplier = 1.0
+		mat_locked.albedo_color = Color(0.14, 0.08, 0.08, 1.0)
+		mat_locked.roughness = 0.35
+		mat_ready.albedo_color = Color(0.22, 0.88, 0.40, 1.0)
+		mat_ready.roughness = 0.25
+		mat_ready.emission_enabled = true
+		mat_ready.emission = Color(0.22, 0.88, 0.40, 1.0)
+		mat_ready.emission_energy_multiplier = 1.4
 	else:
-		mat.albedo_color = Color(0.78, 0.2, 0.16, 1.0)
-		mat.emission_enabled = true
-		mat.emission = Color(0.75, 0.18, 0.14, 1.0)
-		mat.emission_energy_multiplier = 0.7
-	if mesh != null:
-		mesh.material_override = mat
-	if indicator != null:
-		indicator.material_override = mat
-	if lbl != null:
-		lbl.text = "EXTRACT [SIAP]" if is_ready else "EXTRACT"
-		lbl.modulate = Color(0.55, 1.0, 0.65, 1.0) if is_ready else Color(1.0, 0.72, 0.68, 1.0)
+		mat_locked.albedo_color = Color(0.78, 0.18, 0.14, 1.0)
+		mat_locked.roughness = 0.25
+		mat_locked.emission_enabled = true
+		mat_locked.emission = Color(0.78, 0.18, 0.14, 1.0)
+		mat_locked.emission_energy_multiplier = 1.1
+		mat_ready.albedo_color = Color(0.08, 0.12, 0.09, 1.0)
+		mat_ready.roughness = 0.35
+	if led_locked != null:
+		led_locked.material_override = mat_locked
+	if led_ready != null:
+		led_ready.material_override = mat_ready
 
 
 func _ensure_stat_entry() -> void:

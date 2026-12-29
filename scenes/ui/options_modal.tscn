@@ -51,7 +51,7 @@ theme_override_constants/separation = 7
 [node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 30
 text = "PENGATURAN"
 
@@ -201,16 +201,15 @@ text = "Kecerahan / Gamma"
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
-min_value = 0.85
-max_value = 1.85
+max_value = 1.0
 step = 0.05
-value = 1.35
+value = 0.5
 
 [node name="BrightnessValue" type="Label" parent="Center/Panel/Margin/VBox/BrightnessRow"]
 custom_minimum_size = Vector2(68, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "100%"
+text = "50%"
 horizontal_alignment = 2
 
 [node name="PsxRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]

@@ -69,7 +69,7 @@ func _check_settings_defaults() -> void:
 	_expect(is_equal_approx(sfx_vol, 1.0), "DEFAULT_SFX_VOLUME == 1.0")
 
 	var cfg_ver := int(c.get("CONFIG_VERSION", 0))
-	_expect(cfg_ver >= 3, "CONFIG_VERSION >= 3")
+	_expect(cfg_ver >= 4, "CONFIG_VERSION >= 4")
 
 	var sens_labels: Array = c.get("SENSITIVITY_PRESET_LABELS", [])
 	var sens_values: Array = c.get("SENSITIVITY_PRESET_VALUES", [])
@@ -80,10 +80,25 @@ func _check_settings_defaults() -> void:
 	var max_sens := float(c.get("MAX_SENSITIVITY", 0.0))
 	_expect(min_sens > 0.0 and def_sens >= min_sens and def_sens <= max_sens, "DEFAULT_SENSITIVITY within valid bounds")
 
-	var min_bri := float(c.get("MIN_BRIGHTNESS", 0.0))
-	var def_bri := float(c.get("DEFAULT_BRIGHTNESS", 0.0))
-	var max_bri := float(c.get("MAX_BRIGHTNESS", 0.0))
-	_expect(min_bri > 0.0 and def_bri >= min_bri and def_bri <= max_bri, "DEFAULT_BRIGHTNESS within valid bounds")
+	var min_bri := float(c.get("MIN_BRIGHTNESS", -1.0))
+	var def_bri := float(c.get("DEFAULT_BRIGHTNESS", -1.0))
+	var max_bri := float(c.get("MAX_BRIGHTNESS", -1.0))
+	_expect(
+		is_equal_approx(min_bri, 0.0) and is_equal_approx(def_bri, 0.5) and is_equal_approx(max_bri, 1.0),
+		"BRIGHTNESS normalized to 0.0..1.0 with default 0.50"
+	)
+	var sm: Node = settings_script.new()
+	sm.set("brightness", 0.0)
+	var exp_min := float(sm.call("get_brightness_exposure"))
+	sm.set("brightness", 0.5)
+	var exp_mid := float(sm.call("get_brightness_exposure"))
+	sm.set("brightness", 1.0)
+	var exp_max := float(sm.call("get_brightness_exposure"))
+	sm.free()
+	_expect(
+		is_equal_approx(exp_min, 0.95) and is_equal_approx(exp_mid, 1.35) and is_equal_approx(exp_max, 1.75),
+		"get_brightness_exposure maps 0%->0.95, 50%->1.35, 100%->1.75"
+	)
 
 	var def_quality := int(c.get("DEFAULT_GRAPHICS_QUALITY", -1))
 	_expect(def_quality >= 0 and def_quality <= 2, "DEFAULT_GRAPHICS_QUALITY in [0, 2]")

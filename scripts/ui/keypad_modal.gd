@@ -35,10 +35,13 @@ func open_for_door(door: Node) -> void:
 	_busy = false
 	if status_label != null:
 		status_label.text = "MASUKKAN KODE AKSES"
-		status_label.modulate = Color(0.68, 0.80, 0.88, 0.90)
+		status_label.modulate = Color(0.604, 0.596, 0.569, 0.92)
 	_refresh_display()
 	show()
-	if cancel_button != null:
+	var btn1 := grid.get_node_or_null("Btn1") as Button if grid != null else null
+	if btn1 != null:
+		btn1.call_deferred("grab_focus")
+	elif cancel_button != null:
 		cancel_button.call_deferred("grab_focus")
 
 
@@ -106,7 +109,7 @@ func _clear_code() -> void:
 		AudioManager.play_ui(&"sfx_ui_click")
 	if status_label != null:
 		status_label.text = "MASUKKAN KODE AKSES"
-		status_label.modulate = Color(0.68, 0.80, 0.88, 0.90)
+		status_label.modulate = Color(0.604, 0.596, 0.569, 0.92)
 	_refresh_display()
 
 

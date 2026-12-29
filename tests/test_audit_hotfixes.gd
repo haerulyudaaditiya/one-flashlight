@@ -68,6 +68,20 @@ func _run_tests() -> void:
 		_expect(not paused, "Resume sets SceneTree.paused == false")
 		stalker.set("is_dormant", true)
 
+		# LoreModal and KeypadModal also pause and unpause SceneTree
+		var lore_note := fm.get_node_or_null("Markers/LoreNotes/LoreNote_Arsip1")
+		if lore_note != null:
+			level.call("open_lore_note", lore_note)
+			_expect(paused, "open_lore_note pauses SceneTree")
+			level.call("close_lore_note")
+			_expect(not paused, "close_lore_note resumes SceneTree")
+		var sec_door_p := fm.get_node_or_null("Markers/Interactables/Doors/Door_Security_Hub")
+		if sec_door_p != null:
+			level.call("open_keypad_modal", sec_door_p)
+			_expect(paused, "open_keypad_modal pauses SceneTree")
+			level.call("close_keypad_modal")
+			_expect(not paused, "close_keypad_modal resumes SceneTree")
+
 	# 2. Corner flashlight throw anti-tunneling
 	if player != null and fl != null:
 		fl.call("force_drop", Vector3(-9.44, 0.85, 11.44))
