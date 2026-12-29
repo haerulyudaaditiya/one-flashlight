@@ -24,6 +24,7 @@ const SFX_NAMES: Array[StringName] = [
 	&"sfx_evac_siren",
 	&"sfx_loot_pickup",
 	&"sfx_loot_deposit",
+	&"sfx_medkit_heal",
 	&"sfx_stalker_idle",
 	&"sfx_stalker_alert",
 	&"sfx_stalker_shy_screech",

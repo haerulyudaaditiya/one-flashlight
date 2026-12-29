@@ -107,9 +107,9 @@ visible = false
 
 [node name="MenuCamera3D" type="Camera3D" parent="." unique_id=358154637]
 process_mode = 1
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 3.6, 10.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 2.2)
 current = true
-fov = 70.0
+fov = 62.0
 script = ExtResource("13_menu_cam")
 
 [node name="RoundManager" type="Node" parent="." unique_id=358154635]

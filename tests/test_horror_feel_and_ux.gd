@@ -71,7 +71,10 @@ func _check_tutorial_and_stalker_constants() -> void:
 	var tut_txt := f_tut.get_as_text() if f_tut != null else ""
 	if f_tut != null:
 		f_tut.close()
-	_expect(not ("[Tab]" in tut_txt) and not ("Dossier" in tut_txt), "tutorial_modal.tscn removes [Tab] and Dossier")
+	_expect(
+		not ("Dossier" in tut_txt) and ("[Tab]" in tut_txt) and ("[H]" in tut_txt),
+		"tutorial_modal.tscn lists [Tab] Inventory, [H] Medkit and removes Dossier"
+	)
 
 	var stalker_script := load("res://scripts/enemies/shy_stalker.gd") as GDScript
 	if stalker_script == null:
@@ -117,14 +120,15 @@ func _check_gameplay_hud_notes_and_cutscene() -> void:
 		"Gameplay ScoreLabel hides SKOR ('%s')" % (score_lbl.text if score_lbl else "")
 	)
 
-	# 2. End Screen shows Skor Evaluasi and Peringkat
+	# 2. End Screen has no TitlesPanel and shows subtle Skor/Waktu footer on Victory
 	if hud != null:
 		hud.call("show_end_round", true, 1600, 600, 120.0, true, 2, 5, [], "transmission", 3, 3, true)
-		var sum_lbl := hud.get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/SummaryLabel") as Label
-		var stxt := sum_lbl.text if sum_lbl != null else ""
+		var titles_p := hud.get_node_or_null("Root/EndRoundOverlay/Center/EndPanel/Margin/VBox/TitlesPanel")
+		var footer_lbl := hud.get_node_or_null("Root/EndRoundOverlay/EndFooterLabel") as Label
+		var ftxt := footer_lbl.text if footer_lbl != null else ""
 		_expect(
-			stxt.contains("Skor Evaluasi") and stxt.contains("Peringkat: S"),
-			"End Screen displays Skor Evaluasi and Peringkat"
+			titles_p == null and ftxt.contains("Skor:") and ftxt.contains("Waktu:"),
+			"End Screen removes TitlesPanel and shows Skor/Waktu footer"
 		)
 		hud.call("hide_end_round")
 
