@@ -48,7 +48,8 @@ Players="A group containing all of the player nodes"
 
 [gui]
 
-theme/custom_font="res://assets/fonts/Kurland.ttf"
+theme/custom="res://assets/themes/industrial_ui_theme.tres"
+theme/custom_font="res://assets/fonts/ShareTechMono-Regular.ttf"
 
 [input]
 

@@ -1070,22 +1070,76 @@ size = Vector3(0.8, 1.2, 1)
 size = Vector3(0.8, 1.2, 1)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_10k1e"]
-albedo_color = Color(0.16, 0.18, 0.21, 1)
-roughness = 0.55
+albedo_color = Color(0.122, 0.137, 0.153, 1)
+metallic = 0.55
+roughness = 0.52
 
-[sub_resource type="BoxMesh" id="BoxMesh_5wnhm"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eb_metal"]
+albedo_color = Color(0.28, 0.3, 0.33, 1)
+metallic = 0.78
+roughness = 0.38
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eb_slit"]
+albedo_color = Color(0.03, 0.035, 0.04, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eb_btn"]
+albedo_color = Color(0.46, 0.11, 0.09, 1)
+metallic = 0.15
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eb_led_red"]
+albedo_color = Color(0.78, 0.18, 0.14, 1)
+roughness = 0.25
+emission_enabled = true
+emission = Color(0.78, 0.18, 0.14, 1)
+emission_energy_multiplier = 1.1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eb_led_off"]
+albedo_color = Color(0.08, 0.12, 0.09, 1)
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="BoxMesh_eb_plate"]
 material = SubResource("StandardMaterial3D_10k1e")
-size = Vector3(0.62, 0.78, 0.14)
+size = Vector3(0.34, 0.48, 0.05)
 
-[sub_resource type="SphereMesh" id="SphereMesh_bf0hl"]
-radius = 0.055
-height = 0.11
+[sub_resource type="CylinderMesh" id="CylinderMesh_eb_bolt"]
+material = SubResource("StandardMaterial3D_eb_metal")
+top_radius = 0.012
+bottom_radius = 0.012
+height = 0.015
+radial_segments = 8
 
-[sub_resource type="BoxMesh" id="BoxMesh_4e3oq"]
-size = Vector3(0.4, 0.5, 0.25)
+[sub_resource type="BoxMesh" id="BoxMesh_eb_bezel"]
+material = SubResource("StandardMaterial3D_eb_metal")
+size = Vector3(0.07, 0.11, 0.02)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eb_slit"]
+material = SubResource("StandardMaterial3D_eb_slit")
+size = Vector3(0.012, 0.05, 0.024)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_eb_ring"]
+material = SubResource("StandardMaterial3D_eb_metal")
+top_radius = 0.055
+bottom_radius = 0.055
+height = 0.022
+radial_segments = 16
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_eb_btn"]
+material = SubResource("StandardMaterial3D_eb_btn")
+top_radius = 0.035
+bottom_radius = 0.035
+height = 0.028
+radial_segments = 16
+
+[sub_resource type="SphereMesh" id="SphereMesh_eb_led"]
+radius = 0.018
+height = 0.036
+radial_segments = 12
+rings = 6
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_dnyyb"]
-size = Vector3(0.4, 0.5, 0.25)
+size = Vector3(0.38, 0.52, 0.22)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_nug2a"]
 size = Vector3(3.6, 2.6, 2.4)
@@ -2593,7 +2647,7 @@ omni_attenuation = 1.25
 [node name="GeneratorLight2" type="OmniLight3D" parent="Lighting" unique_id=105049002]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.5, 4.2, 1.5)
 light_color = Color(1, 0.46, 0.22, 1)
-light_energy = 1.7
+light_energy = 2.15
 omni_range = 13.0
 omni_attenuation = 1.25
 
@@ -2635,7 +2689,7 @@ omni_attenuation = 1.25
 [node name="DeconLight1" type="OmniLight3D" parent="Lighting" unique_id=574222530]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 3.3, -13)
 light_color = Color(0.46, 0.96, 0.68, 1)
-light_energy = 1.8937894
+light_energy = 2.35
 omni_range = 13.5
 omni_attenuation = 1.25
 
@@ -2663,7 +2717,7 @@ omni_attenuation = 1.25
 [node name="QuarantineLightEast" type="OmniLight3D" parent="Lighting" unique_id=1514835903]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 4.2, -26)
 light_color = Color(0.26, 0.82, 0.64, 1)
-light_energy = 1.65
+light_energy = 2.08
 omni_range = 13.0
 omni_attenuation = 1.25
 
@@ -2814,6 +2868,12 @@ spot_angle = 54.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 22.6)
 light_color = Color(1, 0.18, 0.14, 1)
 light_energy = 2.6
+omni_range = 10.0
+
+[node name="B05MidFillLight" type="OmniLight3D" parent="Lighting" unique_id=1174920381]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 31)
+light_color = Color(0.68, 0.78, 0.82, 1)
+light_energy = 1.1
 omni_range = 10.0
 
 [node name="B05EmergencyLight2" type="OmniLight3D" parent="Lighting" unique_id=446207978]
@@ -3006,10 +3066,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 15.2)
 [node name="QuestMarkers" type="Node3D" parent="Markers" unique_id=62931697]
 
 [node name="QuarantineKeycardMarker" type="Marker3D" parent="Markers/QuestMarkers" unique_id=1803230419]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.5, 0.95, -16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.05, 0.758, -16.48)
 
 [node name="LiftOverrideMarker" type="Marker3D" parent="Markers/QuestMarkers" unique_id=845433074]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.95, -31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.55, 0.758, -30.98)
 
 [node name="LootSpawnPoints" type="Node3D" parent="Markers" unique_id=921041346]
 
@@ -3125,15 +3185,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.1, -29)
 [node name="Medkits" type="Node3D" parent="Markers/Interactables"]
 
 [node name="Medkit_Decon" parent="Markers/Interactables/Medkits" instance=ExtResource("52_medkit")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.3, 0.9, -16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.88, 0.728, -16.48)
 medkit_id = "medkit_decon"
 
 [node name="Medkit_Security" parent="Markers/Interactables/Medkits" instance=ExtResource("52_medkit")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0.9, -4.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.05, 0.728, -4.78)
 medkit_id = "medkit_security"
 
 [node name="Medkit_Gudang" parent="Markers/Interactables/Medkits" instance=ExtResource("52_medkit")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0.08, -9.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0, -9.2)
 medkit_id = "medkit_gudang"
 
 [node name="ChargingDock" type="StaticBody3D" parent="Markers/Interactables" unique_id=992117882]
@@ -3152,26 +3212,54 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1, 1.35, 12.35)
 collision_layer = 4
 collision_mask = 0
 
-[node name="ConsoleFrame" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=2034566977]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -0.08)
-mesh = SubResource("BoxMesh_5wnhm")
+[node name="PanelPlate" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=2034566977]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.02)
+mesh = SubResource("BoxMesh_eb_plate")
 
-[node name="StatusIndicator" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1890301375]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.06)
-mesh = SubResource("SphereMesh_bf0hl")
+[node name="BoltTL" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1904112001]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -0.13, 0.2, 0.01)
+mesh = SubResource("CylinderMesh_eb_bolt")
 
-[node name="Mesh" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=688902311]
-mesh = SubResource("BoxMesh_4e3oq")
+[node name="BoltTR" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1904112002]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.13, 0.2, 0.01)
+mesh = SubResource("CylinderMesh_eb_bolt")
+
+[node name="BoltBL" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1904112003]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -0.13, -0.2, 0.01)
+mesh = SubResource("CylinderMesh_eb_bolt")
+
+[node name="BoltBR" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1904112004]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.13, -0.2, 0.01)
+mesh = SubResource("CylinderMesh_eb_bolt")
+
+[node name="OverrideSlot" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1904112005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, -0.11, 0.012)
+mesh = SubResource("BoxMesh_eb_bezel")
+
+[node name="OverrideSlit" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1904112006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, -0.11, 0.015)
+mesh = SubResource("BoxMesh_eb_slit")
+
+[node name="ButtonRing" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1904112007]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.05, -0.06, 0.015)
+mesh = SubResource("CylinderMesh_eb_ring")
+
+[node name="PushButton" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=688902311]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.05, -0.06, 0.02)
+mesh = SubResource("CylinderMesh_eb_btn")
+
+[node name="LedLocked" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1890301375]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.045, 0.13, 0.012)
+material_override = SubResource("StandardMaterial3D_eb_led_red")
+mesh = SubResource("SphereMesh_eb_led")
+
+[node name="LedReady" type="MeshInstance3D" parent="Markers/Interactables/ExtractButton" unique_id=1890301376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.045, 0.13, 0.012)
+material_override = SubResource("StandardMaterial3D_eb_led_off")
+mesh = SubResource("SphereMesh_eb_led")
 
 [node name="Collision" type="CollisionShape3D" parent="Markers/Interactables/ExtractButton" unique_id=822208913]
 shape = SubResource("BoxShape3D_dnyyb")
-
-[node name="Label" type="Label3D" parent="Markers/Interactables/ExtractButton" unique_id=1347376443]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
-billboard = 1
-text = "EXTRACT"
-font_size = 24
-outline_size = 6
 
 [node name="Doors" type="Node3D" parent="Markers/Interactables" unique_id=1331647987]
 
@@ -3261,13 +3349,13 @@ starts_locked = true
 locked_hint = "TERSEGEL DARURAT"
 
 [node name="QuarantineKeycard" type="StaticBody3D" parent="Markers/Interactables" unique_id=1302315128 instance=ExtResource("51_questkey")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.5, 0.95, -16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.05, 0.758, -16.48)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("28_guroe")
 
 [node name="LiftOverride" type="StaticBody3D" parent="Markers/Interactables" unique_id=1263008957 instance=ExtResource("51_questkey")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.95, -31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.55, 0.758, -30.98)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("28_guroe")
@@ -3367,7 +3455,7 @@ accent_color = Color(0.22, 0.96, 0.78, 1)
 [node name="LoreNotes" type="Node3D" parent="Markers" unique_id=1663679143]
 
 [node name="LoreNote_Arsip1" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=2069199473 instance=ExtResource("46_uuerp")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0.92, 6.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.92, 0.741, 6.2)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
@@ -3378,7 +3466,7 @@ note_body = "Jatah shift B-04: 1 senter UV.
 Kode Pos Keamanan = jam sel karantina jebol."
 
 [node name="LoreNote_Arsip2" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=954441462 instance=ExtResource("46_uuerp")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 0.92, -1.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.55, 0.741, -1.76)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
@@ -3389,7 +3477,7 @@ note_body = "Subjek 09 adalah Hendra, eks kepala teknisi.
 Suara mesin cas di Generator memancingnya."
 
 [node name="LoreNote_Gudang" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=953175996 instance=ExtResource("46_uuerp")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0.96, -12.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0.893, -12.5)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
@@ -3401,7 +3489,7 @@ note_body = "SEL JEBOL PUKUL:
 Buka grendel pintasan Servis dari sisi ini."
 
 [node name="LoreNote_Decon" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=790806719 instance=ExtResource("46_uuerp")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.92, -16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.08, 0.741, -16.48)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")
@@ -3412,7 +3500,7 @@ note_body = "Sorot UV 1 dtk -> mundur.
 Adaptasi cahaya -> [F] Overcharge. Kartu jatuh di sini."
 
 [node name="LoreNote_Karantina" type="StaticBody3D" parent="Markers/LoreNotes" unique_id=1128931249 instance=ExtResource("46_uuerp")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.92, -26)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.92, 0.741, -26)
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("47_egopq")

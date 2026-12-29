@@ -57,8 +57,7 @@ func sync_from_settings() -> void:
 
 
 func _format_brightness_percent(value: float) -> String:
-	var base: float = SettingsManager.DEFAULT_BRIGHTNESS if SettingsManager != null else 1.35
-	return "%d%%" % roundi((value / base) * 100.0)
+	return "%d%%" % roundi(clampf(value, 0.0, 1.0) * 100.0)
 
 
 func _update_labels() -> void:

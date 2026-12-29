@@ -6,17 +6,29 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/options_modal.tscn" id="5_options"]
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="6_oswald"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.045, 0.055, 0.072, 0.90)
-border_width_left = 3
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.90, 0.70, 0.28, 0.85)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_panel"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_menu_btn"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_btn_hl"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0.039, 0.043, 0.047, 0.0)
+border_width_left = 2
+border_color = Color(0.788, 0.643, 0.388, 0.95)
+
+[sub_resource type="Gradient" id="Gradient_pause_scrim"]
+offsets = PackedFloat32Array(0, 0.3, 0.55)
+colors = PackedColorArray(0.039, 0.043, 0.047, 0.9, 0.039, 0.043, 0.047, 0.68, 0.039, 0.043, 0.047, 0.35)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_pause_scrim"]
+gradient = SubResource("Gradient_pause_scrim")
 
 [node name="PauseMenuUI" type="Control"]
 process_mode = 3
@@ -31,49 +43,56 @@ mouse_filter = 0
 theme = ExtResource("3_theme")
 script = ExtResource("2_script")
 
-[node name="Overlay" type="ColorRect" parent="."]
+[node name="Overlay" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.58)
+texture = SubResource("GradientTexture2D_pause_scrim")
+expand_mode = 1
 
-[node name="Center" type="CenterContainer" parent="Overlay"]
+[node name="Center" type="MarginContainer" parent="Overlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 36
 
 [node name="MenuPanel" type="PanelContainer" parent="Overlay/Center"]
-custom_minimum_size = Vector2(380, 0)
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+size_flags_horizontal = 0
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxEmpty_panel")
 
 [node name="Margin" type="MarginContainer" parent="Overlay/Center/MenuPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 32
-theme_override_constants/margin_top = 26
-theme_override_constants/margin_right = 32
-theme_override_constants/margin_bottom = 26
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
 
 [node name="Buttons" type="VBoxContainer" parent="Overlay/Center/MenuPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="Title" type="Label" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 layout_mode = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_color = Color(0.98, 0.80, 0.36, 1)
-theme_override_font_sizes/font_size = 38
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_font_sizes/font_size = 42
 text = "JEDA"
-horizontal_alignment = 1
 
-[node name="HSeparator" type="HSeparator" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
+[node name="Spacer" type="Control" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 
 [node name="ResumeButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
@@ -81,52 +100,80 @@ custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "LANJUTKAN"
-
-[node name="DossierButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
-visible = false
-custom_minimum_size = Vector2(0, 38)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 19
-text = "DOSSIER B-04"
+alignment = 0
 
 [node name="TutorialButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "PANDUAN"
+alignment = 0
 
 [node name="OptionsButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "PENGATURAN"
+alignment = 0
 
 [node name="MainMenuButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_color = Color(0.58, 0.82, 0.98, 1)
-theme_override_font_sizes/font_size = 19
-text = "KEMBALI KE MENU UTAMA"
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
+text = "MENU UTAMA"
+alignment = 0
 
 [node name="ExitButton" type="Button" parent="Overlay/Center/MenuPanel/Margin/Buttons"]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_hover_color = Color(1, 0.45, 0.42, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.659, 0.196, 0.176, 1)
+theme_override_colors/font_hover_color = Color(0.659, 0.196, 0.176, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "KELUAR"
+alignment = 0
 
 [node name="TutorialModal" parent="." instance=ExtResource("4_tutorial")]
 visible = false
@@ -137,7 +184,6 @@ visible = false
 layout_mode = 1
 
 [connection signal="pressed" from="Overlay/Center/MenuPanel/Margin/Buttons/ResumeButton" to="." method="_on_resume_pressed"]
-[connection signal="pressed" from="Overlay/Center/MenuPanel/Margin/Buttons/DossierButton" to="." method="_on_dossier_pressed"]
 [connection signal="pressed" from="Overlay/Center/MenuPanel/Margin/Buttons/TutorialButton" to="." method="_on_tutorial_pressed"]
 [connection signal="pressed" from="Overlay/Center/MenuPanel/Margin/Buttons/OptionsButton" to="." method="_on_options_pressed"]
 [connection signal="pressed" from="Overlay/Center/MenuPanel/Margin/Buttons/MainMenuButton" to="." method="_on_main_menu_pressed"]

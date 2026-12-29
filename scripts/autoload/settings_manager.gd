@@ -11,7 +11,7 @@ signal profile_changed
 enum GraphicsQuality { HIGH = 0, MEDIUM = 1, LOW = 2 }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
-const CONFIG_VERSION: int = 3
+const CONFIG_VERSION: int = 4
 
 const DEFAULT_MASTER_VOLUME: float = 1.0
 const DEFAULT_BGM_VOLUME: float = 1.0
@@ -30,9 +30,11 @@ const DEFAULT_PSX_SHADER_ENABLED: bool = true
 const DEFAULT_FULLSCREEN: bool = false
 const DEFAULT_REDUCE_CAMERA_SHAKE: bool = false
 const DEFAULT_GRAPHICS_QUALITY: int = GraphicsQuality.HIGH
-const MIN_BRIGHTNESS: float = 0.85
-const MAX_BRIGHTNESS: float = 1.85
-const DEFAULT_BRIGHTNESS: float = 1.35
+const MIN_BRIGHTNESS: float = 0.0
+const MAX_BRIGHTNESS: float = 1.0
+const DEFAULT_BRIGHTNESS: float = 0.50
+const EXPOSURE_MIN: float = 0.95
+const EXPOSURE_MAX: float = 1.75
 const DEFAULT_PLAYER_CALLSIGN: String = "KRU-04"
 const DEFAULT_SUIT_COLOR_ID: int = 0
 const DEFAULT_HEADGEAR_ID: int = 0
@@ -80,7 +82,7 @@ const HEADGEAR_NAMES: Array[String] = [
 	"NVG Goggles",
 ]
 const DIVISION_NAMES: Array[String] = [
-	"DIVISI SALVAGE",
+	"DIVISI OPERASI",
 	"TEKNISI LAPANGAN",
 	"KEAMANAN B-04",
 	"OPERATOR LOGISTIK",
@@ -135,7 +137,8 @@ func load_settings() -> void:
 	fullscreen = bool(cfg.get_value("video", "fullscreen", DEFAULT_FULLSCREEN))
 	reduce_camera_shake = bool(cfg.get_value("video", "reduce_camera_shake", DEFAULT_REDUCE_CAMERA_SHAKE))
 	graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", DEFAULT_GRAPHICS_QUALITY)), 0, 2)
-	brightness = clampf(float(cfg.get_value("video", "brightness", DEFAULT_BRIGHTNESS)), MIN_BRIGHTNESS, MAX_BRIGHTNESS)
+	var raw_brightness := float(cfg.get_value("video", "brightness", DEFAULT_BRIGHTNESS))
+	brightness = clampf(raw_brightness, MIN_BRIGHTNESS, MAX_BRIGHTNESS)
 	player_callsign = sanitize_callsign(str(cfg.get_value("profile", "player_callsign", DEFAULT_PLAYER_CALLSIGN)))
 	suit_color_id = clampi(
 		int(cfg.get_value("profile", "suit_color_id", DEFAULT_SUIT_COLOR_ID)), 0, SUIT_PRESETS.size() - 1
@@ -156,6 +159,12 @@ func load_settings() -> void:
 		bgm_volume = DEFAULT_BGM_VOLUME
 		sfx_volume = DEFAULT_SFX_VOLUME
 		mouse_sensitivity = SENSITIVITY_PRESET_VALUES[get_sensitivity_preset_index()]
+		needs_save = true
+	if cfg_version < 4:
+		if cfg_version >= 2:
+			brightness = clampf((raw_brightness - 0.85) / (1.85 - 0.85), MIN_BRIGHTNESS, MAX_BRIGHTNESS)
+		else:
+			brightness = DEFAULT_BRIGHTNESS
 		needs_save = true
 	if needs_save:
 		save_settings()
@@ -280,6 +289,10 @@ func set_brightness(value: float, auto_save: bool = true) -> void:
 	if auto_save:
 		save_settings()
 	settings_changed.emit()
+
+
+func get_brightness_exposure() -> float:
+	return lerpf(EXPOSURE_MIN, EXPOSURE_MAX, clampf(brightness, MIN_BRIGHTNESS, MAX_BRIGHTNESS))
 
 
 func sanitize_callsign(raw: String) -> String:

@@ -880,8 +880,8 @@ func get_interact_prompt() -> String:
 			return "[E] Tahan: Isi Baterai"
 		if tname == &"ExtractButton" and round_mgr != null:
 			if not round_mgr.can_extract_now():
-				return "Lift terkunci. Ambil Kunci Override di Zona Karantina"
-			return "[E] EXTRACT (Evakuasi Lift)"
+				return "Panel Lift Terkunci (Butuh Kunci Override)"
+			return "[E] Aktifkan Lift Evakuasi"
 	return ""
 
 

@@ -4,33 +4,21 @@
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.055, 0.068, 0.088, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.42, 0.72, 0.92, 0.85)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lcd"]
 content_margin_left = 14.0
 content_margin_top = 10.0
 content_margin_right = 14.0
 content_margin_bottom = 10.0
-bg_color = Color(0.02, 0.06, 0.075, 0.98)
+bg_color = Color(0.075, 0.082, 0.094, 0.98)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.28, 0.82, 0.92, 0.75)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+border_color = Color(0.18, 0.192, 0.212, 0.95)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 
 [node name="KeypadModal" type="Control"]
 process_mode = 3
@@ -64,7 +52,6 @@ grow_vertical = 2
 [node name="Panel" type="PanelContainer" parent="Center"]
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
 layout_mode = 2
@@ -79,7 +66,7 @@ theme_override_constants/separation = 12
 
 [node name="Header" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
-modulate = Color(0.55, 0.88, 1, 1)
+modulate = Color(0.788, 0.643, 0.388, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
@@ -91,7 +78,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_lcd")
 
 [node name="DisplayLabel" type="Label" parent="Center/Panel/Margin/VBox/DisplayPanel"]
 layout_mode = 2
-modulate = Color(0.38, 0.96, 1, 1)
+modulate = Color(0.902, 0.886, 0.847, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 34
 horizontal_alignment = 1
@@ -99,7 +86,7 @@ text = "_ _ _ _"
 
 [node name="StatusLabel" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
-modulate = Color(0.68, 0.80, 0.88, 0.90)
+modulate = Color(0.604, 0.596, 0.569, 0.92)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 text = "MASUKKAN KODE AKSES"

@@ -7,17 +7,29 @@
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="6_oswald"]
 [ext_resource type="PackedScene" path="res://scenes/ui/credits_modal.tscn" id="7_credits"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_panel"]
-bg_color = Color(0.038, 0.046, 0.062, 0.80)
-border_width_left = 3
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.90, 0.70, 0.28, 0.82)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_menu_panel"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_menu_btn"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_btn_hl"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0.039, 0.043, 0.047, 0.0)
+border_width_left = 2
+border_color = Color(0.788, 0.643, 0.388, 0.95)
+
+[sub_resource type="Gradient" id="Gradient_left_scrim"]
+offsets = PackedFloat32Array(0, 0.28, 0.52)
+colors = PackedColorArray(0.039, 0.043, 0.047, 0.86, 0.039, 0.043, 0.047, 0.55, 0.039, 0.043, 0.047, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_left_scrim"]
+gradient = SubResource("Gradient_left_scrim")
 
 [node name="MainMenuUI" type="Control" unique_id=1809417860]
 layout_mode = 3
@@ -29,7 +41,7 @@ grow_vertical = 2
 theme = ExtResource("3_theme")
 script = ExtResource("2_script")
 
-[node name="Scrim" type="ColorRect" parent="."]
+[node name="Scrim" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -37,7 +49,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.01, 0.015, 0.025, 0.28)
+texture = SubResource("GradientTexture2D_left_scrim")
+expand_mode = 1
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -47,96 +60,123 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 48
+theme_override_constants/margin_left = 56
 theme_override_constants/margin_top = 36
 theme_override_constants/margin_right = 48
 theme_override_constants/margin_bottom = 36
 
 [node name="RootMenuPanel" type="PanelContainer" parent="Margin"]
-custom_minimum_size = Vector2(410, 0)
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_menu_panel")
+theme_override_styles/panel = SubResource("StyleBoxEmpty_menu_panel")
 
 [node name="Inner" type="MarginContainer" parent="Margin/RootMenuPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
 
 [node name="VBox" type="VBoxContainer" parent="Margin/RootMenuPanel/Inner"]
 layout_mode = 2
-theme_override_constants/separation = 7
-
-[node name="TagLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.74, 0.30, 1)
-theme_override_font_sizes/font_size = 13
-text = "SHIFT MALAM // SEKTOR 04"
+theme_override_constants/separation = 8
 
 [node name="TitleLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
 layout_mode = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_color = Color(0.96, 0.96, 0.94, 1)
-theme_override_font_sizes/font_size = 44
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_font_sizes/font_size = 48
 text = "ONE FLASHLIGHT"
 
 [node name="SubtitleLabel" type="Label" parent="Margin/RootMenuPanel/Inner/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.77, 0.84, 1)
-theme_override_font_sizes/font_size = 14
-text = "Protokol Salvage Sub-Level B-04 - PT. Karsa Logistik Malam"
-autowrap_mode = 3
+theme_override_colors/font_color = Color(0.604, 0.596, 0.569, 1)
+theme_override_font_sizes/font_size = 15
+text = "PROYEK B-04"
 
-[node name="HSeparator" type="HSeparator" parent="Margin/RootMenuPanel/Inner/VBox"]
+[node name="Spacer" type="Control" parent="Margin/RootMenuPanel/Inner/VBox"]
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 
 [node name="PlayButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "MULAI CERITA"
 alignment = 0
 
 [node name="TutorialButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "PANDUAN"
 alignment = 0
 
 [node name="OptionsButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "PENGATURAN"
 alignment = 0
 
 [node name="CreditsButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_colors/font_hover_color = Color(0.788, 0.643, 0.388, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "CREDITS"
 alignment = 0
 
 [node name="ExitButton" type="Button" parent="Margin/RootMenuPanel/Inner/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_oswald")
-theme_override_colors/font_hover_color = Color(1, 0.45, 0.42, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_colors/font_focus_color = Color(0.659, 0.196, 0.176, 1)
+theme_override_colors/font_hover_color = Color(0.659, 0.196, 0.176, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_menu_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_menu_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_menu_btn_hl")
 text = "KELUAR"
 alignment = 0
 
