@@ -879,6 +879,8 @@ func get_interact_prompt() -> String:
 		if tname == &"ChargingDock" and flashlight != null and flashlight.is_held:
 			return "[E] Tahan: Isi Baterai"
 		if tname == &"ExtractButton" and round_mgr != null:
+			if not round_mgr.power_restored:
+				return "Panel Lift Mati (Pulihkan Daya di Generator)"
 			if not round_mgr.can_extract_now():
 				return "Panel Lift Terkunci (Butuh Kunci Override)"
 			return "[E] Aktifkan Lift Evakuasi"
@@ -887,6 +889,14 @@ func get_interact_prompt() -> String:
 
 func set_spawn_point(pos: Vector3) -> void:
 	_spawn_point = pos
+
+
+func face_direction_yaw(yaw_rad: float) -> void:
+	var local_yaw := wrapf(yaw_rad - rotation.y, -PI, PI)
+	if _spring_arm_offset != null:
+		_spring_arm_offset.set_look_angles(local_yaw, 0.0)
+	if _body != null:
+		_body.rotation.y = wrapf(local_yaw + PI, -PI, PI)
 
 
 func _check_out_of_bounds() -> void:

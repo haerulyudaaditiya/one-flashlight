@@ -2864,6 +2864,13 @@ spot_range = 16.0
 spot_attenuation = 1.2
 spot_angle = 54.0
 
+[node name="B05DoorBeaconLight" type="OmniLight3D" parent="Lighting" unique_id=1375319991]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 17.4)
+visible = false
+light_color = Color(0.24, 0.96, 0.52, 1)
+light_energy = 3.2
+omni_range = 6.5
+
 [node name="B05EmergencyLight1" type="OmniLight3D" parent="Lighting" unique_id=378296852]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 22.6)
 light_color = Color(1, 0.18, 0.14, 1)
@@ -3291,8 +3298,8 @@ script = ExtResource("35_cagy7")
 door_id = "door_generator_decon"
 display_name = "Pintu Dekontaminasi"
 starts_locked = true
-locked_hint = "DAYA MATI: NYALAKAN GENERATOR"
-requires_power = true
+locked_hint = "TERKUNCI: BUKA POS KEAMANAN DULU"
+requires_security_unlock = true
 
 [node name="Door_Arsip_Hub" type="Node3D" parent="Markers/Interactables/Doors" unique_id=1836537933 instance=ExtResource("34_ojwmu")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 10, 0, 6)
@@ -3337,8 +3344,8 @@ script = ExtResource("35_cagy7")
 door_id = "door_spine_decon"
 display_name = "Pintu Dekontaminasi Utama"
 starts_locked = true
-locked_hint = "DAYA MATI: NYALAKAN GENERATOR"
-requires_power = true
+locked_hint = "TERKUNCI: BUKA POS KEAMANAN DULU"
+requires_security_unlock = true
 
 [node name="Door_Escape_B05" type="Node3D" parent="Markers/Interactables/Doors" unique_id=1738969885 instance=ExtResource("34_ojwmu")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 17.6)

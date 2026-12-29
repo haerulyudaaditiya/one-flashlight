@@ -14,6 +14,7 @@ extends Node3D
 @export var keypad_code: String = "0214"
 @export var requires_keycard: bool = false
 @export var requires_power: bool = false
+@export var requires_security_unlock: bool = false
 
 var is_open: bool = false
 var is_locked: bool = false
@@ -42,7 +43,14 @@ func _ready() -> void:
 		status_front.material_override = _status_mat
 	if status_back != null:
 		status_back.material_override = _status_mat
-	is_locked = starts_locked or requires_power or is_one_way_shortcut or requires_keypad or requires_keycard
+	is_locked = (
+		starts_locked
+		or requires_power
+		or requires_security_unlock
+		or is_one_way_shortcut
+		or requires_keypad
+		or requires_keycard
+	)
 	is_open = false
 	_apply_status_visual()
 	if hinge_pivot != null:
@@ -57,7 +65,14 @@ static func from_collider(obj: Object) -> FacilityDoor:
 
 func reset_for_new_round() -> void:
 	is_open = false
-	is_locked = starts_locked or requires_power or is_one_way_shortcut or requires_keypad or requires_keycard
+	is_locked = (
+		starts_locked
+		or requires_power
+		or requires_security_unlock
+		or is_one_way_shortcut
+		or requires_keypad
+		or requires_keycard
+	)
 	_apply_door_state(false, is_locked, false, false, true)
 
 
@@ -76,7 +91,14 @@ func get_interact_prompt(actor: Node3D) -> String:
 			var rm := _get_round_manager()
 			if rm != null and not rm.power_restored:
 				return "KEYPAD MATI: NYALAKAN GENERATOR"
+			if door_id == "door_security":
+				return "[E] Keypad Pos Keamanan (Cari Kode di Sayap Timur)"
 			return "[E] Keypad 4-Digit (%s)" % display_name
+		if requires_security_unlock:
+			var rm_sec := _get_round_manager()
+			if rm_sec != null and not rm_sec.power_restored:
+				return "DAYA MATI: NYALAKAN GENERATOR"
+			return locked_hint
 		if requires_power:
 			return locked_hint
 		if requires_keycard:
@@ -263,7 +285,14 @@ func _apply_status_visual() -> void:
 		_status_mat.emission = Color(0.95, 0.16, 0.12, 1.0)
 		_status_mat.emission_energy_multiplier = 1.4
 	elif (
-		(starts_locked or requires_power or is_one_way_shortcut or requires_keypad or requires_keycard)
+		(
+			starts_locked
+			or requires_power
+			or requires_security_unlock
+			or is_one_way_shortcut
+			or requires_keypad
+			or requires_keycard
+		)
 		and not is_locked
 	):
 		_status_mat.albedo_color = Color(0.22, 0.95, 0.42, 1.0)

@@ -310,8 +310,10 @@ func _process(delta: float) -> void:
 			var tx_on := round_manager.transmission_active if round_manager else false
 			var tx_done := round_manager.transmission_complete if round_manager else false
 			var escape_b05 := round_manager != null and round_manager.escape_b05_active
+			var log_03_read := round_manager != null and round_manager.is_lore_collected("log_03")
+			var ev_cnt := round_manager.get_evidence_count() if round_manager != null else 0
 			if escape_b05:
-				game_hud.update_objective("Lari lewat Terowongan B-05!", true)
+				game_hud.update_objective("Berbalik! Lari lewat pintu darurat B-05!", true)
 			elif _lift_stage_b_active or not _flashlight_claimed_this_shift:
 				game_hud.update_objective("Ambil senter UV", false)
 			elif evac_on:
@@ -319,16 +321,21 @@ func _process(delta: float) -> void:
 					game_hud.update_objective("Bukti terkirim! Kembali ke Lift", true)
 				elif tx_on:
 					game_hud.update_objective("Bertahan! Mengunggah bukti...", false)
+				elif ev_cnt >= 1:
+					game_hud.update_objective("Ke Lift, atau unggah bukti di Pos Keamanan", true)
 				else:
-					game_hud.update_objective("Unggah Bukti / Ke Lift", true)
+					game_hud.update_objective("Kembali ke Lift Aman!", true)
 			elif not breaker_active:
-				game_hud.update_objective("Nyalakan Generator", false)
+				game_hud.update_objective("Pulihkan daya di Ruang Generator (Barat)", false)
 			elif not sec_unlocked:
-				game_hud.update_objective("Buka Pos Keamanan (4-digit)", false)
+				if log_03_read:
+					game_hud.update_objective("Masukkan kode 0214 di Pos Keamanan", false)
+				else:
+					game_hud.update_objective("Cari kode Pos Keamanan di Arsip / Gudang (Timur)", false)
 			elif not has_keycard:
-				game_hud.update_objective("Ambil Kartu di Dekontaminasi", false)
+				game_hud.update_objective("Ambil Kartu Karantina di Dekontaminasi (Barat Laut)", false)
 			elif not has_override:
-				game_hud.update_objective("Ambil Override di Karantina", false)
+				game_hud.update_objective("Ambil Kunci Override di Zona Karantina (Utara)", false)
 			if local_player != null:
 				var nav_cam := local_player.get_camera()
 				var nav_fwd := (
@@ -337,11 +344,24 @@ func _process(delta: float) -> void:
 				var collected_ids: Array[String] = (
 					round_manager.collected_story_file_ids if round_manager != null else []
 				)
-				var shortcut_door := (
-					get_node_or_null("Environment/FacilityMap/Markers/Interactables/Doors/Door_Shortcut_Gudang")
-					as FacilityDoor
-				)
-				var shortcut_unlocked := shortcut_door != null and not shortcut_door.is_locked
+				var doors_root := get_node_or_null("Environment/FacilityMap/Markers/Interactables/Doors")
+				var doors_state: Dictionary = {}
+				var shortcut_unlocked := false
+				if doors_root != null:
+					for ch in doors_root.get_children():
+						if ch is FacilityDoor:
+							var fd := ch as FacilityDoor
+							var tag := ""
+							if fd.requires_keypad:
+								tag = "K"
+							elif fd.requires_security_unlock:
+								tag = "L" if not breaker_active else "K"
+							elif fd.requires_keycard:
+								tag = "A"
+							elif fd.is_one_way_shortcut:
+								tag = "G"
+								shortcut_unlocked = not fd.is_locked
+							doors_state[fd.door_id] = {"locked": fd.is_locked, "tag": tag}
 				game_hud.update_navigation(
 					local_player.global_position,
 					nav_fwd,
@@ -353,7 +373,12 @@ func _process(delta: float) -> void:
 					tx_done,
 					shortcut_unlocked,
 					has_keycard,
-					escape_b05
+					escape_b05,
+					doors_state,
+					log_03_read,
+					sec_unlocked,
+					has_override,
+					ev_cnt
 				)
 			var is_downed_now := (
 				local_player != null
@@ -402,6 +427,8 @@ func start_single_player_game() -> void:
 				main_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 		)
 	round_manager.start_new_round()
+	if game_hud != null:
+		game_hud.reset_map_visited()
 	if AudioManager != null:
 		AudioManager.play_bgm(&"bgm_facility", 0.8)
 	_update_mouse_mode()
@@ -516,6 +543,7 @@ func _reset_session_ui() -> void:
 		game_hud.close_keypad()
 		game_hud.close_inventory()
 		game_hud.set_facility_map_open(false)
+		game_hud.reset_map_visited()
 		game_hud.update_health_vignette(Character.MAX_HEALTH, Character.MAX_HEALTH)
 		game_hud.update_medkit_and_heal_ui(0, false, 0.0)
 		game_hud.hide_end_round()
@@ -1052,8 +1080,10 @@ func _on_lift_betrayal_triggered() -> void:
 	var fm := get_node_or_null("Environment/FacilityMap")
 	var finish_cb := func() -> void:
 		var lp := _get_local_player()
-		if lp != null and lp.get_camera() != null:
-			lp.get_camera().current = true
+		if lp != null:
+			lp.face_direction_yaw(PI)
+			if lp.get_camera() != null:
+				lp.get_camera().current = true
 		if game_hud != null:
 			game_hud.show_radio_briefing(4.0, "Lari lewat Terowongan B-05!")
 		_update_mouse_mode()

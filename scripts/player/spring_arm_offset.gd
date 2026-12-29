@@ -106,6 +106,12 @@ func exit_locker_view() -> void:
 	_apply_axis_lock()
 
 
+func set_look_angles(yaw_rad: float, pitch_rad: float = 0.0) -> void:
+	_yaw = wrapf(yaw_rad, -PI, PI)
+	_pitch = clampf(pitch_rad, -1.35, 1.35)
+	_apply_axis_lock()
+
+
 func set_proximity_shake(intensity: float) -> void:
 	_proximity_shake = clampf(intensity, 0.0, 1.0)
 

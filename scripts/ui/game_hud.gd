@@ -145,6 +145,7 @@ var objective_text_label: Label = get_node_or_null("Root/ObjectivePanel/Margin/V
 @onready var battery_panel: Control = get_node_or_null("Root/BatteryPanel") as Control
 @onready var crosshair: Control = get_node_or_null("Root/Crosshair") as Control
 @onready var controls_hint: Control = get_node_or_null("Root/ControlsHint") as Control
+@onready var micro_key_hint: Label = get_node_or_null("Root/MicroKeyHint") as Label
 @onready var glitch_warning_label: Label = get_node_or_null("Root/GlitchWarningLabel") as Label
 @onready var end_round_overlay: ColorRect = $Root/EndRoundOverlay
 @onready var end_vignette: ColorRect = get_node_or_null("Root/EndRoundOverlay/EndVignette") as ColorRect
@@ -263,6 +264,8 @@ func update_hud(
 		shift_credits_label.visible = false
 	if controls_hint:
 		controls_hint.visible = false
+	if micro_key_hint:
+		micro_key_hint.visible = hud_active
 	if evac_banner:
 		evac_banner.visible = hud_active and evac_active
 		if evac_banner.visible and evac_timer_label != null:
@@ -552,6 +555,8 @@ func show_end_round(
 		medkit_hint_label.visible = false
 	if heal_progress_panel:
 		heal_progress_panel.visible = false
+	if micro_key_hint:
+		micro_key_hint.visible = false
 	end_round_overlay.visible = true
 	if prompt_label:
 		prompt_label.visible = false
@@ -656,6 +661,11 @@ func is_facility_map_open() -> bool:
 	return facility_map_overlay != null and facility_map_overlay.visible
 
 
+func reset_map_visited() -> void:
+	if facility_map_canvas != null:
+		facility_map_canvas.reset_visited_rooms()
+
+
 func update_navigation(
 	player_pos: Vector3,
 	player_forward: Vector3,
@@ -667,7 +677,12 @@ func update_navigation(
 	tx_complete: bool = false,
 	shortcut_unlocked: bool = false,
 	quarantine_unlocked: bool = false,
-	escape_b05_active: bool = false
+	escape_b05_active: bool = false,
+	doors_state: Dictionary = {},
+	log_03_read: bool = false,
+	security_unlocked: bool = false,
+	has_override: bool = false,
+	evidence_count: int = 0
 ) -> void:
 	var room := FacilityMapCanvas.resolve_room_name(player_pos)
 	if room != _last_room_name:
@@ -699,7 +714,12 @@ func update_navigation(
 			tx_complete,
 			shortcut_unlocked,
 			quarantine_unlocked,
-			escape_b05_active
+			escape_b05_active,
+			doors_state,
+			log_03_read,
+			security_unlocked,
+			has_override,
+			evidence_count
 		)
 
 
@@ -1155,6 +1175,8 @@ func set_jumpscare_mode(active: bool) -> void:
 		crosshair.visible = not active
 	if controls_hint:
 		controls_hint.visible = false
+	if micro_key_hint:
+		micro_key_hint.visible = not active
 	if prompt_label and active:
 		prompt_label.visible = false
 	if quota_banner and active:
