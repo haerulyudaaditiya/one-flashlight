@@ -23,16 +23,16 @@ func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 0
 	if stand_mesh != null:
-		var box := BoxMesh.new()
-		var h := maxf(0.25, stand_height - 0.06)
-		box.size = Vector3(0.24, h, 0.24)
-		var sm := StandardMaterial3D.new()
-		sm.albedo_color = Color(0.11, 0.13, 0.16, 1.0)
-		sm.metallic = 0.45
-		sm.roughness = 0.62
-		box.material = sm
-		stand_mesh.mesh = box
-		stand_mesh.position = Vector3(0.0, -0.06 - h * 0.5, 0.0)
+		stand_mesh.visible = false
+	if get_node_or_null("CrateStandModel") == null:
+		const CRATE_PATH := "res://assets/models/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf"
+		var crate := LootModelFactory.instantiate_normalized_gltf(
+			CRATE_PATH, maxf(0.45, stand_height - 0.06), true, false
+		)
+		if crate != null:
+			crate.name = "CrateStandModel"
+			crate.position = Vector3(0.0, -stand_height, 0.0)
+			add_child(crate)
 
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.albedo_color = accent_color
@@ -48,7 +48,7 @@ func _ready() -> void:
 		beacon_light.omni_range = 2.6
 		beacon_light.light_energy = 0.85
 	if world_label != null:
-		world_label.text = "DATA // " + display_title
+		world_label.text = display_title
 		world_label.modulate = accent_color
 	set_story_state(is_active, is_collected)
 

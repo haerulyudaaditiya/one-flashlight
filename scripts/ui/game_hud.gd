@@ -470,14 +470,14 @@ func open_lore_note(title: String, loc: String, body: String, awarded_bonus: boo
 	if lore_modal == null:
 		return
 	if lore_location_label:
-		lore_location_label.text = "LOKASI: %s" % loc
+		lore_location_label.text = loc
 	if lore_title_label:
 		lore_title_label.text = title
 	if lore_body_label:
 		lore_body_label.text = body
 	if lore_intel_label:
-		lore_intel_label.text = "CATATAN TERSIMPAN DI DENAH [M]" if awarded_bonus else "CATATAN SUDAH TERCATAT"
-		lore_intel_label.modulate = Color(0.45, 1.0, 0.58, 1.0) if awarded_bonus else Color(0.76, 0.80, 0.84, 1.0)
+		lore_intel_label.text = "Catatan diarsipkan." if awarded_bonus else "Sudah dibaca."
+		lore_intel_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	lore_modal.visible = true
 	if prompt_label:
 		prompt_label.visible = false

@@ -89,6 +89,7 @@ var speed_multiplier: float = 1.0
 var footstep_sounds_played: int = 0
 
 var _waypoints: Array[Vector3] = []
+var _waypoint_names: Array[String] = []
 var _current_waypoint_index: int = 0
 var _active_noise_priority: int = -1
 var _active_noise_origin: Vector3 = Vector3.ZERO
@@ -231,6 +232,7 @@ func _play_stalker_anim(anim_name: StringName, blend: float = 0.2, speed: float 
 
 func _cache_waypoints() -> void:
 	_waypoints.clear()
+	_waypoint_names.clear()
 	var wp_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/EnemyPatrolWaypoints")
 	if wp_root == null:
 		return
@@ -239,6 +241,41 @@ func _cache_waypoints() -> void:
 			var m := child as Marker3D
 			var pos := m.global_position if m.is_inside_tree() else m.position
 			_waypoints.append(pos)
+			_waypoint_names.append(String(m.name))
+
+
+func _is_quarantine_accessible(rm: RoundManager) -> bool:
+	if rm != null and rm.has_quarantine_keycard:
+		return true
+	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
+	if doors_root != null:
+		for dname: String in ["Door_LabB04", "Door_LabB04_West"]:
+			var door := doors_root.get_node_or_null(dname)
+			if door != null and not bool(door.get("is_locked")):
+				return true
+	return false
+
+
+func _is_waypoint_accessible(wp: Vector3) -> bool:
+	var wp_name := ""
+	for i in range(_waypoints.size()):
+		if _waypoints[i].distance_squared_to(wp) < 0.04:
+			wp_name = _waypoint_names[i]
+			break
+	var rm := _get_round_manager()
+	if wp_name != "":
+		if wp_name.begins_with("WP_Security_") or wp_name.begins_with("WP_Decon_"):
+			return rm != null and rm.security_keypad_unlocked
+		if wp_name.begins_with("WP_Quarantine_"):
+			return _is_quarantine_accessible(rm)
+		return true
+	if wp.z < -20.0:
+		return _is_quarantine_accessible(rm)
+	if wp.x < -2.0 and wp.z < -6.0 and wp.z >= -20.0:
+		return rm != null and rm.security_keypad_unlocked
+	if wp.x < -2.0 and wp.x > -10.5 and wp.z >= -6.0 and wp.z <= 2.0:
+		return rm != null and rm.security_keypad_unlocked
+	return true
 
 
 func get_head_global_position() -> Vector3:
@@ -595,10 +632,34 @@ func wake_from_breaker(activator_pos: Vector3) -> void:
 
 
 func _pick_breaker_wake_waypoint(activator_pos: Vector3) -> Vector3:
+	var pl := _get_local_player()
+	var best_spine := Vector3.INF
+	var best_spine_dist := INF
+	for i in range(_waypoints.size()):
+		var wp_name := _waypoint_names[i] if i < _waypoint_names.size() else ""
+		if wp_name != "WP_Spine_S" and wp_name != "WP_Spine_N":
+			continue
+		var wp := _waypoints[i]
+		if not _is_waypoint_accessible(wp):
+			continue
+		if absf(wp.y - activator_pos.y) > 1.5:
+			continue
+		var d_act := _horizontal_distance(wp, activator_pos)
+		if d_act < BREAKER_WAKE_MIN_DIST:
+			continue
+		if pl != null and not pl.is_downed and _horizontal_distance(wp, pl.global_position) < BREAKER_WAKE_MIN_DIST:
+			continue
+		if d_act < best_spine_dist:
+			best_spine_dist = d_act
+			best_spine = wp
+	if best_spine != Vector3.INF:
+		return best_spine
+
 	var best_wp := Vector3.INF
 	var best_dist := INF
-	var pl := _get_local_player()
 	for wp in _waypoints:
+		if not _is_waypoint_accessible(wp):
+			continue
 		if absf(wp.y - activator_pos.y) > 1.5:
 			continue
 		var d_act := _horizontal_distance(wp, activator_pos)
@@ -628,6 +689,9 @@ func _tick_patrol(delta: float) -> void:
 		return
 
 	var goal := _waypoints[_current_waypoint_index % _waypoints.size()]
+	if not _is_waypoint_accessible(goal):
+		_pick_next_patrol_waypoint()
+		goal = _waypoints[_current_waypoint_index % _waypoints.size()]
 	if (
 		_horizontal_distance(global_position, goal) <= WAYPOINT_ARRIVE_DISTANCE
 		and absf(global_position.y - goal.y) <= 1.6
@@ -1234,11 +1298,24 @@ func _try_attack_player(player: Character) -> void:
 func _pick_next_patrol_waypoint() -> void:
 	if _waypoints.is_empty():
 		return
-	if _waypoints.size() == 1:
-		_current_waypoint_index = 0
-		_set_nav_target(_waypoints[0])
+	var accessible_indices: Array[int] = []
+	for i in range(_waypoints.size()):
+		if _is_waypoint_accessible(_waypoints[i]):
+			accessible_indices.append(i)
+	if accessible_indices.is_empty():
+		for i in range(_waypoints.size()):
+			accessible_indices.append(i)
+	if accessible_indices.size() == 1:
+		_current_waypoint_index = accessible_indices[0]
+		_set_nav_target(_waypoints[_current_waypoint_index])
 		return
-	var next_idx := (_current_waypoint_index + 1 + randi() % (_waypoints.size() - 1)) % _waypoints.size()
+	var candidates: Array[int] = []
+	for idx in accessible_indices:
+		if idx != _current_waypoint_index:
+			candidates.append(idx)
+	if candidates.is_empty():
+		candidates = accessible_indices
+	var next_idx: int = candidates[randi() % candidates.size()]
 	_current_waypoint_index = next_idx
 	_set_nav_target(_waypoints[next_idx])
 
@@ -1246,8 +1323,19 @@ func _pick_next_patrol_waypoint() -> void:
 func _get_farthest_waypoint(from_pos: Vector3) -> Vector3:
 	if _waypoints.is_empty():
 		return Vector3(0.0, 0.1, -16.0)
-	var best_pos := _waypoints[0]
+	var best_pos := Vector3.INF
 	var best_dist := -1.0
+	for wp in _waypoints:
+		if not _is_waypoint_accessible(wp):
+			continue
+		var d := from_pos.distance_to(wp)
+		if d > best_dist:
+			best_dist = d
+			best_pos = wp
+	if best_pos != Vector3.INF:
+		return best_pos
+	best_pos = _waypoints[0]
+	best_dist = -1.0
 	for wp in _waypoints:
 		var d := from_pos.distance_to(wp)
 		if d > best_dist:

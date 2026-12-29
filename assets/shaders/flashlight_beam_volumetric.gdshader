@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
 
 uniform vec4 beam_color : source_color = vec4(1.0, 0.95, 0.84, 1.0);
-uniform float beam_alpha : hint_range(0.0, 0.5) = 0.13;
+uniform float beam_alpha : hint_range(0.0, 0.5) = 0.0;
 uniform float beam_intensity : hint_range(0.0, 2.0) = 1.0;
 uniform float edge_power : hint_range(0.5, 6.0) = 2.4;
 

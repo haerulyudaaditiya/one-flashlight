@@ -4,22 +4,6 @@
 [ext_resource type="Theme" path="res://assets/themes/industrial_ui_theme.tres" id="2_theme"]
 [ext_resource type="FontVariation" path="res://assets/fonts/oswald_display.tres" id="3_oswald"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
-content_margin_left = 14.0
-content_margin_top = 10.0
-content_margin_right = 14.0
-content_margin_bottom = 10.0
-bg_color = Color(0.075, 0.082, 0.094, 0.94)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.18, 0.192, 0.212, 0.9)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-
 [node name="TutorialModal" type="Control"]
 process_mode = 3
 visible = false
@@ -39,7 +23,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.02, 0.03, 0.74)
+color = Color(0.015, 0.02, 0.03, 0.76)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -50,270 +34,180 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(780, 0)
+custom_minimum_size = Vector2(560, 0)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
 layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 22
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
 [node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
-theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.902, 0.886, 0.847, 1)
+theme_override_font_sizes/font_size = 28
 text = "PANDUAN"
 
 [node name="HSeparator" type="HSeparator" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 
-[node name="Columns" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
+[node name="Grid" type="GridContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="ControlsCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 10
-
-[node name="Header" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_colors/font_color = Color(0.604, 0.596, 0.569, 1)
-theme_override_font_sizes/font_size = 19
-text = "KONTROL"
-
-[node name="Grid" type="GridContainer" parent="Center/Panel/Margin/VBox/Columns/ControlsCol"]
-layout_mode = 2
-theme_override_constants/h_separation = 12
+theme_override_constants/h_separation = 24
 theme_override_constants/v_separation = 10
 columns = 2
 
-[node name="K_Move" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Move" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[WASD]"
+text = "WASD"
 
-[node name="D_Move" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Move" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Jalan (Shift Lari, Spasi Lompat)"
-autowrap_mode = 3
+text = "Gerak"
 
-[node name="K_Interact" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Sprint" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[E]"
+text = "Shift"
 
-[node name="D_Interact" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Sprint" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Interaksi: Senter, Pintu, Keypad, Kunci, Loker, Lift"
-autowrap_mode = 3
+text = "Lari"
 
-[node name="K_Toggle" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Interact" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[LMB]"
+text = "E"
 
-[node name="D_Toggle" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Interact" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Nyalakan / Matikan Senter"
-autowrap_mode = 3
+text = "Interaksi & buka pintu"
 
-[node name="K_Throw" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Toggle" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[RMB]"
+text = "LMB"
 
-[node name="D_Throw" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Toggle" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Lempar Senter ke Lantai"
-autowrap_mode = 3
+text = "Nyalakan senter"
 
-[node name="K_Slap" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Throw" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[R]"
+text = "RMB"
 
-[node name="D_Slap" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Throw" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Tepuk Senter (atasi kedip / overheat)"
-autowrap_mode = 3
+text = "Lempar senter"
 
-[node name="K_Overcharge" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Map" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[F]"
+text = "M"
 
-[node name="D_Overcharge" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Map" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Overcharge UV (lawan adaptasi cahaya)"
-autowrap_mode = 3
+text = "Denah fasilitas"
 
-[node name="K_Map" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Inventory" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[M]"
+text = "Tab"
 
-[node name="D_Map" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Inventory" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Denah Sektor B-04 & Catatan"
-autowrap_mode = 3
+text = "Tas"
 
-[node name="K_Inventory" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Medkit" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[Tab]"
+text = "H"
 
-[node name="D_Inventory" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Medkit" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Tas / Inventory (8 Slot)"
-autowrap_mode = 3
+text = "Pakai kotak P3K"
 
-[node name="K_Medkit" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="K_Pause" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
+theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_font_sizes/font_size = 15
-text = "[H]"
+text = "Esc"
 
-[node name="D_Medkit" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="D_Pause" type="Label" parent="Center/Panel/Margin/VBox/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
-text = "Pakai Kotak P3K"
-autowrap_mode = 3
+text = "Jeda & tutup layar"
 
-[node name="K_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="HSeparator2" type="HSeparator" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 15
-text = "[Esc]"
 
-[node name="D_Pause" type="Label" parent="Center/Panel/Margin/VBox/Columns/ControlsCol/Grid"]
+[node name="Rules" type="VBoxContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
-text = "Menu Jeda / Tutup Modal"
-autowrap_mode = 3
+theme_override_constants/separation = 8
 
-[node name="RulesCol" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns"]
+[node name="Rule1" type="Label" parent="Center/Panel/Margin/VBox/Rules"]
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.15
-theme_override_constants/separation = 10
-
-[node name="Header" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_colors/font_color = Color(0.604, 0.596, 0.569, 1)
-theme_override_font_sizes/font_size = 19
-text = "3 ATURAN INTI"
-
-[node name="Rule1" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_card")
-
-[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1/VBox"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 16
-text = "1. SATU SENTER UV"
-
-[node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule1/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
+theme_override_colors/font_color = Color(0.76, 0.745, 0.71, 1)
 theme_override_font_sizes/font_size = 14
-text = "Anda hanya membawa 1 senter fisik. Lempar (RMB) menyala ke lantai untuk menahan jalur, dan isi ulang di Ruang Generator."
+text = "Sorot Subjek 09 dengan senter UV untuk menghentikannya."
 autowrap_mode = 3
 
-[node name="Rule2" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
+[node name="Rule2" type="Label" parent="Center/Panel/Margin/VBox/Rules"]
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_card")
-
-[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2/VBox"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 16
-text = "2. SOROT WAJAH SUBJEK 09 (~1 DETIK)"
-
-[node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule2/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
+theme_override_colors/font_color = Color(0.76, 0.745, 0.71, 1)
 theme_override_font_sizes/font_size = 14
-text = "Sorot wajah Subjek 09 ~1 detik hingga silau dan mundur. Jika ia beradaptasi terhadap cahaya, tekan [F] Overcharge UV."
+text = "Matikan senter saat bersembunyi di dalam loker."
 autowrap_mode = 3
 
-[node name="Rule3" type="PanelContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol"]
+[node name="Rule3" type="Label" parent="Center/Panel/Margin/VBox/Rules"]
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_card")
-
-[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Heading" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_colors/font_color = Color(0.98, 0.82, 0.36, 1)
-theme_override_font_sizes/font_size = 16
-text = "3. ALUR INVESTIGASI 4 TAHAP"
-
-[node name="Body" type="Label" parent="Center/Panel/Margin/VBox/Columns/RulesCol/Rule3/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.84, 0.87, 0.92, 1)
+theme_override_colors/font_color = Color(0.76, 0.745, 0.71, 1)
 theme_override_font_sizes/font_size = 14
-text = "Pulihkan Generator -> Buka Keypad Pos Keamanan -> Ambil Kartu Karantina & Kunci Override -> Evakuasi Lift atau unggah bukti 8 dtk di CCTV."
+text = "Isi baterai di Ruang Generator dan ikuti penanda Denah."
 autowrap_mode = 3
 
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
-alignment = 2
+alignment = 1
 
 [node name="BackButton" type="Button" parent="Center/Panel/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(160, 42)
+custom_minimum_size = Vector2(180, 40)
 layout_mode = 2
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 18
 text = "KEMBALI"
 
 [connection signal="pressed" from="Center/Panel/Margin/VBox/Footer/BackButton" to="." method="_on_back_button_pressed"]

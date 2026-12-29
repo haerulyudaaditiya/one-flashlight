@@ -23,27 +23,45 @@ func _build_visual() -> void:
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
 
+	var red_mat := StandardMaterial3D.new()
+	red_mat.albedo_color = Color(0.72, 0.14, 0.12, 1.0)
+	red_mat.roughness = 0.36
+	red_mat.metallic = 0.06
+
+	const TB_PATH := "res://assets/models/polyhaven/metal_toolbox/metal_toolbox_1k.gltf"
+	var tb := LootModelFactory.instantiate_normalized_gltf(TB_PATH, 0.38, true, false)
+	if tb != null:
+		tb.name = "MedkitToolboxModel"
+		_visual_root.add_child(tb)
+		_tint_medical_white(tb)
+		var bounds := LootModelFactory.get_combined_aabb(tb)
+		var top_y := bounds.end.y + 0.004
+		_add_box(Vector3(0.11, 0.012, 0.036), Vector3(0.0, top_y, 0.0), red_mat)
+		_add_box(Vector3(0.036, 0.012, 0.11), Vector3(0.0, top_y, 0.0), red_mat)
+		return
+
 	var white_mat := StandardMaterial3D.new()
 	white_mat.albedo_color = Color(0.88, 0.89, 0.86, 1.0)
 	white_mat.roughness = 0.42
 	white_mat.metallic = 0.08
-
-	var red_mat := StandardMaterial3D.new()
-	red_mat.albedo_color = Color(0.68, 0.14, 0.12, 1.0)
-	red_mat.roughness = 0.38
-	red_mat.metallic = 0.05
-
-	var metal_mat := StandardMaterial3D.new()
-	metal_mat.albedo_color = Color(0.20, 0.22, 0.24, 1.0)
-	metal_mat.roughness = 0.48
-	metal_mat.metallic = 0.65
-
 	_add_box(Vector3(0.34, 0.14, 0.24), Vector3(0.0, 0.07, 0.0), white_mat)
 	_add_box(Vector3(0.14, 0.016, 0.045), Vector3(0.0, 0.145, 0.0), red_mat)
 	_add_box(Vector3(0.045, 0.016, 0.14), Vector3(0.0, 0.145, 0.0), red_mat)
-	_add_box(Vector3(0.12, 0.03, 0.025), Vector3(0.0, 0.08, 0.13), metal_mat)
-	_add_box(Vector3(0.04, 0.025, 0.02), Vector3(-0.11, 0.09, 0.125), metal_mat)
-	_add_box(Vector3(0.04, 0.025, 0.02), Vector3(0.11, 0.09, 0.125), metal_mat)
+
+
+func _tint_medical_white(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var base := mi.get_active_material(s)
+				if base is StandardMaterial3D:
+					var dup := base.duplicate() as StandardMaterial3D
+					dup.albedo_color = Color(0.90, 0.90, 0.87, 1.0)
+					dup.roughness = maxf(dup.roughness, 0.45)
+					mi.set_surface_override_material(s, dup)
+	for ch in node.get_children():
+		_tint_medical_white(ch)
 
 
 func _add_box(size: Vector3, pos: Vector3, mat: Material) -> void:

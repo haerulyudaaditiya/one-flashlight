@@ -3,89 +3,110 @@
 [ext_resource type="Script" path="res://scripts/items/shared_flashlight.gd" id="1_flashlight"]
 [ext_resource type="Texture2D" path="res://assets/textures/flashlight_cookie.png" id="2_cookie"]
 [ext_resource type="Shader" path="res://assets/shaders/flashlight_beam_volumetric.gdshader" id="3_beam_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/rusty_metal/roughness.jpg" id="4_metal_rough"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/rusty_metal/normal_gl.jpg" id="5_metal_normal"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
-radius = 0.055
-height = 0.36
+radius = 0.036
+height = 0.26
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
-albedo_color = Color(0.24, 0.27, 0.31, 1)
-metallic = 0.68
-roughness = 0.40
+albedo_color = Color(0.14, 0.16, 0.18, 1)
+metallic = 0.78
+roughness = 0.32
+roughness_texture = ExtResource("4_metal_rough")
+normal_enabled = true
+normal_scale = 0.22
+normal_texture = ExtResource("5_metal_normal")
+uv1_scale = Vector3(3, 3, 3)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dark_metal"]
-albedo_color = Color(0.11, 0.12, 0.14, 1)
-metallic = 0.55
-roughness = 0.58
+albedo_color = Color(0.08, 0.09, 0.11, 1)
+metallic = 0.72
+roughness = 0.38
+roughness_texture = ExtResource("4_metal_rough")
+normal_enabled = true
+normal_scale = 0.28
+normal_texture = ExtResource("5_metal_normal")
+uv1_scale = Vector3(4, 4, 4)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_body"]
 material = SubResource("StandardMaterial3D_body")
-top_radius = 0.032
-bottom_radius = 0.032
-height = 0.26
-radial_segments = 14
+top_radius = 0.020
+bottom_radius = 0.020
+height = 0.175
+radial_segments = 24
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_tailcap"]
 material = SubResource("StandardMaterial3D_dark_metal")
-top_radius = 0.037
-bottom_radius = 0.035
-height = 0.042
-radial_segments = 14
+top_radius = 0.0215
+bottom_radius = 0.023
+height = 0.030
+radial_segments = 24
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grip"]
-albedo_color = Color(0.95, 0.62, 0.12, 1)
-roughness = 0.55
-emission_enabled = true
-emission = Color(0.95, 0.58, 0.1, 1)
-emission_energy_multiplier = 0.18
+albedo_color = Color(0.09, 0.10, 0.11, 1)
+metallic = 0.18
+roughness = 0.76
+roughness_texture = ExtResource("4_metal_rough")
+normal_enabled = true
+normal_scale = 0.45
+normal_texture = ExtResource("5_metal_normal")
+uv1_scale = Vector3(6, 6, 6)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_grip"]
 material = SubResource("StandardMaterial3D_grip")
-top_radius = 0.0355
-bottom_radius = 0.0355
-height = 0.075
-radial_segments = 14
+top_radius = 0.0225
+bottom_radius = 0.0225
+height = 0.072
+radial_segments = 24
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_grip_ring"]
 material = SubResource("StandardMaterial3D_dark_metal")
-top_radius = 0.0375
-bottom_radius = 0.0375
-height = 0.011
-radial_segments = 14
+top_radius = 0.0238
+bottom_radius = 0.0238
+height = 0.006
+radial_segments = 24
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_head"]
-albedo_color = Color(0.38, 0.41, 0.45, 1)
-metallic = 0.74
-roughness = 0.34
+albedo_color = Color(0.17, 0.19, 0.22, 1)
+metallic = 0.80
+roughness = 0.30
+roughness_texture = ExtResource("4_metal_rough")
+normal_enabled = true
+normal_scale = 0.20
+normal_texture = ExtResource("5_metal_normal")
+uv1_scale = Vector3(3, 3, 3)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_head"]
 material = SubResource("StandardMaterial3D_head")
-top_radius = 0.050
-bottom_radius = 0.034
-height = 0.078
-radial_segments = 14
+top_radius = 0.033
+bottom_radius = 0.021
+height = 0.056
+radial_segments = 24
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_bezel"]
 material = SubResource("StandardMaterial3D_dark_metal")
-top_radius = 0.054
-bottom_radius = 0.052
-height = 0.020
-radial_segments = 14
+top_radius = 0.0355
+bottom_radius = 0.034
+height = 0.016
+radial_segments = 24
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lens"]
-albedo_color = Color(1, 0.96, 0.84, 1)
-roughness = 0.15
+albedo_color = Color(0.96, 0.94, 0.88, 1)
+metallic = 0.12
+roughness = 0.10
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_lens"]
 material = SubResource("StandardMaterial3D_lens")
-top_radius = 0.043
-bottom_radius = 0.043
-height = 0.012
-radial_segments = 14
+top_radius = 0.029
+bottom_radius = 0.029
+height = 0.006
+radial_segments = 24
 
 [sub_resource type="BoxMesh" id="BoxMesh_switch"]
 material = SubResource("StandardMaterial3D_dark_metal")
-size = Vector3(0.020, 0.014, 0.034)
+size = Vector3(0.010, 0.004, 0.018)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bat_led"]
 albedo_color = Color(0.22, 0.9, 0.42, 1)
@@ -93,15 +114,18 @@ emission_enabled = true
 emission = Color(0.22, 0.9, 0.42, 1)
 emission_energy_multiplier = 1.1
 
-[sub_resource type="BoxMesh" id="BoxMesh_bat_led"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_bat_led"]
 material = SubResource("StandardMaterial3D_bat_led")
-size = Vector3(0.018, 0.008, 0.042)
+top_radius = 0.0042
+bottom_radius = 0.0042
+height = 0.002
+radial_segments = 12
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_beam_cone"]
 shader = ExtResource("3_beam_shader")
 shader_parameter/beam_color = Color(1, 0.95, 0.84, 1)
-shader_parameter/beam_alpha = 0.06
-shader_parameter/beam_intensity = 1.0
+shader_parameter/beam_alpha = 0.0
+shader_parameter/beam_intensity = 0.0
 shader_parameter/edge_power = 2.4
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_beam_cone"]
@@ -165,70 +189,70 @@ shape = SubResource("CapsuleShape3D_body")
 [node name="ModelRoot" type="Node3D" parent="VisualPivot"]
 
 [node name="BodyMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.012)
 mesh = SubResource("CylinderMesh_body")
 
 [node name="TailCapMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.145)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.106)
 mesh = SubResource("CylinderMesh_tailcap")
 
 [node name="GripBandMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.025)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.022)
 mesh = SubResource("CylinderMesh_grip")
 
 [node name="GripRing1" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_grip_ring")
 
 [node name="GripRing2" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.025)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.022)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_grip_ring")
 
 [node name="GripRing3" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.048)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.044)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_grip_ring")
 
 [node name="HeadMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.15)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, -0.098)
 mesh = SubResource("CylinderMesh_head")
 
 [node name="BezelRingMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.186)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, -0.130)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_bezel")
 
 [node name="LensMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.191)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, -0.133)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_lens")
 
 [node name="ThumbSwitchMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.036, -0.042)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0205, -0.042)
 cast_shadow = 0
 mesh = SubResource("BoxMesh_switch")
 
 [node name="BatteryLedMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.034, 0.095)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0202, 0.072)
 cast_shadow = 0
-mesh = SubResource("BoxMesh_bat_led")
+mesh = SubResource("CylinderMesh_bat_led")
 
-[node name="BatteryLedLight" type="OmniLight3D" parent="VisualPivot/ModelRoot/BatteryLedMesh"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+[node name="BatteryLedLight" type="OmniLight3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.032, 0.072)
 light_color = Color(0.22, 0.9, 0.42, 1)
-light_energy = 0.25
+light_energy = 0.20
 shadow_enabled = false
-omni_range = 0.9
+omni_range = 0.65
 omni_attenuation = 1.4
 
 [node name="SpotLight3D" type="SpotLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.21)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.145)
 visible = false
 light_color = Color(1, 0.96, 0.88, 1)
 light_energy = 7.8
-light_volumetric_fog_energy = 3.5
+light_volumetric_fog_energy = 4.2
 light_projector = ExtResource("2_cookie")
 shadow_enabled = true
 shadow_bias = 0.04
@@ -239,11 +263,11 @@ spot_angle = 46.0
 spot_angle_attenuation = 0.7
 
 [node name="HotspotLight" type="SpotLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.21)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.145)
 visible = false
 light_color = Color(1, 0.98, 0.9, 1)
 light_energy = 3.2
-light_volumetric_fog_energy = 2.0
+light_volumetric_fog_energy = 2.4
 shadow_enabled = false
 spot_range = 20.0
 spot_attenuation = 1.45
@@ -274,7 +298,7 @@ scale_amount_max = 1.05
 color_ramp = SubResource("Gradient_dust")
 
 [node name="FillLight" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.23)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.145)
 visible = false
 light_color = Color(0.95, 0.92, 0.85, 1)
 light_energy = 1.25

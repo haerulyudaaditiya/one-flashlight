@@ -72,8 +72,8 @@ func _check_tutorial_and_stalker_constants() -> void:
 	if f_tut != null:
 		f_tut.close()
 	_expect(
-		not ("Dossier" in tut_txt) and ("[Tab]" in tut_txt) and ("[H]" in tut_txt),
-		"tutorial_modal.tscn lists [Tab] Inventory, [H] Medkit and removes Dossier"
+		not ("Dossier" in tut_txt) and ('"Tab"' in tut_txt) and ('"H"' in tut_txt),
+		"tutorial_modal.tscn lists Tab Inventory, H Medkit and removes Dossier"
 	)
 
 	var stalker_script := load("res://scripts/enemies/shy_stalker.gd") as GDScript
@@ -132,7 +132,7 @@ func _check_gameplay_hud_notes_and_cutscene() -> void:
 		)
 		hud.call("hide_end_round")
 
-	# 3. Collected note appears in [M] FacilityMapOverlay
+	# 3. [M] FacilityMapOverlay is pure blueprint map (no NotesColumn); log_03 still recorded
 	if rm != null and fm != null and player != null and hud != null:
 		var log3 := fm.get_node_or_null("Markers/LoreNotes/Log_03") as Node3D
 		if log3 == null:
@@ -145,15 +145,45 @@ func _check_gameplay_hud_notes_and_cutscene() -> void:
 		if log3 != null:
 			player.global_position = log3.global_position + Vector3(0.5, 0.0, 0.0)
 			rm.call("collect_lore_note", "log_03")
-		var notes_lbl := (
-			hud.get_node_or_null(
-				"Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox/NotesScroll/NotesListLabel"
-			)
-			as Label
-		)
+		var map_hdr := hud.get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/MapHeader") as Label
+		var notes_col := hud.get_node_or_null("Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn")
 		_expect(
-			notes_lbl != null and notes_lbl.text.contains("02:14"),
-			"Collected note log_03 (02:14) appears in [M] notes panel"
+			notes_col == null and map_hdr != null and map_hdr.text == "DENAH FASILITAS",
+			"FacilityMapOverlay is pure blueprint map with clean header"
+		)
+		_expect(bool(rm.call("is_lore_collected", "log_03")), "log_03 still recorded in RoundManager")
+
+	# 3b. Tactical tubular PBR flashlight replaces vintage lantern and keeps BeamConeMesh off
+	var fl := level.get_node_or_null("Environment/ItemContainer/SharedFlashlight") as Node3D
+	if fl != null:
+		fl.set("is_on", true)
+		fl.set("battery", 100.0)
+		await process_frame
+		var ph := fl.get_node_or_null("VisualPivot/ModelRoot/PolyHavenFlashlight")
+		var cone := fl.get_node_or_null("BeamConeMesh") as Node3D
+		var body_mesh := fl.get_node_or_null("VisualPivot/ModelRoot/BodyMesh") as MeshInstance3D
+		var head_mesh := fl.get_node_or_null("VisualPivot/ModelRoot/HeadMesh") as MeshInstance3D
+		var lens := fl.get_node_or_null("VisualPivot/ModelRoot/LensMesh") as Node3D
+		var bled := fl.get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh") as Node3D
+		var body_mat := body_mesh.get_active_material(0) as StandardMaterial3D if body_mesh != null else null
+		_expect(
+			(
+				ph == null
+				and cone != null
+				and not cone.visible
+				and body_mesh != null
+				and body_mesh.visible
+				and head_mesh != null
+				and head_mesh.visible
+				and lens != null
+				and lens.visible
+				and bled != null
+				and bled.visible
+				and body_mat != null
+				and body_mat.metallic >= 0.70
+				and body_mat.roughness <= 0.40
+			),
+			"SharedFlashlight uses tactical tubular PBR body and hides BeamConeMesh"
 		)
 
 	# 4. EyeGlintRoot exists on Subjek 09

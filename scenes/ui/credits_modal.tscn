@@ -54,7 +54,14 @@ theme_override_colors/font_color = Color(0.788, 0.643, 0.388, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
-text = "CREDITS // PROYEK B-04"
+text = "CREDITS"
+
+[node name="Subtitle" type="Label" parent="Center/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.604, 0.596, 0.569, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+text = "Proyek B-04"
 
 [node name="Body" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2

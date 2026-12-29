@@ -27,6 +27,54 @@ shader = ExtResource("5_bodycam")
 shader_parameter/glitch_strength = 0.35
 shader_parameter/vignette_strength = 0.72
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_archive_paper"]
+bg_color = Color(0.918, 0.894, 0.843, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.68, 0.64, 0.58, 0.95)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_archive_sep"]
+color = Color(0.18, 0.17, 0.15, 0.35)
+thickness = 1
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_archive_btn"]
+content_margin_left = 16.0
+content_margin_top = 7.0
+content_margin_right = 16.0
+content_margin_bottom = 7.0
+bg_color = Color(0.18, 0.17, 0.15, 0.08)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.22, 0.20, 0.55)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_archive_btn_hl"]
+content_margin_left = 16.0
+content_margin_top = 7.0
+content_margin_right = 16.0
+content_margin_bottom = 7.0
+bg_color = Color(0.11, 0.106, 0.098, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.11, 0.106, 0.098, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.039, 0.043, 0.047, 0.9)
 border_width_left = 1
@@ -155,7 +203,7 @@ mouse_filter = 2
 modulate = Color(0.76, 0.90, 0.96, 0.95)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 13
-text = "B-04 // LIFT AMAN"
+text = "Lift Aman"
 
 [node name="MapHintLabel" type="Label" parent="Root"]
 visible = false
@@ -717,16 +765,16 @@ text = "Luka parah - gunakan P3K [H]"
 [node name="FacilityMapOverlay" type="PanelContainer" parent="Root"]
 visible = false
 layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
+anchors_preset = 8
+anchor_left = 0.5
 anchor_top = 0.5
-anchor_right = 1.0
+anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -700.0
-offset_top = -255.0
-offset_right = -20.0
-offset_bottom = 225.0
-grow_horizontal = 0
+offset_left = -280.0
+offset_top = -270.0
+offset_right = 280.0
+offset_bottom = 270.0
+grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
@@ -734,40 +782,43 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
 [node name="Margin" type="MarginContainer" parent="Root/FacilityMapOverlay"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="Root/FacilityMapOverlay/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 10
 
 [node name="MapHeader" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-modulate = Color(0.78, 0.77, 0.73, 0.94)
+modulate = Color(0.88, 0.86, 0.82, 0.96)
 theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 15
-text = "DENAH SUB-LEVEL B-04 // [M] TUTUP"
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+text = "DENAH FASILITAS"
 
 [node name="MapContentRow" type="HBoxContainer" parent="Root/FacilityMapOverlay/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 0
 
 [node name="MapColumn" type="VBoxContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow"]
-custom_minimum_size = Vector2(396, 0)
+custom_minimum_size = Vector2(500, 0)
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 8
 
 [node name="FacilityMapCanvas" type="Control" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/MapColumn"]
-custom_minimum_size = Vector2(396, 370)
+custom_minimum_size = Vector2(500, 440)
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
 script = ExtResource("6_map_canvas")
@@ -775,54 +826,10 @@ script = ExtResource("6_map_canvas")
 [node name="MapLegend" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/MapColumn"]
 layout_mode = 2
 mouse_filter = 2
-modulate = Color(0.64, 0.64, 0.62, 0.86)
+modulate = Color(0.66, 0.65, 0.62, 0.86)
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
-text = "MERAH: TERKUNCI (L:LISTRIK K:KODE A:KARTU) | HIJAU: BUKA | KUNING: TUJUAN | EMAS: BUKTI"
-
-[node name="NotesColumn" type="PanelContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow"]
-custom_minimum_size = Vector2(240, 0)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_charcoal_panel")
-
-[node name="Margin" type="MarginContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 10
-theme_override_constants/margin_bottom = 8
-
-[node name="VBox" type="VBoxContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="NotesHeader" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-modulate = Color(0.82, 0.78, 0.66, 0.94)
-theme_override_fonts/font = ExtResource("3_oswald")
-theme_override_font_sizes/font_size = 14
-text = "CATATAN DITEMUKAN"
-
-[node name="NotesScroll" type="ScrollContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-mouse_filter = 2
-horizontal_scroll_mode = 0
-
-[node name="NotesListLabel" type="Label" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow/NotesColumn/Margin/VBox/NotesScroll"]
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-modulate = Color(0.86, 0.90, 0.94, 0.92)
-theme_override_font_sizes/font_size = 12
-text = "Belum ada catatan ditemukan."
-autowrap_mode = 3
+text = "Merah: Terkunci (L/K/A/G)   Hijau: Buka   Kuning: Tujuan   Emas: Bukti"
 
 [node name="DamageFlash" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -924,57 +931,70 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="LorePanel" type="PanelContainer" parent="Root/LoreModal/Center"]
-custom_minimum_size = Vector2(560, 320)
+custom_minimum_size = Vector2(540, 340)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxFlat_archive_paper")
 
 [node name="Margin" type="MarginContainer" parent="Root/LoreModal/Center/LorePanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="Root/LoreModal/Center/LorePanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="LoreLocationLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
 layout_mode = 2
-modulate = Color(0.55, 0.9, 0.75, 1)
-theme_override_font_sizes/font_size = 14
-text = "LOKASI: -"
+theme_override_colors/font_color = Color(0.353, 0.329, 0.294, 1)
+theme_override_font_sizes/font_size = 13
+text = "-"
 
 [node name="LoreTitleLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
 layout_mode = 2
-modulate = Color(1, 0.84, 0.42, 1)
+theme_override_colors/font_color = Color(0.11, 0.106, 0.098, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 text = "LOG INSIDEN"
 
+[node name="LoreRule" type="HSeparator" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("StyleBoxLine_archive_sep")
+
 [node name="LoreBodyLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 118)
+custom_minimum_size = Vector2(0, 128)
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.11, 0.106, 0.098, 1)
+theme_override_constants/line_spacing = 6
+theme_override_font_sizes/font_size = 15
 autowrap_mode = 3
 text = ""
 
 [node name="LoreIntelLabel" type="Label" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
 layout_mode = 2
-modulate = Color(0.45, 1, 0.58, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.353, 0.329, 0.294, 0.9)
+theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
-text = "CATATAN TERSIMPAN DI DENAH [M]"
+text = "Catatan diarsipkan."
 
 [node name="LoreCloseButton" type="Button" parent="Root/LoreModal/Center/LorePanel/Margin/VBox"]
-custom_minimum_size = Vector2(180, 38)
+custom_minimum_size = Vector2(160, 36)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 16
-text = "[E] / [ESC] Tutup"
+theme_override_colors/font_color = Color(0.11, 0.106, 0.098, 1)
+theme_override_colors/font_focus_color = Color(0.949, 0.937, 0.914, 1)
+theme_override_colors/font_hover_color = Color(0.949, 0.937, 0.914, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_archive_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_archive_btn_hl")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_archive_btn_hl")
+theme_override_styles/focus = SubResource("StyleBoxFlat_archive_btn_hl")
+text = "Tutup [Esc]"
 
 [node name="KeypadModal" parent="Root" instance=ExtResource("7_keypad")]
 visible = false
@@ -1024,7 +1044,7 @@ size_flags_horizontal = 3
 modulate = Color(0.96, 0.78, 0.30, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 24
-text = "DOSSIER B-04 // ARSIP PROYEK"
+text = "DOSSIER B-04"
 
 [node name="CounterLabel" type="Label" parent="Root/DossierModal/Center/Panel/Margin/VBox/Header"]
 layout_mode = 2
@@ -1203,7 +1223,7 @@ size_flags_horizontal = 3
 modulate = Color(0.902, 0.886, 0.847, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 20
-text = "TAS PERLENGKAPAN // [TAB] TUTUP"
+text = "TAS"
 
 [node name="SlotCountLabel" type="Label" parent="Root/InventoryOverlay/Center/Panel/Margin/VBox/Header"]
 layout_mode = 2

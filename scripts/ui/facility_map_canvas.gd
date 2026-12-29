@@ -43,63 +43,63 @@ const L1_ROOMS: Array[Dictionary] = [
 	{
 		"rect": Vector4(-17.0, 2.0, 14.0, 16.0),
 		"label": "GENERATOR",
-		"room_key": "B-04 // RUANG GENERATOR",
+		"room_key": "Ruang Generator",
 		"fill": Color(0.09, 0.092, 0.096, 0.90),
 		"border": Color(0.46, 0.45, 0.43, 0.80),
 	},
 	{
 		"rect": Vector4(-6.0, -2.0, 8.0, 8.0),
 		"label": "POS KEAMANAN",
-		"room_key": "B-04 // POS KEAMANAN",
+		"room_key": "Pos Keamanan",
 		"fill": Color(0.095, 0.098, 0.102, 0.90),
 		"border": Color(0.46, 0.47, 0.49, 0.80),
 	},
 	{
 		"rect": Vector4(17.0, 2.0, 14.0, 16.0),
 		"label": "ARSIP",
-		"room_key": "B-04 // RUANG ARSIP",
+		"room_key": "Ruang Arsip",
 		"fill": Color(0.09, 0.092, 0.094, 0.90),
 		"border": Color(0.45, 0.45, 0.44, 0.78),
 	},
 	{
 		"rect": Vector4(6.0, -2.0, 8.0, 8.0),
 		"label": "SERVIS",
-		"room_key": "B-04 // LORONG SERVIS",
+		"room_key": "Lorong Servis",
 		"fill": Color(0.082, 0.084, 0.088, 0.90),
 		"border": Color(0.42, 0.42, 0.43, 0.76),
 	},
 	{
 		"rect": Vector4(13.0, -13.0, 22.0, 14.0),
 		"label": "GUDANG",
-		"room_key": "B-04 // GUDANG LOGISTIK",
+		"room_key": "Gudang Logistik",
 		"fill": Color(0.088, 0.090, 0.093, 0.90),
 		"border": Color(0.45, 0.45, 0.45, 0.78),
 	},
 	{
 		"rect": Vector4(-13.0, -13.0, 22.0, 14.0),
 		"label": "DEKONTAMINASI",
-		"room_key": "B-04 // DEKONTAMINASI",
+		"room_key": "Dekontaminasi",
 		"fill": Color(0.088, 0.094, 0.092, 0.90),
 		"border": Color(0.44, 0.47, 0.46, 0.78),
 	},
 	{
 		"rect": Vector4(0.0, -9.0, 4.0, 22.0),
 		"label": "",
-		"room_key": "B-04 // KORIDOR UTAMA",
+		"room_key": "Koridor Utama",
 		"fill": Color(0.072, 0.074, 0.078, 0.90),
 		"border": Color(0.40, 0.41, 0.43, 0.74),
 	},
 	{
 		"rect": Vector4(0.0, 7.0, 20.0, 10.0),
 		"label": "LOBI LIFT",
-		"room_key": "B-04 // LOBI LIFT",
+		"room_key": "Lobi Lift",
 		"fill": Color(0.092, 0.094, 0.098, 0.90),
 		"border": Color(0.47, 0.48, 0.50, 0.82),
 	},
 	{
 		"rect": Vector4(0.0, 14.8, 7.2, 5.6),
 		"label": "LIFT AMAN",
-		"room_key": "B-04 // LIFT AMAN",
+		"room_key": "Lift Aman",
 		"fill": Color(0.10, 0.12, 0.105, 0.94),
 		"border": Color(0.50, 0.58, 0.50, 0.88),
 	},
@@ -133,26 +133,26 @@ static func resolve_room_name(world_pos: Vector3) -> String:
 	var x := world_pos.x
 	var z := world_pos.z
 	if z > 17.6:
-		return "B-05 // TEROWONGAN PELARIAN"
+		return "Terowongan B-05"
 	if absf(x) <= 3.7 and z >= 12.0:
-		return "B-04 // LIFT AMAN"
+		return "Lift Aman"
 	if z < -20.0:
-		return "B-04 // ZONA KARANTINA"
+		return "Zona Karantina"
 	if z >= 2.0 and z <= 12.0 and absf(x) <= 10.0:
-		return "B-04 // LOBI LIFT"
+		return "Lobi Lift"
 	if x < -10.0 and z >= -6.0 and z <= 10.0:
-		return "B-04 // RUANG GENERATOR"
+		return "Ruang Generator"
 	if x > 10.0 and z >= -6.0 and z <= 10.0:
-		return "B-04 // RUANG ARSIP"
+		return "Ruang Arsip"
 	if x >= -10.0 and x < -2.0 and z >= -6.0 and z < 2.0:
-		return "B-04 // POS KEAMANAN"
+		return "Pos Keamanan"
 	if x > 2.0 and x <= 10.0 and z >= -6.0 and z < 2.0:
-		return "B-04 // LORONG SERVIS"
+		return "Lorong Servis"
 	if x < -2.0 and z >= -20.0 and z < -6.0:
-		return "B-04 // DEKONTAMINASI"
+		return "Dekontaminasi"
 	if x > 2.0 and z >= -20.0 and z < -6.0:
-		return "B-04 // GUDANG LOGISTIK"
-	return "B-04 // KORIDOR UTAMA"
+		return "Gudang Logistik"
+	return "Koridor Utama"
 
 
 func get_effective_world_max_z() -> float:
@@ -280,7 +280,7 @@ func _draw() -> void:
 	var hl_col := Color(TUNGSTEN_ACCENT.r, TUNGSTEN_ACCENT.g, TUNGSTEN_ACCENT.b, 0.65 + 0.35 * pulse)
 
 	# Zone 7: Zona Karantina Subjek 09 (muted sage when unlocked, muted rust when locked)
-	var q_visited := _visited_rooms.has("B-04 // ZONA KARANTINA")
+	var q_visited := _visited_rooms.has("Zona Karantina")
 	var q_fill := Color(0.11, 0.16, 0.13, 0.93) if _quarantine_unlocked else Color(0.12, 0.085, 0.082, 0.90)
 	if q_visited and not _quarantine_unlocked:
 		q_fill = Color(0.15, 0.11, 0.105, 0.92)

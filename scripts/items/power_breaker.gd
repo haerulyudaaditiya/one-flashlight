@@ -21,10 +21,29 @@ var _idle_spark_timer: float = 2.4
 func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 0
+	_mount_polyhaven_box()
 	_status_mat = StandardMaterial3D.new()
 	if status_light != null:
 		status_light.material_override = _status_mat
+		status_light.position.z = 0.16
+	if lever_pivot != null:
+		lever_pivot.position.z = 0.14
 	_apply_visuals(false)
+
+
+func _mount_polyhaven_box() -> void:
+	if get_node_or_null("PowerBoxModel") != null:
+		return
+	const BOX_PATH := "res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf"
+	var box_model := LootModelFactory.instantiate_normalized_gltf(BOX_PATH, 0.86, false, false)
+	if box_model == null:
+		return
+	box_model.name = "PowerBoxModel"
+	add_child(box_model)
+	for hide_name: String in ["PanelMesh", "HazardStrip"]:
+		var n := get_node_or_null(hide_name) as Node3D
+		if n != null:
+			n.visible = false
 
 
 func _process(delta: float) -> void:
