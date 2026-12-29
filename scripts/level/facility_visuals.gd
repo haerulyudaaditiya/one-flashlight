@@ -11,10 +11,13 @@ var _light_b05_1: OmniLight3D = null
 var _light_b05_2: OmniLight3D = null
 var _light_b05_3: OmniLight3D = null
 var _light_hub_west: OmniLight3D = null
+var _light_hub_east: OmniLight3D = null
 var _light_b05_beacon: OmniLight3D = null
 var _b05_beacon_active: bool = false
 var _hub_west_base_color: Color = Color(0.95, 0.44, 0.26, 1.0)
 var _hub_west_base_energy: float = 1.6
+var _hub_east_base_color: Color = Color(0.95, 0.58, 0.30, 1.0)
+var _hub_east_base_energy: float = 1.248
 var _base_energies: Dictionary = {}
 var _led_green_mat: StandardMaterial3D = null
 var _led_red_mat: StandardMaterial3D = null
@@ -62,6 +65,7 @@ func _cache_emergency_lights() -> void:
 	_light_b05_2 = get_node_or_null("Lighting/B05EmergencyLight2") as OmniLight3D
 	_light_b05_3 = get_node_or_null("Lighting/B05EmergencyLight3") as OmniLight3D
 	_light_hub_west = get_node_or_null("Lighting/HubWestLight") as OmniLight3D
+	_light_hub_east = get_node_or_null("Lighting/HubEastLight") as OmniLight3D
 	_light_b05_beacon = get_node_or_null("Lighting/B05DoorBeaconLight") as OmniLight3D
 	if _light_b05_beacon != null:
 		_light_b05_beacon.visible = false
@@ -85,6 +89,9 @@ func _cache_emergency_lights() -> void:
 	if _light_hub_west != null:
 		_hub_west_base_color = _light_hub_west.light_color
 		_hub_west_base_energy = _light_hub_west.light_energy
+	if _light_hub_east != null:
+		_hub_east_base_color = _light_hub_east.light_color
+		_hub_east_base_energy = _light_hub_east.light_energy
 
 	_base_energies.clear()
 	for pair in [
@@ -187,14 +194,22 @@ func _process(delta: float) -> void:
 	_tick_flicker(_light_b05_3, "B05EmergencyLight3", 5.8, 2.1, 0.38)
 	if _light_b05_beacon != null and _b05_beacon_active:
 		_light_b05_beacon.light_energy = 2.6 + 1.4 * (0.5 + 0.5 * sin(_flicker_time * 5.2))
-	if not _evacuation_lighting and _light_hub_west != null:
+	if not _evacuation_lighting:
 		var rm_vis := get_node_or_null("/root/Level/RoundManager") as RoundManager
-		if rm_vis != null and not rm_vis.power_restored:
-			_light_hub_west.light_color = Color(1.0, 0.58, 0.20, 1.0)
-			_light_hub_west.light_energy = _hub_west_base_energy * (0.72 + 0.28 * sin(_flicker_time * 2.4))
-		else:
-			_light_hub_west.light_color = _hub_west_base_color
-			_light_hub_west.light_energy = _hub_west_base_energy
+		if _light_hub_west != null:
+			if rm_vis != null and not rm_vis.power_restored:
+				_light_hub_west.light_color = Color(1.0, 0.58, 0.20, 1.0)
+				_light_hub_west.light_energy = _hub_west_base_energy * (0.72 + 0.28 * sin(_flicker_time * 2.4))
+			else:
+				_light_hub_west.light_color = _hub_west_base_color
+				_light_hub_west.light_energy = _hub_west_base_energy
+		if _light_hub_east != null:
+			if rm_vis != null and rm_vis.power_restored and not rm_vis.security_keypad_unlocked:
+				_light_hub_east.light_color = Color(0.38, 0.92, 0.56, 1.0)
+				_light_hub_east.light_energy = _hub_east_base_energy * (1.05 + 0.30 * sin(_flicker_time * 2.2))
+			else:
+				_light_hub_east.light_color = _hub_east_base_color
+				_light_hub_east.light_energy = _hub_east_base_energy
 	_apply_stalker_proximity_flicker()
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))
@@ -212,8 +227,9 @@ func _apply_stalker_proximity_flicker() -> void:
 		var lname := light_node.name
 		if _surged_lights.has(lname):
 			continue
+		var is_dynamic := _base_energies.has(lname) or lname == "HubWestLight" or lname == "HubEastLight"
 		if not stalker_active:
-			if not _evacuation_lighting and not _base_energies.has(lname):
+			if not _evacuation_lighting and not is_dynamic:
 				light_node.light_energy = float(_evac_orig_energies.get(lname, light_node.light_energy))
 			continue
 		var dist := light_node.global_position.distance_to(spos)
@@ -223,11 +239,11 @@ func _apply_stalker_proximity_flicker() -> void:
 			var glitch := 0.12 if (fmod(_flicker_time * 13.0 + dist, 1.0) < 0.22 * prox) else 1.0
 			var base_e := (
 				light_node.light_energy
-				if (_evacuation_lighting or _base_energies.has(lname))
+				if (_evacuation_lighting or is_dynamic)
 				else float(_evac_orig_energies.get(lname, light_node.light_energy))
 			)
 			light_node.light_energy = base_e * lerpf(1.0, (0.35 + 0.65 * wave) * glitch, prox)
-		elif not _evacuation_lighting and not _base_energies.has(lname):
+		elif not _evacuation_lighting and not is_dynamic:
 			light_node.light_energy = float(_evac_orig_energies.get(lname, light_node.light_energy))
 
 

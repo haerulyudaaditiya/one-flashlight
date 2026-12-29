@@ -153,28 +153,37 @@ func _check_gameplay_hud_notes_and_cutscene() -> void:
 		)
 		_expect(bool(rm.call("is_lore_collected", "log_03")), "log_03 still recorded in RoundManager")
 
-	# 3b. Flashlight hides legacy primitives and BeamConeMesh when turned on
+	# 3b. Tactical tubular PBR flashlight replaces vintage lantern and keeps BeamConeMesh off
 	var fl := level.get_node_or_null("Environment/ItemContainer/SharedFlashlight") as Node3D
 	if fl != null:
 		fl.set("is_on", true)
 		fl.set("battery", 100.0)
 		await process_frame
+		var ph := fl.get_node_or_null("VisualPivot/ModelRoot/PolyHavenFlashlight")
 		var cone := fl.get_node_or_null("BeamConeMesh") as Node3D
+		var body_mesh := fl.get_node_or_null("VisualPivot/ModelRoot/BodyMesh") as MeshInstance3D
+		var head_mesh := fl.get_node_or_null("VisualPivot/ModelRoot/HeadMesh") as MeshInstance3D
 		var lens := fl.get_node_or_null("VisualPivot/ModelRoot/LensMesh") as Node3D
-		var sw := fl.get_node_or_null("VisualPivot/ModelRoot/ThumbSwitchMesh") as Node3D
 		var bled := fl.get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh") as Node3D
+		var body_mat := body_mesh.get_active_material(0) as StandardMaterial3D if body_mesh != null else null
 		_expect(
 			(
-				cone != null
+				ph == null
+				and cone != null
 				and not cone.visible
+				and body_mesh != null
+				and body_mesh.visible
+				and head_mesh != null
+				and head_mesh.visible
 				and lens != null
-				and not lens.visible
-				and sw != null
-				and not sw.visible
+				and lens.visible
 				and bled != null
-				and not bled.visible
+				and bled.visible
+				and body_mat != null
+				and body_mat.metallic >= 0.70
+				and body_mat.roughness <= 0.40
 			),
-			"SharedFlashlight hides rigid BeamConeMesh and legacy primitives"
+			"SharedFlashlight uses tactical tubular PBR body and hides BeamConeMesh"
 		)
 
 	# 4. EyeGlintRoot exists on Subjek 09

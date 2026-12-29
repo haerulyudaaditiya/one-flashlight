@@ -115,51 +115,9 @@ func _ready() -> void:
 
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
-	_mount_polyhaven_flashlight()
 	_setup_charge_hum_player()
 	_apply_physics_mode()
 	_update_light_visuals(0.0)
-
-
-func _mount_polyhaven_flashlight() -> void:
-	var mroot := get_node_or_null("VisualPivot/ModelRoot") as Node3D
-	if mroot == null or mroot.get_node_or_null("PolyHavenFlashlight") != null:
-		return
-	const FL_PATH := "res://assets/models/polyhaven/vintage_flashlight/vintage_flashlight_1k.gltf"
-	var fl_model := LootModelFactory.instantiate_normalized_gltf(FL_PATH, 0.34, false, false)
-	if fl_model == null:
-		return
-	fl_model.name = "PolyHavenFlashlight"
-	var bounds := LootModelFactory.get_combined_aabb(fl_model)
-	if bounds.size.x >= bounds.size.y and bounds.size.x >= bounds.size.z:
-		fl_model.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	elif bounds.size.y > bounds.size.z:
-		fl_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	mroot.add_child(fl_model)
-	for hide_name: String in [
-		"BodyMesh",
-		"TailCapMesh",
-		"GripBandMesh",
-		"GripRing1",
-		"GripRing2",
-		"GripRing3",
-		"HeadMesh",
-		"BezelRingMesh",
-		"LensMesh",
-		"ThumbSwitchMesh",
-		"BatteryLedMesh",
-	]:
-		var node := mroot.get_node_or_null(hide_name) as CanvasItem
-		if node == null:
-			var n3d := mroot.get_node_or_null(hide_name) as Node3D
-			if n3d != null:
-				n3d.visible = false
-	if lens_mesh:
-		lens_mesh.position = Vector3(0.0, 0.0, -0.172)
-	if thumb_switch:
-		thumb_switch.position = Vector3(0.0, 0.036, -0.042)
-	if battery_led:
-		battery_led.position = Vector3(0.0, 0.036, 0.088)
 
 
 func _setup_charge_hum_player() -> void:
@@ -366,7 +324,7 @@ func _update_light_visuals(delta: float) -> void:
 		fill_light.light_color = Color(0.52, 0.36, 0.96, 1.0) if flash_active else Color(0.95, 0.92, 0.85, 1.0)
 
 	if thumb_switch:
-		thumb_switch.position.z = -0.058 if active else -0.042
+		thumb_switch.position.z = -0.048 if active else -0.042
 
 	_led_beacon_time += delta
 	var beacon_pulse := 0.35 + 0.65 * (0.5 + 0.5 * sin(_led_beacon_time * (7.5 if is_overheated else 3.2)))
@@ -388,8 +346,8 @@ func _update_light_visuals(delta: float) -> void:
 	if battery_led_light:
 		battery_led_light.visible = true
 		battery_led_light.light_color = led_col
-		battery_led_light.omni_range = 0.9
-		battery_led_light.light_energy = 0.25 * beacon_pulse
+		battery_led_light.omni_range = 0.65
+		battery_led_light.light_energy = 0.20 * beacon_pulse
 
 	if not active:
 		if _lens_material:

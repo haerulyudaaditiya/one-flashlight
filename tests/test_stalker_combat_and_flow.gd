@@ -85,10 +85,54 @@ func _run_tests() -> void:
 		_expect(int(stalker.get("current_state")) == 2, "Stalker resumes CHASE (2) after Hit 2 recovery")
 
 	# 2. Decon stays locked after PowerBreaker until Pos Keamanan keypad opens
-	if player != null and breaker != null and rm != null:
+	if player != null and breaker != null and rm != null and stalker != null and fm != null:
+		var hub_west := fm.get_node_or_null("Lighting/HubWestLight") as OmniLight3D
+		var hub_east := fm.get_node_or_null("Lighting/HubEastLight") as OmniLight3D
+		stalker.call("reset_for_new_round", Vector3(0.0, 0.1, -28.0), 1.0, true)
+		await process_frame
+		_expect(
+			hub_west != null and hub_west.light_color.r > hub_west.light_color.b and hub_west.light_color.g < 0.7,
+			"HubWestLight pulses amber before PowerBreaker"
+		)
 		player.global_position = breaker.global_position + Vector3(1.4, 0.0, 0.0)
 		breaker.call("activate", player)
 		await process_frame
+		_expect(not bool(stalker.get("is_dormant")), "Stalker wakes from PowerBreaker")
+		var spos := stalker.global_position
+		var in_decon := spos.x < -5.5 and spos.z < -6.5
+		var in_security := spos.x < -2.0 and spos.x > -10.5 and spos.z >= -6.0 and spos.z <= 2.0
+		var in_quarantine := spos.z < -20.0
+		_expect(
+			not in_decon and not in_security and not in_quarantine,
+			"Stalker wake_from_breaker avoids locked Decon/Security/Quarantine (pos=%s)" % str(spos)
+		)
+		_expect(
+			absf(spos.x) < 1.5 and spos.z <= -1.0 and spos.z >= -14.0,
+			"Stalker wakes inside open Central Corridor Spine (pos=%s)" % str(spos)
+		)
+		_expect(
+			not bool(stalker.call("_is_waypoint_accessible", Vector3(-18.0, 0.1, -12.5))),
+			"WP_Decon_W blocked before Pos Keamanan unlocks"
+		)
+		_expect(
+			not bool(stalker.call("_is_waypoint_accessible", Vector3(-5.8, 0.1, -2.0))),
+			"WP_Security_C blocked before Pos Keamanan unlocks"
+		)
+		_expect(
+			not bool(stalker.call("_is_waypoint_accessible", Vector3(0.0, 0.1, -22.5))),
+			"WP_Quarantine_S blocked before Keycard"
+		)
+		_expect(
+			(
+				bool(stalker.call("_is_waypoint_accessible", Vector3(0.0, 0.1, -2.0)))
+				and bool(stalker.call("_is_waypoint_accessible", Vector3(13.5, 0.1, 4.0)))
+			),
+			"WP_Spine_S and WP_Arsip_S remain accessible"
+		)
+		_expect(
+			hub_east != null and hub_east.light_color.g > hub_east.light_color.r and hub_east.light_color.g > 0.8,
+			"HubEastLight shows green guidance accent post-PowerBreaker"
+		)
 		_expect(
 			bool(d_gen_decon.get("is_locked")) and bool(d_spine.get("is_locked")),
 			"Decon doors remain locked after PowerBreaker"
@@ -97,9 +141,22 @@ func _run_tests() -> void:
 		_expect(hint == "TERKUNCI: BUKA POS KEAMANAN DULU", "Decon locked hint points to Pos Keamanan")
 		var unlocked := bool(d_sec.call("try_unlock_keypad", "0214"))
 		_expect(unlocked, "Pos Keamanan unlocks with 0214")
+		await process_frame
 		_expect(
 			not bool(d_gen_decon.get("is_locked")) and not bool(d_spine.get("is_locked")),
 			"Decon doors unlock automatically after on_security_keypad_unlocked()"
+		)
+		_expect(
+			(
+				bool(stalker.call("_is_waypoint_accessible", Vector3(-18.0, 0.1, -12.5)))
+				and bool(stalker.call("_is_waypoint_accessible", Vector3(-5.8, 0.1, -2.0)))
+				and not bool(stalker.call("_is_waypoint_accessible", Vector3(0.0, 0.1, -22.5)))
+			),
+			"Decon and Security waypoints unlock after 0214 while Quarantine stays locked"
+		)
+		_expect(
+			hub_east != null and hub_east.light_color.r > hub_east.light_color.g,
+			"HubEastLight returns to warm base color after 0214"
 		)
 
 	# 3. FacilityMapCanvas lists all 11 doors and extends WORLD_MAX_Z for B-05
