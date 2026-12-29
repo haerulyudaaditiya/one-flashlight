@@ -9,6 +9,7 @@ enum AIState {
 	RETREAT,
 	BREACHING_DOOR,
 	ATTACK_WINDUP,
+	ATTACK_RECOVERY,
 }
 
 const SPEED_PATROL: float = 2.1
@@ -21,6 +22,8 @@ const ATTACK_LUNGE_DURATION: float = 0.22
 const ATTACK_LUNGE_SPEED: float = 9.5
 const ATTACK_HIT_RANGE: float = 2.35
 const ATTACK_WHIFF_RECOVERY: float = 0.55
+const ATTACK_HIT_RECOVERY_DURATION: float = 1.2
+const ATTACK_RECOVERY_TURN_SPEED: float = 4.5
 const HIT1_STAGGER_DURATION: float = 2.0
 
 const BEAM_EXPOSURE_TRIGGER: float = 0.65
@@ -48,7 +51,7 @@ const REPATH_INTERVAL: float = 0.25
 const STUCK_TIME_LIMIT: float = 2.0
 const STUCK_MIN_DISTANCE: float = 0.35
 const WAYPOINT_ARRIVE_DISTANCE: float = 1.0
-const ATTACK_COOLDOWN_DURATION: float = 1.0
+const ATTACK_COOLDOWN_DURATION: float = 1.4
 const TURN_SPEED: float = 8.0
 const FOOTSTEP_INTERVAL_FAST: float = 0.42
 const FOOTSTEP_INTERVAL_SLOW: float = 0.82
@@ -112,6 +115,7 @@ var _attack_cooldown: float = 0.0
 
 var _stuck_timer: float = 0.0
 var _stuck_check_pos: Vector3 = Vector3.ZERO
+var _chase_stuck_count: int = 0
 var _stun_shudder_time: float = 0.0
 var _idle_audio_timer: float = 3.0
 var _attack_anim_timer: float = 0.0
@@ -285,6 +289,7 @@ func reset_for_new_round(spawn_pos: Vector3, speed_mult: float = 1.0, start_dorm
 	_attack_anim_timer = 0.0
 	_stuck_timer = 0.0
 	_stuck_check_pos = spawn_pos
+	_chase_stuck_count = 0
 	_breach_door = null
 	_pre_breach_state = AIState.PATROL
 	_breach_timer = 0.0
@@ -298,6 +303,7 @@ func change_state(new_state: int) -> void:
 	_state_timer = 0.0
 	_stuck_timer = 0.0
 	_stuck_check_pos = global_position
+	_chase_stuck_count = 0
 	_repath_timer = 0.0
 
 	match new_state:
@@ -344,9 +350,15 @@ func change_state(new_state: int) -> void:
 			_lunge_phase = 0
 			_lunge_timer = 0.0
 			_lunge_dir = -global_transform.basis.z.normalized()
-			_play_stalker_anim(&"attack", 0.10, 1.0, true)
+			_play_stalker_anim(&"attack", 0.10, 0.85, true)
 			if AudioManager != null:
 				AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 22.0, 0.06, 0.5)
+		AIState.ATTACK_RECOVERY:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			_chasing_player = true
+			if AudioManager != null:
+				AudioManager.play_sfx_3d(&"sfx_stalker_idle", global_position, 20.0, 0.08, 0.0)
 
 	_apply_visuals(0.0)
 
@@ -418,6 +430,8 @@ func _physics_process(delta: float) -> void:
 			_tick_breaching_door(delta)
 		AIState.ATTACK_WINDUP:
 			_tick_attack_windup(delta)
+		AIState.ATTACK_RECOVERY:
+			_tick_attack_recovery(delta)
 
 	_apply_safe_zone_guard()
 	_apply_gravity(delta)
@@ -431,6 +445,15 @@ func _process(delta: float) -> void:
 	_tick_footstep_audio(delta)
 
 
+func _is_combat_state(state: int) -> bool:
+	return (
+		state == AIState.CHASE
+		or state == AIState.BREACHING_DOOR
+		or state == AIState.ATTACK_WINDUP
+		or state == AIState.ATTACK_RECOVERY
+	)
+
+
 func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 	if AudioManager == null:
 		return
@@ -438,17 +461,15 @@ func _on_state_changed_audio(prev_state: int, new_state: int) -> void:
 	if rm != null and rm.round_state != RoundManager.RoundState.PLAYING:
 		return
 	var allow_bgm := rm == null or not rm.evacuation_active
-	if new_state == AIState.CHASE:
-		AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 28.0, 0.05, 1.0)
+	var was_combat := _is_combat_state(prev_state)
+	var is_combat := _is_combat_state(new_state)
+	if is_combat and not was_combat:
+		if new_state == AIState.CHASE:
+			AudioManager.play_sfx_3d(&"sfx_stalker_alert", global_position, 28.0, 0.05, 1.0)
 		if allow_bgm:
 			AudioManager.play_bgm(&"bgm_chase", 0.6)
-	elif prev_state == AIState.CHASE and new_state != AIState.BREACHING_DOOR:
-		if allow_bgm:
-			AudioManager.play_bgm(&"bgm_facility", 0.8)
-	elif (
-		prev_state == AIState.BREACHING_DOOR and new_state != AIState.CHASE and AudioManager.current_bgm == &"bgm_chase"
-	):
-		if allow_bgm:
+	elif was_combat and not is_combat:
+		if allow_bgm and AudioManager.current_bgm == &"bgm_chase":
 			AudioManager.play_bgm(&"bgm_facility", 0.8)
 	if new_state == AIState.STUNNED_SHY:
 		AudioManager.play_sfx_3d(&"sfx_stalker_shy_screech", global_position, 26.0, 0.06, 1.5)
@@ -826,8 +847,10 @@ func _check_blocking_door() -> bool:
 		if door.is_locked:
 			if current_state == AIState.PATROL:
 				_pick_next_patrol_waypoint()
-			else:
-				change_state(AIState.PATROL)
+				return true
+			if current_state == AIState.CHASE:
+				continue
+			change_state(AIState.PATROL)
 			return true
 		_pre_breach_state = current_state
 		_pre_breach_state_timer = _state_timer
@@ -907,7 +930,7 @@ func _tick_attack_windup(delta: float) -> void:
 		if _windup_timer >= ATTACK_WINDUP_DURATION:
 			_lunge_phase = 1
 			_lunge_timer = 0.0
-			_play_stalker_anim(&"attack", 0.08, 1.35, true)
+			_play_stalker_anim(&"attack", 0.08, 1.35, false)
 	elif _lunge_phase == 1:
 		_lunge_timer += delta
 		velocity.x = _lunge_dir.x * ATTACK_LUNGE_SPEED
@@ -934,6 +957,37 @@ func _tick_attack_windup(delta: float) -> void:
 			change_state(AIState.CHASE)
 
 
+func _tick_attack_recovery(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	var target := _get_local_player()
+	var round_mgr := _get_round_manager()
+	if target != null and not target.is_downed:
+		var to_target := Vector3(
+			target.global_position.x - global_position.x, 0.0, target.global_position.z - global_position.z
+		)
+		if to_target.length_squared() > 0.001:
+			rotation.y = lerp_angle(
+				rotation.y, atan2(-to_target.x, -to_target.z), minf(1.0, delta * ATTACK_RECOVERY_TURN_SPEED)
+			)
+	if _state_timer < ATTACK_HIT_RECOVERY_DURATION:
+		return
+	if target == null or target.is_downed:
+		change_state(AIState.PATROL)
+		return
+	if round_mgr != null and round_mgr.is_position_in_safe_zone(target.global_position):
+		change_state(AIState.PATROL)
+		return
+	if target.is_hiding and _is_player_hidden_safely(target):
+		_active_noise_origin = _last_seen_player_pos if _last_seen_player_pos != Vector3.ZERO else global_position
+		_active_noise_priority = 2
+		_investigate_target_duration = LAST_KNOWN_SEARCH_DURATION
+		_chasing_player = false
+		change_state(AIState.INVESTIGATE_NOISE)
+		return
+	change_state(AIState.CHASE)
+
+
 func _execute_melee_hit(player: Character) -> void:
 	if _attack_cooldown > 0.0 or is_dormant or is_scripted_event:
 		return
@@ -948,16 +1002,13 @@ func _execute_melee_hit(player: Character) -> void:
 		return
 
 	_attack_cooldown = ATTACK_COOLDOWN_DURATION
-	_attack_anim_timer = 0.85
-	_play_stalker_anim(&"attack", 0.12, 1.15, true)
+	_attack_anim_timer = 0.0
 	round_mgr.handle_player_hit_by_enemy(global_position)
 
-	if round_mgr.round_state == RoundManager.RoundState.PLAYING and current_state != AIState.RETREAT:
-		_retreat_source_pos = player.global_position
-		_chasing_player = false
-		change_state(AIState.PATROL)
-		var away := _get_farthest_waypoint(player.global_position)
-		_set_nav_target(away)
+	if round_mgr.round_state == RoundManager.RoundState.PLAYING:
+		_last_seen_player_pos = player.global_position
+		_chasing_player = true
+		change_state(AIState.ATTACK_RECOVERY)
 
 
 func _apply_safe_zone_guard() -> void:
@@ -988,8 +1039,19 @@ func _check_stuck(delta: float, repath_on_stuck: bool) -> bool:
 		if repath_on_stuck and current_state == AIState.PATROL:
 			_pick_next_patrol_waypoint()
 		elif repath_on_stuck and current_state == AIState.CHASE:
-			change_state(AIState.PATROL)
+			_chase_stuck_count += 1
+			if _chase_stuck_count >= 2:
+				_chase_stuck_count = 0
+				change_state(AIState.PATROL)
+			else:
+				_repath_timer = 0.0
+				var target := _get_local_player()
+				if target != null and not target.is_downed:
+					_set_nav_target(target.global_position)
+				elif _last_seen_player_pos != Vector3.ZERO:
+					_set_nav_target(_last_seen_player_pos)
 		return true
+	_chase_stuck_count = 0
 	return false
 
 
@@ -1007,6 +1069,8 @@ func _on_noise_emitted(origin: Vector3, radius: float, priority: int) -> void:
 		or current_state == AIState.STUNNED_SHY
 		or current_state == AIState.RETREAT
 		or current_state == AIState.BREACHING_DOOR
+		or current_state == AIState.ATTACK_WINDUP
+		or current_state == AIState.ATTACK_RECOVERY
 	):
 		return
 	if global_position.distance_to(origin) > radius:
@@ -1123,13 +1187,19 @@ func _check_hitbox_overlaps() -> void:
 	if (
 		current_state == AIState.STUNNED_SHY
 		or current_state == AIState.RETREAT
+		or current_state == AIState.BREACHING_DOOR
 		or current_state == AIState.ATTACK_WINDUP
+		or current_state == AIState.ATTACK_RECOVERY
 	):
 		return
 	for body in hitbox_area.get_overlapping_bodies():
 		if body is Character:
 			_try_attack_player(body as Character)
-			if current_state == AIState.ATTACK_WINDUP or _attack_cooldown > 0.0:
+			if (
+				current_state == AIState.ATTACK_WINDUP
+				or current_state == AIState.ATTACK_RECOVERY
+				or _attack_cooldown > 0.0
+			):
 				return
 
 
@@ -1139,7 +1209,9 @@ func _try_attack_player(player: Character) -> void:
 	if (
 		current_state == AIState.STUNNED_SHY
 		or current_state == AIState.RETREAT
+		or current_state == AIState.BREACHING_DOOR
 		or current_state == AIState.ATTACK_WINDUP
+		or current_state == AIState.ATTACK_RECOVERY
 	):
 		return
 	if player == null or player.is_downed or player.is_invulnerable():
@@ -1153,6 +1225,8 @@ func _try_attack_player(player: Character) -> void:
 		return
 	if player.is_hiding:
 		_execute_melee_hit(player)
+		return
+	if not _has_line_of_sight(player):
 		return
 	change_state(AIState.ATTACK_WINDUP)
 
@@ -1215,7 +1289,13 @@ func _apply_visuals(delta: float) -> void:
 			AIState.BREACHING_DOOR:
 				_play_stalker_anim(&"attack", 0.15, 1.1)
 			AIState.ATTACK_WINDUP:
-				_play_stalker_anim(&"attack", 0.10, 1.0)
+				if _anim_player == null or not _anim_player.is_playing():
+					_play_stalker_anim(&"attack", 0.10, 0.85, false)
+			AIState.ATTACK_RECOVERY:
+				if _anim_player != null and _current_anim == &"attack" and _anim_player.is_playing():
+					pass
+				else:
+					_play_stalker_anim(&"idle", 0.22, 1.0)
 			AIState.INVESTIGATE_NOISE:
 				if horiz_speed > 0.15:
 					_play_stalker_anim(&"walk", 0.22, 1.25)
@@ -1235,7 +1315,11 @@ func _apply_visuals(delta: float) -> void:
 	if _eye_glint_mat != null:
 		if current_state == AIState.STUNNED_SHY:
 			_eye_glint_mat.emission_energy_multiplier = 0.25
-		elif current_state == AIState.CHASE or current_state == AIState.ATTACK_WINDUP:
+		elif (
+			current_state == AIState.CHASE
+			or current_state == AIState.ATTACK_WINDUP
+			or current_state == AIState.ATTACK_RECOVERY
+		):
 			_eye_glint_mat.emission_energy_multiplier = 3.4
 		else:
 			_eye_glint_mat.emission_energy_multiplier = 2.2

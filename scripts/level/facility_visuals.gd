@@ -10,6 +10,11 @@ var _light_quar_w: OmniLight3D = null
 var _light_b05_1: OmniLight3D = null
 var _light_b05_2: OmniLight3D = null
 var _light_b05_3: OmniLight3D = null
+var _light_hub_west: OmniLight3D = null
+var _light_b05_beacon: OmniLight3D = null
+var _b05_beacon_active: bool = false
+var _hub_west_base_color: Color = Color(0.95, 0.44, 0.26, 1.0)
+var _hub_west_base_energy: float = 1.6
 var _base_energies: Dictionary = {}
 var _led_green_mat: StandardMaterial3D = null
 var _led_red_mat: StandardMaterial3D = null
@@ -56,6 +61,10 @@ func _cache_emergency_lights() -> void:
 	_light_b05_1 = get_node_or_null("Lighting/B05EmergencyLight1") as OmniLight3D
 	_light_b05_2 = get_node_or_null("Lighting/B05EmergencyLight2") as OmniLight3D
 	_light_b05_3 = get_node_or_null("Lighting/B05EmergencyLight3") as OmniLight3D
+	_light_hub_west = get_node_or_null("Lighting/HubWestLight") as OmniLight3D
+	_light_b05_beacon = get_node_or_null("Lighting/B05DoorBeaconLight") as OmniLight3D
+	if _light_b05_beacon != null:
+		_light_b05_beacon.visible = false
 	var corridor_dim_names: Array[String] = [
 		"HubWestLight",
 		"HubEastLight",
@@ -73,6 +82,9 @@ func _cache_emergency_lights() -> void:
 		var dlight := get_node_or_null("Lighting/" + dname) as OmniLight3D
 		if dlight != null:
 			dlight.light_energy *= 0.78
+	if _light_hub_west != null:
+		_hub_west_base_color = _light_hub_west.light_color
+		_hub_west_base_energy = _light_hub_west.light_energy
 
 	_base_energies.clear()
 	for pair in [
@@ -120,6 +132,14 @@ func _cache_emergency_lights() -> void:
 			_evac_orig_energies[lname] = light_node.light_energy
 
 
+func set_b05_beacon_active(active: bool) -> void:
+	_b05_beacon_active = active
+	if _light_b05_beacon != null:
+		_light_b05_beacon.visible = active
+		if active:
+			_light_b05_beacon.light_energy = 3.2
+
+
 func set_evacuation_lighting(active: bool) -> void:
 	_evacuation_lighting = active
 	if active:
@@ -165,6 +185,16 @@ func _process(delta: float) -> void:
 	_tick_flicker(_light_b05_1, "B05EmergencyLight1", 4.6, 0.2, 0.35)
 	_tick_flicker(_light_b05_2, "B05EmergencyLight2", 3.4, 1.4, 0.28)
 	_tick_flicker(_light_b05_3, "B05EmergencyLight3", 5.8, 2.1, 0.38)
+	if _light_b05_beacon != null and _b05_beacon_active:
+		_light_b05_beacon.light_energy = 2.6 + 1.4 * (0.5 + 0.5 * sin(_flicker_time * 5.2))
+	if not _evacuation_lighting and _light_hub_west != null:
+		var rm_vis := get_node_or_null("/root/Level/RoundManager") as RoundManager
+		if rm_vis != null and not rm_vis.power_restored:
+			_light_hub_west.light_color = Color(1.0, 0.58, 0.20, 1.0)
+			_light_hub_west.light_energy = _hub_west_base_energy * (0.72 + 0.28 * sin(_flicker_time * 2.4))
+		else:
+			_light_hub_west.light_color = _hub_west_base_color
+			_light_hub_west.light_energy = _hub_west_base_energy
 	_apply_stalker_proximity_flicker()
 	if _led_green_mat:
 		_led_green_mat.emission_energy_multiplier = 0.9 + 0.55 * (0.5 + 0.5 * sin(_flicker_time * 2.8))

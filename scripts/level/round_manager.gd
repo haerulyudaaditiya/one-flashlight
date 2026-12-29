@@ -189,12 +189,22 @@ func on_security_keypad_unlocked() -> void:
 	security_keypad_unlocked = true
 	if current_act < 3:
 		current_act = 3
-	_show_story_radio("Pos Keamanan terbuka. Cari Kartu Akses di Dekontaminasi.", 4.0, false)
+	var doors_root := get_node_or_null("/root/Level/Environment/FacilityMap/Markers/Interactables/Doors")
+	if doors_root != null:
+		for ch in doors_root.get_children():
+			if ch is FacilityDoor and (ch as FacilityDoor).requires_security_unlock:
+				(ch as FacilityDoor).unlock_door()
+	_show_story_radio("Pos Keamanan terbuka. Akses Dekontaminasi aktif, cari Kartu Akses.", 4.5, false)
 	_emit_story_state()
 
 
 func collect_quarantine_keycard(bypass_dist: bool = false) -> bool:
-	if round_state != RoundState.PLAYING or has_quarantine_keycard or not power_restored:
+	if (
+		round_state != RoundState.PLAYING
+		or has_quarantine_keycard
+		or not power_restored
+		or not security_keypad_unlocked
+	):
 		return false
 	var player := _get_local_player()
 	var item := (
@@ -372,6 +382,8 @@ func _apply_story_world_visuals() -> void:
 	var fm := get_node_or_null("/root/Level/Environment/FacilityMap")
 	if fm != null and fm.has_method("set_evacuation_lighting") and not evacuation_active:
 		fm.call("set_evacuation_lighting", false)
+	if fm != null and fm.has_method("set_b05_beacon_active"):
+		fm.call("set_b05_beacon_active", escape_b05_active)
 
 
 func _reset_player_to_spawn() -> void:
@@ -558,6 +570,9 @@ func request_extract() -> void:
 		b05_door.unlock_door()
 		b05_door.force_open_by_breach()
 	lift_betrayal_triggered.emit()
+	var fm_b05 := get_node_or_null("/root/Level/Environment/FacilityMap")
+	if fm_b05 != null and fm_b05.has_method("set_b05_beacon_active"):
+		fm_b05.call("set_b05_beacon_active", true)
 	_emit_story_state()
 
 
@@ -635,10 +650,7 @@ func handle_player_hit_by_enemy(attacker_pos: Vector3 = Vector3.INF) -> void:
 		AudioManager.play_sfx_2d(&"sfx_stalker_jumpscare", 0.03, 0.0 if remaining_hp <= 0 else -4.0)
 
 	if remaining_hp > 0:
-		player.apply_hit_knockback(attacker_pos, 2.0)
-		var stalker := get_node_or_null("/root/Level/Environment/EnemyContainer/ShyStalker") as ShyStalker
-		if stalker != null:
-			stalker.force_retreat_from(player.global_position, ShyStalker.HIT1_STAGGER_DURATION)
+		player.apply_hit_knockback(attacker_pos, 1.8)
 		return
 
 	jumpscare_requested.emit()

@@ -76,10 +76,10 @@ func _run_tests() -> void:
 			"Stalker enters ATTACK_WINDUP (6) without 0-frame instant hit"
 		)
 
-		rm.call("handle_player_hit_by_enemy", stalker.global_position)
+		stalker.call("_execute_melee_hit", player)
 		_expect(bool(player.get("solo_injured")), "Hit 1 sets solo_injured == true")
 		_expect(bool(player.call("is_invulnerable")), "Hit 1 grants invulnerability window")
-		_expect(int(stalker.get("current_state")) == 4, "Hit 1 staggers stalker into RETREAT (4)")
+		_expect(int(stalker.get("current_state")) == 7, "Hit 1 puts stalker into ATTACK_RECOVERY (7), not RETREAT")
 
 	# 4. Lift betrayal -> B-05 escape -> VICTORY -> reset
 	if rm != null and player != null:

@@ -34,7 +34,7 @@ func open_for_door(door: Node) -> void:
 	_entered = ""
 	_busy = false
 	if status_label != null:
-		status_label.text = "MASUKKAN KODE AKSES"
+		status_label.text = "KODE 4-DIGIT (CEK LOG ARSIP / GUDANG)"
 		status_label.modulate = Color(0.604, 0.596, 0.569, 0.92)
 	_refresh_display()
 	show()
@@ -108,7 +108,7 @@ func _clear_code() -> void:
 	if AudioManager != null:
 		AudioManager.play_ui(&"sfx_ui_click")
 	if status_label != null:
-		status_label.text = "MASUKKAN KODE AKSES"
+		status_label.text = "KODE 4-DIGIT (CEK LOG ARSIP / GUDANG)"
 		status_label.modulate = Color(0.604, 0.596, 0.569, 0.92)
 	_refresh_display()
 

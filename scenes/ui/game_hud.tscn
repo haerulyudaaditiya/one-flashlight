@@ -610,6 +610,25 @@ max_value = 100.0
 value = 0.0
 show_percentage = false
 
+[node name="MicroKeyHint" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -30.0
+offset_right = -20.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+modulate = Color(0.84, 0.83, 0.8, 0.45)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 2
+text = "[M] Denah   [Tab] Tas"
+
 [node name="ControlsHint" type="Label" parent="Root"]
 visible = false
 layout_mode = 1
@@ -759,7 +778,7 @@ mouse_filter = 2
 modulate = Color(0.64, 0.64, 0.62, 0.86)
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
-text = "TERKUNCI: MERAH | TERBUKA: HIJAU | BREAKER: KUNING | BUKTI: EMAS"
+text = "MERAH: TERKUNCI (L:LISTRIK K:KODE A:KARTU) | HIJAU: BUKA | KUNING: TUJUAN | EMAS: BUKTI"
 
 [node name="NotesColumn" type="PanelContainer" parent="Root/FacilityMapOverlay/Margin/VBox/MapContentRow"]
 custom_minimum_size = Vector2(240, 0)
