@@ -141,17 +141,20 @@ func _run_tests() -> void:
 	var canvas_script := load("res://scripts/ui/facility_map_canvas.gd") as GDScript
 	if canvas_script != null:
 		var checks := [
-			[Vector3(0.0, 0.1, 7.0), "LOBI LIFT"],
-			[Vector3(-6.0, 0.1, -2.0), "POS KEAMANAN"],
-			[Vector3(-17.0, 0.1, 2.0), "GENERATOR"],
-			[Vector3(17.0, 0.1, 2.0), "ARSIP"],
-			[Vector3(12.0, 0.1, -13.0), "GUDANG"],
-			[Vector3(-13.0, 0.1, -13.0), "DEKONTAMINASI"],
-			[Vector3(0.0, 0.1, -27.0), "KARANTINA"],
+			[Vector3(0.0, 0.1, 7.0), "Lobi Lift"],
+			[Vector3(-6.0, 0.1, -2.0), "Pos Keamanan"],
+			[Vector3(-17.0, 0.1, 2.0), "Ruang Generator"],
+			[Vector3(17.0, 0.1, 2.0), "Ruang Arsip"],
+			[Vector3(12.0, 0.1, -13.0), "Gudang Logistik"],
+			[Vector3(-13.0, 0.1, -13.0), "Dekontaminasi"],
+			[Vector3(0.0, 0.1, -27.0), "Zona Karantina"],
 		]
 		for row in checks:
 			var resolved := str(canvas_script.call("resolve_room_name", row[0]))
-			_expect(resolved.contains(str(row[1])), "resolve_room_name(%s) -> %s" % [row[0], resolved])
+			_expect(
+				resolved == str(row[1]) and not resolved.contains("//"),
+				"resolve_room_name(%s) -> %s" % [row[0], resolved]
+			)
 
 	root.remove_child(map)
 	map.free()

@@ -80,7 +80,12 @@ var _charge_hum_player: AudioStreamPlayer3D = null
 @onready var thumb_switch: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/ThumbSwitchMesh") as MeshInstance3D
 @onready var battery_led: MeshInstance3D = get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh") as MeshInstance3D
 @onready var battery_led_light: OmniLight3D = (
-	get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh/BatteryLedLight") as OmniLight3D
+	(
+		get_node_or_null("VisualPivot/ModelRoot/BatteryLedLight") as OmniLight3D
+		if get_node_or_null("VisualPivot/ModelRoot/BatteryLedLight") != null
+		else get_node_or_null("VisualPivot/ModelRoot/BatteryLedMesh/BatteryLedLight")
+	)
+	as OmniLight3D
 )
 @onready var spot_light: SpotLight3D = $SpotLight3D
 @onready var hotspot_light: SpotLight3D = get_node_or_null("HotspotLight") as SpotLight3D
@@ -132,7 +137,17 @@ func _mount_polyhaven_flashlight() -> void:
 		fl_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	mroot.add_child(fl_model)
 	for hide_name: String in [
-		"BodyMesh", "TailCapMesh", "GripBandMesh", "GripRing1", "GripRing2", "GripRing3", "HeadMesh", "BezelRingMesh"
+		"BodyMesh",
+		"TailCapMesh",
+		"GripBandMesh",
+		"GripRing1",
+		"GripRing2",
+		"GripRing3",
+		"HeadMesh",
+		"BezelRingMesh",
+		"LensMesh",
+		"ThumbSwitchMesh",
+		"BatteryLedMesh",
 	]:
 		var node := mroot.get_node_or_null(hide_name) as CanvasItem
 		if node == null:
@@ -336,16 +351,19 @@ func _update_light_visuals(delta: float) -> void:
 	var active := (is_on and battery > 0.0 and not is_overheated) or flash_active
 	if spot_light:
 		spot_light.visible = active
-		spot_light.light_color = Color(0.66, 0.78, 1.0, 1.0) if flash_active else Color(1.0, 0.96, 0.88, 1.0)
+		spot_light.light_color = Color(0.58, 0.42, 1.0, 1.0) if flash_active else Color(1.0, 0.96, 0.88, 1.0)
+		spot_light.light_volumetric_fog_energy = 7.5 if flash_active else 4.2
 	if hotspot_light:
 		hotspot_light.visible = active
-		hotspot_light.light_color = Color(0.72, 0.86, 1.0, 1.0) if flash_active else Color(1.0, 0.98, 0.9, 1.0)
+		hotspot_light.light_color = Color(0.70, 0.58, 1.0, 1.0) if flash_active else Color(1.0, 0.98, 0.90, 1.0)
+		hotspot_light.light_volumetric_fog_energy = 4.8 if flash_active else 2.4
 	if beam_cone_mesh:
-		beam_cone_mesh.visible = active
+		beam_cone_mesh.visible = false
 	if beam_dust_particles:
 		beam_dust_particles.emitting = active
 	if fill_light:
 		fill_light.visible = active
+		fill_light.light_color = Color(0.52, 0.36, 0.96, 1.0) if flash_active else Color(0.95, 0.92, 0.85, 1.0)
 
 	if thumb_switch:
 		thumb_switch.position.z = -0.058 if active else -0.042
@@ -385,13 +403,11 @@ func _update_light_visuals(delta: float) -> void:
 			spot_light.light_energy = BASE_SPOT_ENERGY * OVERCHARGE_ENERGY_MULT
 		if hotspot_light:
 			hotspot_light.light_energy = BASE_HOTSPOT_ENERGY * OVERCHARGE_ENERGY_MULT
-		if beam_cone_mesh and beam_cone_mesh.material_override is ShaderMaterial:
-			(beam_cone_mesh.material_override as ShaderMaterial).set_shader_parameter("beam_intensity", 2.2)
 		if fill_light:
 			fill_light.light_energy = BASE_FILL_ENERGY * 2.2
 		if _lens_material:
 			_lens_material.emission_enabled = true
-			_lens_material.emission = Color(0.70, 0.84, 1.0, 1.0)
+			_lens_material.emission = Color(0.62, 0.48, 1.0, 1.0)
 			_lens_material.emission_energy_multiplier = 4.2
 		return
 

@@ -643,12 +643,15 @@ func _build_environmental_storytelling() -> void:
 		if dock_mesh:
 			dock_mesh.visible = false
 		_place_gltf(
-			dm, "res://assets/models/polyhaven/power_box_01/power_box_01_1k.gltf", 1.25, Vector3(0.0, -0.61, 0.0)
+			dm, "res://assets/models/polyhaven/utility_box_01/utility_box_01_1k.gltf", 1.15, Vector3(0.0, -0.60, 0.0)
 		)
-		_add_decor_box(dm, "CoilBackplate", Vector3(0.66, 0.60, 0.08), Vector3(0.0, 0.28, 0.42), mat_steel)
-		_add_decor_cyl(dm, "CoilL", 0.075, 0.44, Vector3(-0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
-		_add_decor_cyl(dm, "CoilR", 0.075, 0.44, Vector3(0.20, 0.28, 0.52), mat_coil, Vector3.ZERO, 10)
-		_add_decor_box(dm, "HazardBase", Vector3(0.92, 0.10, 1.30), Vector3(0.0, -0.56, 0.08), mat_hazard)
+		_place_gltf(
+			dm,
+			"res://assets/models/polyhaven/retro_multimeter/retro_multimeter_1k.gltf",
+			0.34,
+			Vector3(0.18, 0.25, 0.12),
+			-18.0
+		)
 
 	# Hub structural column plinth, overhead conduits & storytelling props
 	_add_decor_box(

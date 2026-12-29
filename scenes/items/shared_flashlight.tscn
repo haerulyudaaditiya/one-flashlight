@@ -100,8 +100,8 @@ size = Vector3(0.018, 0.008, 0.042)
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_beam_cone"]
 shader = ExtResource("3_beam_shader")
 shader_parameter/beam_color = Color(1, 0.95, 0.84, 1)
-shader_parameter/beam_alpha = 0.06
-shader_parameter/beam_intensity = 1.0
+shader_parameter/beam_alpha = 0.0
+shader_parameter/beam_intensity = 0.0
 shader_parameter/edge_power = 2.4
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_beam_cone"]
@@ -202,21 +202,24 @@ mesh = SubResource("CylinderMesh_bezel")
 
 [node name="LensMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.191)
+visible = false
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_lens")
 
 [node name="ThumbSwitchMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.036, -0.042)
+visible = false
 cast_shadow = 0
 mesh = SubResource("BoxMesh_switch")
 
 [node name="BatteryLedMesh" type="MeshInstance3D" parent="VisualPivot/ModelRoot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.034, 0.095)
+visible = false
 cast_shadow = 0
 mesh = SubResource("BoxMesh_bat_led")
 
-[node name="BatteryLedLight" type="OmniLight3D" parent="VisualPivot/ModelRoot/BatteryLedMesh"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+[node name="BatteryLedLight" type="OmniLight3D" parent="VisualPivot/ModelRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.049, 0.088)
 light_color = Color(0.22, 0.9, 0.42, 1)
 light_energy = 0.25
 shadow_enabled = false
@@ -228,7 +231,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.21)
 visible = false
 light_color = Color(1, 0.96, 0.88, 1)
 light_energy = 7.8
-light_volumetric_fog_energy = 3.5
+light_volumetric_fog_energy = 4.2
 light_projector = ExtResource("2_cookie")
 shadow_enabled = true
 shadow_bias = 0.04
@@ -243,7 +246,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.21)
 visible = false
 light_color = Color(1, 0.98, 0.9, 1)
 light_energy = 3.2
-light_volumetric_fog_energy = 2.0
+light_volumetric_fog_energy = 2.4
 shadow_enabled = false
 spot_range = 20.0
 spot_attenuation = 1.45

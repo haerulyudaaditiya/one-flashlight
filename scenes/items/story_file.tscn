@@ -55,6 +55,6 @@ disabled = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
 billboard = 1
 modulate = Color(0.22, 0.92, 1, 1)
-text = "DATA // Berkas B-04"
+text = "Berkas B-04"
 font_size = 20
 outline_size = 6

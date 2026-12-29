@@ -70,7 +70,7 @@ modulate = Color(0.788, 0.643, 0.388, 1)
 theme_override_fonts/font = ExtResource("3_oswald")
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
-text = "KEYPAD KEAMANAN // POS CCTV"
+text = "KEYPAD POS KEAMANAN"
 
 [node name="DisplayPanel" type="PanelContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
